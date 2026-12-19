@@ -1,0 +1,65 @@
+import { parsePgn } from '@/features/chess/pgn'
+import { ImportError, request } from './http'
+import { sideOf } from './lichess'
+import type { RemoteGame } from './types'
+
+const HOST = 'https://api.chess.com/pub'
+
+interface ChessComGame {
+  url: string
+  pgn?: string
+  rules: string
+  end_time: number
+  uuid?: string
+}
+
+export interface ArchiveMonth {
+  url: string
+  label: string
+}
+
+const monthName = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** Monthly archives, newest first. Chess.com asks clients to make requests one at a time. */
+export async function fetchArchives(username: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<ArchiveMonth[]> {
+  const response = await request('Chess.com', `${HOST}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, { signal }, fetcher)
+  if (response.status === 404 || response.status === 410) throw new ImportError('not-found', `Chess.com has no player called "${username}".`)
+  if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
+  const body = (await response.json()) as { archives?: string[] }
+  return (body.archives ?? [])
+    .flatMap((url) => {
+      const match = /\/(\d{4})\/(\d{2})$/.exec(url)
+      // Only follow addresses on the documented API host.
+      if (!match || !url.startsWith(`${HOST}/player/`)) return []
+      return [{ url, label: monthName.format(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)) }]
+    })
+    .reverse()
+}
+
+export async function fetchArchive(month: ArchiveMonth, username: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<{ games: RemoteGame[]; skipped: number }> {
+  const response = await request('Chess.com', month.url, { signal }, fetcher)
+  if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
+  const body = (await response.json()) as { games?: ChessComGame[] }
+  const games: RemoteGame[] = []
+  let skipped = 0
+  for (const game of [...(body.games ?? [])].sort((a, b) => b.end_time - a.end_time)) {
+    if (game.rules !== 'chess' || !game.pgn) {
+      skipped += 1
+      continue
+    }
+    try {
+      const tree = parsePgn(game.pgn)
+      const { White = 'White', Black = 'Black' } = tree.headers
+      games.push({
+        source: 'chesscom',
+        externalId: game.uuid ?? game.url.split('/').pop()!,
+        url: game.url,
+        tree,
+        userSide: sideOf(username, White, Black),
+      })
+    } catch {
+      skipped += 1
+    }
+  }
+  return { games, skipped }
+}
