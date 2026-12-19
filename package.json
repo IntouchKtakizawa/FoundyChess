@@ -20,7 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:rules": "npx --yes firebase-tools@16.0.1 emulators:exec --only firestore --project demo-foundychess \"vitest run --config vitest.rules.config.ts\"",
+    "test:rules": "npx --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-foundychess \"vitest run --config vitest.rules.config.ts\"",
     "data:openings": "node scripts/build-openings.mjs",
     "data:puzzles": "node scripts/build-puzzles.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",

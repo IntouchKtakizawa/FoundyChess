@@ -32,7 +32,7 @@ npm run dev
 | `npm run preview` | Serve the build at `http://localhost:4173/FoundyChess/` |
 | `npm test` | Unit and integration tests, some with the real engine |
 | `npm run test:e2e` | Headless browser and accessibility tests (run `npm run build` and `npx playwright install chromium` first) |
-| `npm run test:rules` | Firestore rules in the emulator (needs Java 25) |
+| `npm run test:rules` | Firestore rules in the emulator (needs Java 21 or newer) |
 | `npm run lint` | Lint |
 | `npm run check:secrets` | Look for credentials in the source and the build |
 | `npm run check:endgames` | Compare the endgame lessons with the Lichess tablebase |

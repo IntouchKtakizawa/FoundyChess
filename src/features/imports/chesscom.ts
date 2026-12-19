@@ -20,9 +20,19 @@ export interface ArchiveMonth {
 
 const monthName = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+/** A browser cannot tell a blocked request from a lost connection, so both get the way around it. */
+async function get(url: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<Response> {
+  try {
+    return await request('Chess.com', url, { signal }, fetcher)
+  } catch (error) {
+    if (!(error instanceof ImportError) || error.code !== 'network') throw error
+    throw new ImportError('network', 'Chess.com did not answer. Check your connection, or download your games there and import the PGN file.')
+  }
+}
+
 /** Monthly archives, newest first. Chess.com asks clients to make requests one at a time. */
 export async function fetchArchives(username: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<ArchiveMonth[]> {
-  const response = await request('Chess.com', `${HOST}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, { signal }, fetcher)
+  const response = await get(`${HOST}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, signal, fetcher)
   if (response.status === 404 || response.status === 410) throw new ImportError('not-found', `Chess.com has no player called "${username}".`)
   if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
   const body = (await response.json()) as { archives?: string[] }
@@ -37,7 +47,7 @@ export async function fetchArchives(username: string, signal?: AbortSignal, fetc
 }
 
 export async function fetchArchive(month: ArchiveMonth, username: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<{ games: RemoteGame[]; skipped: number }> {
-  const response = await request('Chess.com', month.url, { signal }, fetcher)
+  const response = await get(month.url, signal, fetcher)
   if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
   const body = (await response.json()) as { games?: ChessComGame[] }
   const games: RemoteGame[] = []

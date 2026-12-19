@@ -99,6 +99,10 @@ describe('Chess.com', () => {
     await expect(fetchArchives('nobody', undefined, fake(respond({}, 404)).fetcher)).rejects.toMatchObject({ code: 'not-found' })
   })
 
+  it('offers the PGN file when Chess.com does not answer', async () => {
+    await expect(fetchArchives('anna', undefined, fake(new TypeError('Failed to fetch')).fetcher)).rejects.toThrow('import the PGN file')
+  })
+
   it('imports standard games and counts the rest', async () => {
     const { fetcher } = fake(
       respond({
