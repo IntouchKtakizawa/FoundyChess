@@ -48,8 +48,10 @@ Records from outside the browser (cloud, backup file) are checked in [`records.t
 With Firebase configured and a signed-in user, [`sync.ts`](../src/services/sync.ts) copies records to `users/{uid}/records/{kind_id}`:
 
 1. Download everything stored since the last cursor. The cursor is the server's time, so a wrong device clock cannot hide changes.
-2. For the same record, the newest edit wins. Deletions are kept as markers.
-3. Upload local changes from the outbox. If that fails, they stay there and are sent later.
+2. For the same record, the newest edit wins. Deletions are kept as markers. A local write always gets a later version than the one it replaces, so a wrong clock cannot undo it.
+3. Upload local changes from the outbox in batches. If that fails, the rest stays there and is sent later. The rules refuse to replace a record with an older version.
+
+Records above 900 kB do not fit into Firestore. They stay on the device, and the profile page says so. Open tabs tell each other about changes.
 
 Guest data is copied into an account only when the user asks for it.
 

@@ -89,6 +89,9 @@ export function positionStatus(fens: readonly string[]): Ending {
   return { over: false, check }
 }
 
+/** Threefold repetition and the fifty-move rule must be claimed. Until then the game goes on. */
+export const isClaimable = (ending: Ending): boolean => ending.over && (ending.reason === 'threefold' || ending.reason === 'fifty-move')
+
 export const ENDING_TEXT: Record<Extract<Ending, { over: true }>['reason'], string> = {
   checkmate: 'Checkmate',
   stalemate: 'Draw by stalemate',
@@ -123,6 +126,8 @@ export function playMove(fen: string, move: string): PlayedMove | null {
     const made = uci
       ? chess.move({ from: uci[1]!.toLowerCase(), to: uci[2]!.toLowerCase(), promotion: uci[3]?.toLowerCase() })
       : chess.move(move.trim(), { strict: false })
+    // chess.js also plays the null move "--", which is notation and not a move.
+    if (made.san === '--') return null
     // chess.js silently accepts a UCI pawn move to the last rank without a piece.
     if (uci && made.promotion && !uci[3]) return null
     return { san: made.san, uci: made.from + made.to + (made.promotion ?? ''), fen: chess.fen(), from: made.from, to: made.to }

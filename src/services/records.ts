@@ -31,7 +31,9 @@ const REQUIRED: Record<Kind, Record<string, Check>> = {
 export function sanitizeRecord<K extends Kind>(kind: K, value: unknown): Collections[K] | null {
   if (!object(value)) return null
   const record = value as Record<string, unknown>
-  if (!text(record.id) || !record.id || !number(record.updatedAt)) return null
+  // The same limits as firestore.rules, so that a restored record can also be uploaded.
+  if (typeof record.id !== 'string' || !record.id || record.id.length > 200) return null
+  if (!Number.isInteger(record.updatedAt) || (record.updatedAt as number) <= 0) return null
   if (record.deleted === true) return { id: record.id, updatedAt: record.updatedAt, deleted: true } as Collections[K]
   for (const [key, check] of Object.entries(REQUIRED[kind])) if (!check(record[key])) return null
   // Links are rendered as they are, so only web addresses are allowed.

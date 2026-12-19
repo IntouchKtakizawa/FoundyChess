@@ -39,7 +39,7 @@ export function OpeningDrill() {
     return (
       <Drill
         key={`${current.id}-${round}`}
-        line={current}
+        line={lines.find((line) => line.id === current.id) ?? current}
         onClose={() => setCurrent(null)}
         onAgain={() => setRound((value) => value + 1)}
         onNext={next ? () => setCurrent(next) : undefined}
@@ -74,9 +74,12 @@ export function OpeningDrill() {
   )
 }
 
-function Drill({ line, onClose, onAgain, onNext }: { line: RepertoireLine; onClose: () => void; onAgain: () => void; onNext?: () => void }) {
+function Drill({ line: latest, onClose, onAgain, onNext }: { line: RepertoireLine; onClose: () => void; onAgain: () => void; onNext?: () => void }) {
   const store = useStore()
   const log = useTrainingLog()
+  // The line as it was when this round started. Finishing the round changes the stored one.
+  const [line] = useState(latest)
+  const [counts] = useState(() => isDue(latest))
   const fens = useMemo(() => linePositions(line.moves), [line.moves])
   const [at, setAt] = useState(0)
   const [errors, setErrors] = useState(0)
@@ -95,9 +98,10 @@ function Drill({ line, onClose, onAgain, onNext }: { line: RepertoireLine; onClo
     if (!finished || saved.current) return
     saved.current = true
     const success = errors === 0
-    void store.put('repertoire', scheduleLine(line, success))
+    // Repeating a line that is not due yet does not move it further into the future.
+    if (counts || !success) void store.put('repertoire', scheduleLine(line, success))
     void log('opening', line.id, success)
-  }, [errors, finished, line, log, store])
+  }, [counts, errors, finished, line, log, store])
 
   const onMove = (move: string) => {
     if (!own) return false
@@ -140,7 +144,7 @@ function Drill({ line, onClose, onAgain, onNext }: { line: RepertoireLine; onClo
             <div className="mt-1">
               <Verdict success={errors === 0}>{errors === 0 ? 'No mistakes' : plural(errors, 'mistake')}</Verdict>
             </div>
-            <p className="mt-1 text-sm text-muted">{errors === 0 ? 'This line moves one step up and comes back later.' : 'This line goes back to the first step.'}</p>
+            <p className="mt-1 text-sm text-muted">{errors ? 'This line goes back to the first step.' : counts ? 'This line moves one step up and comes back later.' : 'This line was not due yet, so its next date stays the same.'}</p>
           </>
         ) : (
           <p className="mt-1 display text-xl">{wrong ? `${line.moves[at]} is your line` : own ? 'Your move' : 'Reply…'}</p>

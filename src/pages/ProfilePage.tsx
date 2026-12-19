@@ -9,7 +9,10 @@ import { errorMessage, plural } from '@/utils'
 
 const syncText = (sync: SyncState): string => {
   if (sync.status === 'syncing') return 'Syncing…'
-  if (sync.status === 'synced') return `Synced at ${new Date(sync.at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}`
+  if (sync.status === 'synced') {
+    const time = `Synced at ${new Date(sync.at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}`
+    return sync.tooLarge ? `${time}. ${plural(sync.tooLarge, 'record')} too large for the cloud, kept on this device.` : time
+  }
   if (sync.status === 'error') return sync.message
   return 'Not syncing'
 }

@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { biggestThreat } from '@/features/chess/exchange'
-import { lineToSan, opposite, PIECE_VALUES, positionStatus, sideToMove } from '@/features/chess/position'
+import { isClaimable, lineToSan, opposite, PIECE_VALUES, positionStatus, sideToMove } from '@/features/chess/position'
 import { SearchCancelled, type SearchRequest, type SearchResult, type SearchUpdate } from '@/features/engine/client'
 import { expectedFor } from '@/features/engine/score'
 import type { ReviewDepth, ReviewedMove, Score, StoredReview } from '@/types'
@@ -50,15 +50,16 @@ export async function reviewGame(input: ReviewInput): Promise<StoredReview> {
   for (const [index, fen] of fens.entries()) {
     if (signal?.aborted) throw new SearchCancelled()
     input.onProgress?.(index, fens.length)
-    evals.push(await evaluate(fens.slice(0, index + 1), fen, () => search({ fen, depth, lines: 2, hash: 16, newGame: index === 0 }, undefined, signal)))
+    evals.push(await evaluate(fens.slice(0, index + 1), fen, index === fens.length - 1, () => search({ fen, depth, lines: 2, hash: 16, newGame: index === 0 }, undefined, signal)))
   }
   input.onProgress?.(fens.length, fens.length)
   return assembleReview(input, depth, fens, evals)
 }
 
-async function evaluate(path: readonly string[], fen: string, run: () => Promise<SearchResult>): Promise<PositionEval> {
+async function evaluate(path: readonly string[], fen: string, isLast: boolean, run: () => Promise<SearchResult>): Promise<PositionEval> {
   const status = positionStatus(path)
-  if (status.over) {
+  // An unclaimed draw is not the end: what the players did next still has to be judged.
+  if (status.over && (isLast || !isClaimable(status))) {
     return {
       result: null,
       score: status.winner ? { kind: 'mate', moves: 0, winner: status.winner } : { kind: 'cp', cp: 0 },

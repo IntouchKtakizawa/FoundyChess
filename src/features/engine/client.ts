@@ -69,6 +69,8 @@ interface Job {
  */
 export class EngineClient {
   name = 'Stockfish'
+  /** Called when the engine has stopped and nothing is waiting. */
+  onIdle: (() => void) | null = null
   private transport: EngineTransport
   private ready: Promise<void>
   private settleReady!: { resolve: () => void; reject: (error: Error) => void }
@@ -198,6 +200,7 @@ export class EngineClient {
         this.running = null
         if (!job.cancelled) job.resolve({ ...snapshot(job), bestMove: message.move, settledDepth: job.settledDepth })
         this.next()
+        if (!this.busy) this.onIdle?.()
         break
       }
       case 'other':

@@ -12,14 +12,14 @@ import { BoardControls } from '@/components/board/BoardControls'
 import { ChessBoard, type BoardArrow } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
 import { PositionEditor } from '@/components/board/PositionEditor'
-import { Button, IconButton, Notice, PageHeader, Select } from '@/components/ui'
+import { Button, ConfirmModal, IconButton, Notice, PageHeader, Select } from '@/components/ui'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
 import { CLASS_INFO } from '@/features/analysis/method'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
-import { checkFen, ENDING_TEXT, lineToSan, positionStatus, sideToMove } from '@/features/chess/position'
+import { checkFen, ENDING_TEXT, isClaimable, lineToSan, positionStatus, sideToMove } from '@/features/chess/position'
 import { createTree, isMainline, mainline, ROOT, type GameTree } from '@/features/chess/tree'
 import type { CoachFacts } from '@/features/coach/types'
 import { expectedFor } from '@/features/engine/score'
@@ -49,6 +49,7 @@ export default function AnalysisPage() {
   const [opening, setOpening] = useState(false)
   const [editing, setEditing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [replacing, setReplacing] = useState<'save' | 'review' | null>(null)
 
   const stored = games?.find((item) => item.id === gameId) ?? null
   const storedReview = reviews?.find((item) => item.gameId === gameId) ?? null
@@ -102,18 +103,20 @@ export default function AnalysisPage() {
   )
 
   const status = useMemo(() => positionStatus(game.fens), [game.fens])
+  // A draw that must be claimed does not stop the analysis: many games went on from there.
+  const ended = status.over && !isClaimable(status)
   const reviewing = review.progress !== null
   const live = useLiveAnalysis({
     fen: game.node.fen,
-    enabled: engineOn && !status.over && !reviewing,
+    enabled: engineOn && !ended && !reviewing,
     depth: settings.engineDepth,
     seconds: settings.engineSeconds,
     lines: settings.engineLines,
     hash: settings.engineHash,
   })
   const finalScore = useMemo<Score | null>(
-    () => (status.over ? (status.winner ? { kind: 'mate', moves: 0, winner: status.winner } : { kind: 'cp', cp: 0 }) : null),
-    [status],
+    () => (ended && status.over ? (status.winner ? { kind: 'mate', moves: 0, winner: status.winner } : { kind: 'cp', cp: 0 }) : null),
+    [ended, status],
   )
   const liveTop = live.analysis?.lines[0]
   const score: Score | null =
@@ -162,27 +165,41 @@ export default function AnalysisPage() {
   const white = stored?.white ?? headers.White ?? 'White'
   const black = stored?.black ?? headers.Black ?? 'Black'
 
-  const saveGame = async (silent = false): Promise<StoredGame> => {
-    const next = toStoredGame(game.tree, {
-      source: stored?.source ?? 'pgn',
-      id: gameId ?? undefined,
-      externalId: stored?.externalId,
-      url: stored?.url,
-      userSide: stored?.userSide ?? null,
-      opening: book?.classify(line.map((node) => node.fen)) ?? stored?.opening ?? null,
-    })
-    if (stored) next.playedAt = stored.playedAt
+  /** Returns null when the library has this game with other notes and the user must decide first. */
+  const saveGame = async (then: 'save' | 'review', replace = false): Promise<StoredGame | null> => {
+    const build = (known: StoredGame | undefined) =>
+      toStoredGame(game.tree, {
+        source: known?.source ?? 'pgn',
+        id: known?.id ?? gameId ?? undefined,
+        externalId: known?.externalId,
+        url: known?.url,
+        userSide: known?.userSide ?? null,
+        opening: book?.classify(line.map((node) => node.fen)) ?? known?.opening ?? null,
+      })
+    let known = stored ?? undefined
+    let next = build(known)
+    if (!gameId) {
+      // The same game may be in the library already, with the user's side and notes.
+      known = (await store.load('games')).find((item) => item.id === next.id)
+      if (known && known.pgn !== next.pgn && !replace) {
+        setReplacing(then)
+        return null
+      }
+      if (known) next = build(known)
+    }
+    if (known) next.playedAt = known.playedAt
     await store.put('games', next)
     setGameId(next.id)
     opened.current = `${next.id}|null`
     setParams({ game: next.id }, { replace: true })
-    if (!silent) notify('Saved to your library')
+    if (then === 'save') notify('Saved to your library')
     return next
   }
 
-  const startReview = async () => {
+  const startReview = async (replace = false) => {
     try {
-      const saved = await saveGame(true)
+      const saved = await saveGame('review', replace)
+      if (!saved) return
       const result = await review.run(saved.id, line[0]!.fen, line.slice(1), settings.reviewDepth)
       if (!result) return
       await store.put('reviews', result)
@@ -259,7 +276,7 @@ export default function AnalysisPage() {
             <Button icon={Grid3x3} onClick={() => setEditing(true)}>
               Set up
             </Button>
-            <Button icon={Save} disabled={line.length < 2} onClick={() => void saveGame()}>
+            <Button icon={Save} disabled={line.length < 2} onClick={() => void saveGame('save')}>
               Save
             </Button>
           </>
@@ -283,7 +300,7 @@ export default function AnalysisPage() {
               <ChessBoard
                 fen={game.node.fen}
                 orientation={orientation}
-                movable={status.over ? null : 'both'}
+                movable={ended ? null : 'both'}
                 onMove={game.play}
                 lastMove={last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null}
                 arrows={arrows}
@@ -302,7 +319,7 @@ export default function AnalysisPage() {
             </div>
           )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <MoveInput onMove={game.play} disabled={status.over} />
+            <MoveInput onMove={game.play} disabled={ended} />
             <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className="rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
               Copy FEN
             </button>
@@ -318,7 +335,7 @@ export default function AnalysisPage() {
             error={live.error}
             onRetry={live.retry}
             onPlay={game.play}
-            blocked={status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
+            blocked={ended && status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
           />
           <div role="tablist" aria-label="Analysis views" className="grid shrink-0 grid-cols-2 border-b border-line">
             {(['moves', 'review'] as const).map((value) => (
@@ -363,7 +380,7 @@ export default function AnalysisPage() {
                     </Button>
                   </div>
                 )}
-                {status.over && <p className="border-t border-line p-3 text-sm font-semibold">{ENDING_TEXT[status.reason]}</p>}
+                {status.over && <p className="border-t border-line p-3 text-sm font-semibold">{ended ? ENDING_TEXT[status.reason] : `${ENDING_TEXT[status.reason]} can be claimed here`}</p>}
               </>
             ) : (
               <ReviewPanel
@@ -387,6 +404,20 @@ export default function AnalysisPage() {
           )}
         </div>
       </div>
+      <ConfirmModal
+        open={replacing !== null}
+        title="Replace the version in your library?"
+        confirmLabel="Replace"
+        onClose={() => setReplacing(null)}
+        onConfirm={() => {
+          const then = replacing
+          setReplacing(null)
+          if (then === 'review') void startReview(true)
+          else void saveGame('save', true)
+        }}
+      >
+        Your library has this game with different comments or variations. Replacing overwrites them. To keep them, cancel and open the game from your library.
+      </ConfirmModal>
       <OpenDialog
         open={opening}
         onClose={() => setOpening(false)}

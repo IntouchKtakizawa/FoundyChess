@@ -28,6 +28,7 @@ export function splitPgn(text: string): string[] {
     if (!isTag) {
       if (line.trim()) sawMoves = true
       for (const char of line) {
+        if (char === ';' && !inComment) break
         if (char === '{') inComment = true
         else if (char === '}') inComment = false
       }
@@ -123,7 +124,18 @@ export function parsePgn(text: string): GameTree {
   let tree = createTree(startFen, headers)
   let current = ROOT
   const stack: number[] = []
+  // Annotators write "--" for "if White could pass here". Such a line cannot be played,
+  // so the rest of that variation is left out. The count covers variations inside it.
+  let skipping = 0
   for (const token of tokenize(body)) {
+    if (skipping) {
+      if (token.type === 'open') skipping += 1
+      else if (token.type === 'close') skipping -= 1
+      if (skipping) continue
+    } else if (token.type === 'move' && stack.length && /^(--|Z0)$/.test(token.text)) {
+      skipping = 1
+      continue
+    }
     switch (token.type) {
       case 'move': {
         const added = addMove(tree, current, token.text)

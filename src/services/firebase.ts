@@ -93,14 +93,9 @@ export function createFirebaseGateway(config: FirebaseOptions): AccountGateway {
           }
         },
         async push(batchRecords) {
-          // Reviews are the largest records, so batches stay well below the 10 MB request limit.
-          for (let i = 0; i < batchRecords.length; i += 50) {
-            const batch = writeBatch(db)
-            for (const entry of batchRecords.slice(i, i + 50)) {
-              batch.set(doc(records, documentId(entry)), { ...encodeRecord(entry), syncedAt: serverTimestamp() })
-            }
-            await batch.commit()
-          }
+          const batch = writeBatch(db)
+          for (const entry of batchRecords) batch.set(doc(records, documentId(entry)), { ...encodeRecord(entry), syncedAt: serverTimestamp() })
+          await batch.commit()
         },
         async deleteAll() {
           for (;;) {

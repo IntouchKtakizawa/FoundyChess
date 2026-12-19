@@ -48,21 +48,75 @@ function readSaved(): PlayState | null {
   }
 }
 
+function writeSaved(state: PlayState | null): void {
+  try {
+    if (state) localStorage.setItem(SAVE_KEY, JSON.stringify(state))
+    else localStorage.removeItem(SAVE_KEY)
+  } catch {
+    // The game still works, it just cannot be resumed after a reload.
+  }
+}
+
 export default function PlayPage() {
-  const [params] = useSearchParams()
-  const [state, setState] = useState<PlayState | null>(() => (params.get('fen') ? null : readSaved()))
+  const [params, setParams] = useSearchParams()
+  const fen = params.get('fen')
+  const [state, setState] = useState<PlayState | null>(() => (fen ? null : readSaved()))
+  // A link with a position must not cost the user a game that is still running.
+  const [unfinished, setUnfinished] = useState<PlayState | null>(() => {
+    const saved = fen ? readSaved() : null
+    return saved && !saved.outcome && saved.moves.length ? saved : null
+  })
+  const [replacing, setReplacing] = useState<PlayConfig | null>(null)
 
   useEffect(() => {
-    try {
-      if (state) localStorage.setItem(SAVE_KEY, JSON.stringify(state))
-      else localStorage.removeItem(SAVE_KEY)
-    } catch {
-      // The game still works, it just cannot be resumed after a reload.
-    }
+    if (state) writeSaved(state)
   }, [state])
 
-  if (!state) return <Setup initialFen={params.get('fen')} onStart={(config) => setState(newGame(config))} />
-  return <Game key={state.id} state={state} setState={setState} />
+  const open = (next: PlayState) => {
+    setUnfinished(null)
+    setReplacing(null)
+    setState(next)
+    // Without this, a reload would ask for the position again instead of resuming.
+    if (fen) setParams({}, { replace: true })
+  }
+
+  if (!state) {
+    return (
+      <>
+        {unfinished && (
+          <div className="mb-5">
+            <Notice>
+              You have an unfinished game.{' '}
+              <button type="button" className="link" onClick={() => open(unfinished)}>
+                Continue it
+              </button>
+            </Notice>
+          </div>
+        )}
+        <Setup initialFen={fen} onStart={(config) => (unfinished ? setReplacing(config) : open(newGame(config)))} />
+        <ConfirmModal
+          open={replacing !== null}
+          title="Replace your unfinished game?"
+          confirmLabel="Start new game"
+          onClose={() => setReplacing(null)}
+          onConfirm={() => replacing && open(newGame(replacing))}
+        >
+          Only one game can be in progress. The unfinished one will not be saved.
+        </ConfirmModal>
+      </>
+    )
+  }
+  return (
+    <Game
+      key={state.id}
+      state={state}
+      setState={setState}
+      onLeave={() => {
+        writeSaved(null)
+        setState(null)
+      }}
+    />
+  )
 }
 
 function Setup({ initialFen, onStart }: { initialFen: string | null; onStart: (config: PlayConfig) => void }) {
@@ -185,7 +239,7 @@ function Setup({ initialFen, onStart }: { initialFen: string | null; onStart: (c
   )
 }
 
-function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<React.SetStateAction<PlayState | null>> }) {
+function Game({ state, setState, onLeave }: { state: PlayState; setState: React.Dispatch<React.SetStateAction<PlayState | null>>; onLeave: () => void }) {
   const store = useStore()
   const notify = useToast()
   const navigate = useNavigate()
@@ -200,7 +254,6 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
   const [confirm, setConfirm] = useState<'resign' | 'new' | null>(null)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [savedId, setSavedId] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const saving = useRef<string | null>(null)
   const computerToMove = computer && !outcome && turn !== config.userSide
@@ -243,9 +296,9 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
     return () => controller.abort()
   }, [attempt, computerToMove, fen, request, setState])
 
-  // Finished games are saved once. The fixed id makes a repeated save harmless.
+  // Finished games are saved exactly once. Saving again would undo later edits or a deletion.
   useEffect(() => {
-    if (!outcome || state.moves.length < 2 || savedId || saving.current === state.id) return
+    if (!outcome || state.moves.length < 2 || state.saved || saving.current === state.id) return
     saving.current = state.id
     void (async () => {
       const book = await loadBook().catch(() => null)
@@ -257,12 +310,14 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
       })
       game.playedAt = state.startedAt
       await store.put('games', game)
-      setSavedId(state.id)
+      // Written directly as well, because the user may have left this page by now.
+      if (readSaved()?.id === state.id) writeSaved({ ...state, saved: true })
+      setState((current) => (current?.id === state.id ? { ...current, saved: true } : current))
     })().catch(() => {
       setSaveFailed(true)
       notify('The game could not be saved on this device.', { tone: 'error' })
     })
-  }, [computer, config, notify, outcome, savedId, state, store, tree])
+  }, [computer, config, notify, outcome, setState, state, store, tree])
 
   const userToResign = computer ? config.userSide : turn
   const canTakeBack = state.moves.length >= (computer && turn === config.userSide ? 2 : 1) && config.baseMs === 0 && !outcome
@@ -294,7 +349,7 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
       <PageHeader
         title={computer ? `Against ${level.name}` : 'Two players'}
         actions={
-          <Button icon={Plus} onClick={() => (outcome || !state.moves.length ? setState(null) : setConfirm('new'))}>
+          <Button icon={Plus} onClick={() => (outcome || !state.moves.length ? onLeave() : setConfirm('new'))}>
             New game
           </Button>
         }
@@ -318,12 +373,12 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
               <p className="display text-2xl">{outcome.result === '1/2-1/2' ? '½–½' : outcome.result.replace('-', '–')}</p>
               <p className="mt-1">{outcome.text}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="primary" icon={ScanSearch} disabled={!savedId} onClick={() => void navigate(`/analysis?game=${encodeURIComponent(state.id)}&review`)}>
+                <Button variant="primary" icon={ScanSearch} disabled={!state.saved} onClick={() => void navigate(`/analysis?game=${encodeURIComponent(state.id)}&review`)}>
                   Review game
                 </Button>
                 <Button onClick={() => setState(newGame({ ...config, userSide: computer ? opposite(config.userSide) : config.userSide }))}>Rematch</Button>
               </div>
-              <p className="mt-2 text-[0.8125rem] text-muted">{savedId ? 'Saved to your library.' : state.moves.length < 2 ? 'Too short to save.' : saveFailed ? 'Not saved. Copy the moves before you leave this page.' : 'Saving…'}</p>
+              <p className="mt-2 text-[0.8125rem] text-muted">{state.saved ? 'Saved to your library.' : state.moves.length < 2 ? 'Too short to save.' : saveFailed ? 'Not saved. Copy the moves before you leave this page.' : 'Saving…'}</p>
             </div>
           )}
           {engineError && (
@@ -360,7 +415,7 @@ function Game({ state, setState }: { state: PlayState; setState: React.Dispatch<
       <ConfirmModal open={confirm === 'resign'} title="Resign this game?" confirmLabel="Resign" onClose={() => setConfirm(null)} onConfirm={() => setState(resign(state, userToResign))}>
         {computer ? 'The computer will be recorded as the winner.' : `${userToResign === 'w' ? 'Black' : 'White'} will be recorded as the winner.`}
       </ConfirmModal>
-      <ConfirmModal open={confirm === 'new'} title="Leave this game?" confirmLabel="Discard game" onClose={() => setConfirm(null)} onConfirm={() => setState(null)}>
+      <ConfirmModal open={confirm === 'new'} title="Leave this game?" confirmLabel="Discard game" onClose={() => setConfirm(null)} onConfirm={onLeave}>
         The game is not finished, so it will not be saved.
       </ConfirmModal>
     </>

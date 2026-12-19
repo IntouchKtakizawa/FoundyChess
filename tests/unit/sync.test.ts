@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { exportBackup, importBackup } from '@/services/backup'
 import { decodeRecord, documentId, encodeRecord } from '@/services/firebase'
 import { sanitizeRecord } from '@/services/records'
+import { Store } from '@/services/store'
 import { copyProfile, syncOnce, type RemoteRecord, type RemoteStore } from '@/services/sync'
 import { attempt, freshStore, reviewedMove, storedGame, storedReview } from '../helpers'
 
@@ -89,7 +90,7 @@ describe('sync between two devices', () => {
     await expect(syncOnce(store, remote)).rejects.toThrow('offline')
     expect(await store.pending()).toHaveLength(1)
     fail(false)
-    expect(await syncOnce(store, remote)).toEqual({ pulled: 0, pushed: 1 })
+    expect(await syncOnce(store, remote)).toEqual({ pulled: 0, pushed: 1, tooLarge: 0 })
     expect(docs.size).toBe(1)
     expect((await syncOnce(store, remote)).pushed).toBe(0)
   })
@@ -106,6 +107,109 @@ describe('sync between two devices', () => {
     }
     await syncOnce(store, remote)
     expect((await syncOnce(store, remote)).pushed).toBe(1)
+  })
+})
+
+describe('sync after a conflict', () => {
+  /** Adds what firestore.rules enforce: an older version never replaces a newer one. */
+  function strictCloud() {
+    const base = cloud()
+    const push = base.remote.push
+    base.remote.push = async (records) => {
+      for (const entry of records) if ((base.docs.get(documentId(entry))?.entry.record.updatedAt ?? 0) > entry.record.updatedAt) throw new Error('permission-denied')
+      await push(records)
+    }
+    // The real query looks back a little, so recent documents arrive again.
+    const pull = base.remote.pull
+    base.remote.pull = async (cursor) => ({ ...(await pull(Math.max(0, cursor - 10))), cursor: (await pull(cursor)).cursor })
+    return base
+  }
+
+  it('keeps a restored game that was deleted before', async () => {
+    const { remote } = strictCloud()
+    const store = freshStore()
+    await store.put('games', storedGame())
+    const file = await exportBackup(store)
+    await store.remove('games', 'g1')
+    await syncOnce(store, remote)
+    expect(await importBackup(store, file)).toBe(1)
+    await syncOnce(store, remote)
+    await syncOnce(store, remote)
+    expect(await store.load('games')).toHaveLength(1)
+    const other = freshStore()
+    await syncOnce(other, remote)
+    expect(await other.load('games')).toHaveLength(1)
+  })
+
+  it('keeps a deletion even when the game came from a device with a fast clock', async () => {
+    const { remote } = strictCloud()
+    const fast = freshStore()
+    const store = freshStore()
+    await fast.put('games', storedGame({ updatedAt: Date.now() + 300_000 }))
+    await syncOnce(fast, remote)
+    await syncOnce(store, remote)
+    await store.remove('games', 'g1')
+    await syncOnce(store, remote)
+    await syncOnce(store, remote)
+    await syncOnce(fast, remote)
+    expect(await store.load('games')).toEqual([])
+    expect(await fast.load('games')).toEqual([])
+  })
+
+  it('never replaces a newer edit that arrived between download and upload', async () => {
+    const { remote } = strictCloud()
+    const late = freshStore()
+    const other = freshStore()
+    await late.put('games', storedGame({ white: 'Old', updatedAt: 5000 }))
+    await other.put('games', storedGame({ white: 'New', updatedAt: 6000 }))
+    const push = remote.push
+    remote.push = async (records) => {
+      remote.push = push
+      await syncOnce(other, remote)
+      await push(records)
+    }
+    await syncOnce(late, remote)
+    await syncOnce(other, remote)
+    for (const store of [late, other]) expect((await store.load('games'))[0]!.white).toBe('New')
+    expect(await late.pending()).toEqual([])
+  })
+
+  it('uploads everything else when one record is too large', async () => {
+    const { remote, docs } = strictCloud()
+    const store = freshStore()
+    // Counted in bytes: these characters take three each.
+    await store.put('games', storedGame({ id: 'big', pgn: '将'.repeat(400_000) }), ...Array.from({ length: 120 }, (_, index) => storedGame({ id: `s${index}` })))
+    expect(await syncOnce(store, remote)).toMatchObject({ pushed: 120, tooLarge: 1 })
+    expect(docs.size).toBe(120)
+    expect((await store.pending()).map((item) => item.record.id)).toEqual(['big'])
+  })
+
+  it('does not repeat batches that were stored before a failure', async () => {
+    const { remote } = strictCloud()
+    const store = freshStore()
+    await store.put('games', ...Array.from({ length: 120 }, (_, index) => storedGame({ id: `s${index}` })))
+    const push = remote.push
+    let calls = 0
+    remote.push = async (records) => {
+      calls += 1
+      if (calls > 1) throw new Error('offline')
+      await push(records)
+    }
+    await expect(syncOnce(store, remote)).rejects.toThrow('offline')
+    expect(await store.pending()).toHaveLength(70)
+  })
+})
+
+describe('two tabs', () => {
+  it('see each other’s changes', async () => {
+    const one = new Store('shared-tabs')
+    const two = new Store('shared-tabs')
+    await Promise.all([one.load('games'), two.load('games')])
+    await one.put('games', storedGame())
+    await vi.waitFor(() => expect(two.snapshot('games')).toHaveLength(1))
+    await two.clear()
+    await vi.waitFor(() => expect(one.snapshot('games')).toEqual([]))
+    await Promise.all([one.close(), two.close()])
   })
 })
 

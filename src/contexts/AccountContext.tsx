@@ -7,7 +7,7 @@ import { errorMessage } from '@/utils'
 export type SyncState =
   | { status: 'off' }
   | { status: 'syncing' }
-  | { status: 'synced'; at: number }
+  | { status: 'synced'; at: number; tooLarge: number }
   | { status: 'error'; message: string }
 
 interface AccountValue {
@@ -59,6 +59,7 @@ export function AccountProvider({
   const [sync, setSync] = useState<SyncState>({ status: 'off' })
   const unsubscribe = useRef<(() => void) | null>(null)
   const running = useRef<Promise<void> | null>(null)
+  const deleting = useRef(false)
 
   const connect = useCallback(() => {
     if (!loader) throw new Error('Accounts are not set up for this build.')
@@ -101,12 +102,13 @@ export function AccountProvider({
   const syncNow = useCallback(async () => {
     if (!uid || store.profile !== uid || !gateway.current) return
     // A change made during an upload must not be skipped, so run once more afterwards.
-    if (running.current) await running.current
+    while (running.current) await running.current
+    if (deleting.current) return
     running.current = (async () => {
       setSync({ status: 'syncing' })
       try {
-        await syncOnce(store, (await gateway.current!).remote(uid))
-        setSync({ status: 'synced', at: Date.now() })
+        const { tooLarge } = await syncOnce(store, (await gateway.current!).remote(uid))
+        setSync({ status: 'synced', at: Date.now(), tooLarge })
       } catch (error) {
         setSync({ status: 'error', message: navigator.onLine ? errorMessage(error) : 'You are offline. Changes are saved on this device.' })
       } finally {
@@ -160,8 +162,15 @@ export function AccountProvider({
       copyGuestData: () => copyProfile(guest, store),
       async deleteCloudData() {
         if (!uid) return
-        await (await connect()).remote(uid).deleteAll()
-        await store.clear()
+        // A running upload would bring records back, so it has to finish first.
+        deleting.current = true
+        try {
+          while (running.current) await running.current
+          await (await connect()).remote(uid).deleteAll()
+          await store.clear()
+        } finally {
+          deleting.current = false
+        }
       },
     }),
     [connect, guest, loader, ready, store, sync, syncNow, uid, user],

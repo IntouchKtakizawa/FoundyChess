@@ -27,7 +27,7 @@ export async function importBackup(store: Store, text: string): Promise<number> 
     const local = new Map((await store.load(kind)).map((record) => [record.id, record.updatedAt]))
     const fresh = list
       .map((item) => sanitizeRecord(kind, item))
-      .filter((record): record is Collections[typeof kind] => record !== null && record.updatedAt > (local.get(record.id) ?? -1))
+      .filter((record): record is Collections[typeof kind] => record !== null && !record.deleted && record.updatedAt > (local.get(record.id) ?? -1))
     await store.put(kind, ...fresh)
     count += fresh.length
   }

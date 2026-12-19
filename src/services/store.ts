@@ -39,9 +39,13 @@ export class Store {
   private loading = new Map<Kind, Promise<void>>()
   private listeners = new Map<Kind, Set<() => void>>()
   private writeListeners = new Set<() => void>()
+  /** Tells other tabs with the same profile which collections changed. */
+  private tabs: BroadcastChannel | null
 
   constructor(profile: string) {
     this.profile = profile
+    this.tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`foundychess:${profile}`)
+    if (this.tabs) this.tabs.onmessage = (event: MessageEvent<Kind[]>) => void this.reload(event.data)
     this.db = openDB(`foundychess:${profile}`, VERSION, {
       upgrade(db) {
         for (const kind of KINDS) db.createObjectStore(kind, { keyPath: 'id' })
@@ -87,17 +91,27 @@ export class Store {
     return this.snapshot(kind)!
   }
 
+  /**
+   * A write always becomes the newest version of its record, even when the stored one
+   * (possibly a deletion) came from a device whose clock runs ahead. Otherwise the next
+   * sync would undo what the user just did.
+   */
   async put<K extends Kind>(kind: K, ...records: Collections[K][]): Promise<void> {
     if (!records.length) return
     await this.load(kind)
     const db = await this.db
     const tx = db.transaction([kind, OUTBOX], 'readwrite')
+    const written: Collections[K][] = []
     for (const record of records) {
-      void tx.objectStore(kind).put(record)
+      const existing = (await tx.objectStore(kind).get(record.id)) as SyncRecord | undefined
+      const next = existing && existing.updatedAt >= record.updatedAt ? { ...record, updatedAt: existing.updatedAt + 1 } : record
+      void tx.objectStore(kind).put(next)
       void tx.objectStore(OUTBOX).put({ key: `${kind}:${record.id}`, kind, id: record.id } satisfies OutboxEntry)
+      written.push(next)
     }
     await tx.done
-    this.mergeCache(kind, records)
+    this.mergeCache(kind, written)
+    this.tabs?.postMessage([kind])
     for (const listener of this.writeListeners) listener()
   }
 
@@ -124,6 +138,7 @@ export class Store {
     }
     await tx.done
     this.mergeCache(kind, applied)
+    if (applied.length) this.tabs?.postMessage([kind])
     return applied.length
   }
 
@@ -163,10 +178,21 @@ export class Store {
     for (const name of [...KINDS, OUTBOX, SYNC]) void tx.objectStore(name).clear()
     await tx.done
     for (const kind of KINDS) this.publish(kind, [])
+    this.tabs?.postMessage([...KINDS])
   }
 
   async close(): Promise<void> {
+    this.tabs?.close()
     ;(await this.db).close()
+  }
+
+  private async reload(kinds: readonly Kind[]): Promise<void> {
+    const db = await this.db
+    for (const kind of kinds) {
+      if (!this.cache.has(kind)) continue
+      const records = (await db.getAll(kind)) as SyncRecord[]
+      this.publish(kind, records.filter((record) => !record.deleted))
+    }
   }
 
   private mergeCache(kind: Kind, records: readonly SyncRecord[]): void {

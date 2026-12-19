@@ -60,6 +60,8 @@ export class EngineService {
     this.setPhase('loading')
     const client = new EngineClient(this.createTransport())
     this.client = client
+    // A cancelled search ends for its caller at once but for the engine a little later.
+    client.onIdle = () => this.client === client && this.scheduleRelease()
     client.whenReady().then(
       () => this.client === client && this.setPhase('ready'),
       () => this.client === client && this.setPhase('failed'),

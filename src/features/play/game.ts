@@ -30,6 +30,8 @@ export interface PlayState {
   /** When the side to move started thinking. Null while the clock is stopped. */
   turnSince: number | null
   outcome: { result: GameResult; text: string } | null
+  /** Set once the finished game is in the library, so that it is never stored a second time. */
+  saved?: boolean
 }
 
 export const TIME_CONTROLS = [

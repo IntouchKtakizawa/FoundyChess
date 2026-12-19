@@ -98,6 +98,43 @@ describe('accounts', () => {
     expect(await screen.findByText(/Allow pop-ups/)).toBeInTheDocument()
   })
 
+  it('waits for a running upload before it deletes the cloud data', async () => {
+    const user = userEvent.setup()
+    const { gateway, cloud } = fakeGateway()
+    const remote = gateway.remote('x')
+    let release: (() => void) | null = null
+    const slow = { ...remote, push: async (records: RemoteRecord[]) => { await new Promise<void>((resolve) => (release = resolve)); await remote.push(records) } }
+    gateway.remote = () => slow
+    open(async () => gateway)
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await screen.findByText('anna@example.com')
+    await act(() => current.store.put('games', storedGame()))
+    act(() => {
+      void current.syncNow()
+    })
+    await waitFor(() => expect(release).not.toBeNull())
+    await act(async () => {
+      const deleted = current.deleteCloudData()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      release!()
+      await deleted
+    })
+    expect(cloud).toEqual([])
+    expect(await current.store.load('games')).toEqual([])
+  })
+
+  it('applies the preferences of the account, even when the guest changed theirs later', async () => {
+    const user = userEvent.setup()
+    const { gateway, cloud } = fakeGateway()
+    cloud.push({ kind: 'meta', record: { id: 'preferences', updatedAt: 1000, value: { theme: 'light' } } as never })
+    const guest = freshStore('guest')
+    await guest.put('meta', { id: 'preferences', updatedAt: Date.now(), value: { theme: 'dark' } })
+    open(async () => gateway, guest)
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'))
+  })
+
   it('reports a failed sync and keeps the data', async () => {
     const user = userEvent.setup()
     const { gateway } = fakeGateway()

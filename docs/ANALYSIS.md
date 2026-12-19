@@ -62,4 +62,5 @@ weight = 0.25 + 0.75 × 4e(1 − e) + 2 × min(gap, 0.5)
 
 - A deeper search can change a judgment, above all for sacrifices and closed positions.
 - Accuracy describes one game. It is not a rating and does not estimate one.
+- Threefold repetition and the fifty-move rule count as a draw only when the game ended there. If the players went on, the position is judged like any other.
 - Opening moves found in the opening book are marked as theory, but still judged by the engine.

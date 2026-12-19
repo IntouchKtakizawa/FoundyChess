@@ -23,7 +23,10 @@ service cloud.firestore {
       }
 
       allow read, delete: if isOwner();
-      allow create, update: if isOwner() && isRecord(request.resource.data);
+      allow create: if isOwner() && isRecord(request.resource.data);
+      // A device that has not seen the latest version yet must not replace it.
+      allow update: if isOwner() && isRecord(request.resource.data)
+        && request.resource.data.updatedAt >= resource.data.updatedAt;
     }
 
     match /{document=**} {

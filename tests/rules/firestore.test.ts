@@ -48,6 +48,15 @@ describe('firestore rules', () => {
     await assertFails(setDoc(doc(db, path('anna')), { kind: 'games' }))
   })
 
+  it('refuses to replace a record with an older version', async () => {
+    const target = doc(as('anna'), path('anna'))
+    const version = (updatedAt: number) => ({ ...encodeRecord({ ...entry, record: { ...entry.record, updatedAt } }), syncedAt: serverTimestamp() })
+    await assertSucceeds(setDoc(target, version(2000)))
+    await assertFails(setDoc(target, version(1999)))
+    await assertSucceeds(setDoc(target, version(2000)))
+    await assertSucceeds(setDoc(target, version(2001)))
+  })
+
   it('closes every path outside the record collection', async () => {
     const db = as('anna')
     await assertFails(setDoc(doc(db, 'users/anna'), { admin: true }))

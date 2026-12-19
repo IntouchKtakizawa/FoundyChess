@@ -18,6 +18,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(loadSettings)
   const [systemLight, setSystemLight] = useState(() => matchMedia('(prefers-color-scheme: light)').matches)
   const applied = useRef(0)
+  const appliedStore = useRef(store)
 
   useEffect(() => {
     const query = matchMedia('(prefers-color-scheme: light)')
@@ -29,6 +30,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Preferences that arrive from another device replace the local copy.
   const record = meta?.find((item) => item.id === RECORD)
   useEffect(() => {
+    // Another profile has its own preferences, however old they are.
+    if (appliedStore.current !== store) {
+      appliedStore.current = store
+      applied.current = 0
+    }
     if (!record || record.updatedAt <= applied.current) return
     applied.current = record.updatedAt
     setSettings((current) => {
@@ -36,7 +42,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       saveSettings(next)
       return next
     })
-  }, [record])
+  }, [record, store])
 
   const resolvedTheme = settings.theme === 'system' ? (systemLight ? 'light' : 'dark') : settings.theme
   useEffect(() => {
