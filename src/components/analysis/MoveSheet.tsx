@@ -1,0 +1,144 @@
+import { Fragment, memo, useEffect, useRef, type ReactNode } from 'react'
+import { CLASS_INFO } from '@/features/analysis/method'
+import { getNode, mainline, moveLabel, type GameTree } from '@/features/chess/tree'
+import type { MoveClass } from '@/types'
+import { cx } from '@/utils'
+
+const NAG_TEXT: Record<number, string> = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!' }
+/** Marks shown in the list. Ordinary moves stay unmarked so that the eye finds the turning points. */
+const MARKED: MoveClass[] = ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder']
+
+interface Props {
+  tree: GameTree
+  current: number
+  onSelect: (id: number) => void
+  classes?: ReadonlyMap<number, MoveClass>
+  emptyText?: ReactNode
+}
+
+/** The move list, laid out like a paper scoresheet with variations underneath. */
+export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, classes, emptyText }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const active = box.current?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (!active || !box.current) return
+    // scrollIntoView would also scroll the page, which moves the board away on phones.
+    const top = active.offsetTop - box.current.offsetTop
+    if (top < box.current.scrollTop + 30 || top > box.current.scrollTop + box.current.clientHeight - 60) {
+      box.current.scrollTop = top - box.current.clientHeight / 2
+    }
+  }, [current, tree])
+
+  const line = mainline(tree).slice(1)
+  if (!line.length) return <div className="p-4 text-sm text-muted">{emptyText ?? 'No moves yet. Play on the board to begin.'}</div>
+
+  const cell = (id: number) => {
+    const node = getNode(tree, id)
+    const kind = classes?.get(id)
+    const mark = kind && MARKED.includes(kind) ? CLASS_INFO[kind] : null
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-current={id === current}
+        aria-label={`${node.san}${kind ? `, ${CLASS_INFO[kind].label}` : ''}`}
+        onClick={() => onSelect(id)}
+        className={cx(
+          'flex min-h-8 w-full items-center justify-between rounded px-2 text-left font-mono text-sm',
+          id === current ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised',
+        )}
+      >
+        <span>{node.san}</span>
+        <span className="font-sans text-[0.8125rem] font-bold" style={id === current ? undefined : { color: mark?.color }}>
+          {mark?.glyph ?? (node.nags ?? []).map((nag) => NAG_TEXT[nag]).join('')}
+        </span>
+      </button>
+    )
+  }
+
+  const rows: ReactNode[] = []
+  let pending: { number: number; white: ReactNode } | null = null
+  const flush = () => {
+    if (!pending) return
+    rows.push(<Row key={`w${pending.number}`} number={pending.number} white={pending.white} black={null} />)
+    pending = null
+  }
+  for (const node of line) {
+    const { number, side } = moveLabel(tree, node)
+    const siblings = getNode(tree, node.parent!).children.slice(1)
+    const extra = (node.comment || siblings.length > 0) && (
+      <div key={`x${node.id}`} className="my-1 ml-9 border-l-2 border-line pl-2.5 text-[0.8125rem] text-muted">
+        {node.comment && <p>{node.comment}</p>}
+        {siblings.map((id) => (
+          <div key={id} className="flex flex-wrap items-baseline">
+            <Variation tree={tree} id={id} current={current} onSelect={onSelect} />
+          </div>
+        ))}
+      </div>
+    )
+    if (side === 'w') {
+      flush()
+      pending = { number, white: cell(node.id) }
+      if (extra) {
+        flush()
+        rows.push(extra)
+      }
+    } else {
+      rows.push(<Row key={`b${number}`} number={number} white={pending?.white ?? <span className="px-2 text-faint">…</span>} black={cell(node.id)} />)
+      pending = null
+      if (extra) rows.push(extra)
+    }
+  }
+  flush()
+  return (
+    <div ref={box} data-testid="move-sheet" className="scroll-thin min-h-0 flex-1 overflow-y-auto p-1.5">
+      {rows}
+    </div>
+  )
+})
+
+function Row({ number, white, black }: { number: number; white: ReactNode; black: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[2.1rem_1fr_1fr] items-center gap-1 border-b border-line/60 last:border-0">
+      <span className="pr-1.5 text-right font-mono text-[0.75rem] text-faint">{number}</span>
+      {white}
+      {black ?? <span />}
+    </div>
+  )
+}
+
+function Variation({ tree, id, current, onSelect }: { tree: GameTree; id: number; current: number; onSelect: (id: number) => void }) {
+  const parts: ReactNode[] = []
+  let at: number | undefined = id
+  let first = true
+  while (at !== undefined) {
+    const node = getNode(tree, at)
+    const { number, side } = moveLabel(tree, node)
+    const nodeId = at
+    parts.push(
+      <button
+        key={nodeId}
+        type="button"
+        aria-current={nodeId === current}
+        onClick={() => onSelect(nodeId)}
+        className={cx('rounded px-1 py-0.5 font-mono', nodeId === current ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised hover:text-text')}
+      >
+        {side === 'w' ? `${number}.` : first ? `${number}…` : ''}
+        {node.san}
+      </button>,
+    )
+    if (node.comment) parts.push(<span key={`c${nodeId}`} className="px-1 italic">{node.comment}</span>)
+    if (!first) {
+      for (const sibling of getNode(tree, node.parent!).children.slice(1)) {
+        parts.push(
+          <Fragment key={`v${sibling}`}>
+            (<Variation tree={tree} id={sibling} current={current} onSelect={onSelect} />)
+          </Fragment>,
+        )
+      }
+    }
+    at = node.children[0]
+    first = false
+  }
+  return <>{parts}</>
+}

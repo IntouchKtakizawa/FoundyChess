@@ -1,0 +1,421 @@
+import { Copy, FolderOpen, Grid3x3, Save, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { CoachCard } from '@/components/analysis/CoachCard'
+import { EnginePanel } from '@/components/analysis/EnginePanel'
+import { EvalBar } from '@/components/analysis/EvalBar'
+import { GameTrace } from '@/components/analysis/GameTrace'
+import { MoveSheet } from '@/components/analysis/MoveSheet'
+import { OpenDialog } from '@/components/analysis/OpenDialog'
+import { ReviewPanel } from '@/components/analysis/ReviewPanel'
+import { BoardControls } from '@/components/board/BoardControls'
+import { ChessBoard, type BoardArrow } from '@/components/board/ChessBoard'
+import { MoveInput } from '@/components/board/MoveInput'
+import { PositionEditor } from '@/components/board/PositionEditor'
+import { Button, IconButton, Notice, PageHeader, Select } from '@/components/ui'
+import { useCollection, useStore } from '@/contexts/AccountContext'
+import { useSettings } from '@/contexts/SettingsContext'
+import { useToast } from '@/contexts/ToastContext'
+import { CLASS_INFO } from '@/features/analysis/method'
+import { formatTimeControl, toStoredGame } from '@/features/chess/library'
+import { parsePgn, toPgn } from '@/features/chess/pgn'
+import { checkFen, ENDING_TEXT, lineToSan, positionStatus, sideToMove } from '@/features/chess/position'
+import { createTree, isMainline, mainline, ROOT, type GameTree } from '@/features/chess/tree'
+import type { CoachFacts } from '@/features/coach/types'
+import { expectedFor } from '@/features/engine/score'
+import { useBook } from '@/hooks/useBook'
+import { useLiveAnalysis } from '@/hooks/useEngine'
+import { useGameTree } from '@/hooks/useGameTree'
+import { useReview } from '@/hooks/useReview'
+import { useShortcuts } from '@/hooks/useShortcuts'
+import type { Score, Side, StoredGame, StoredReview } from '@/types'
+import { cx, errorMessage, formatDate } from '@/utils'
+
+export default function AnalysisPage() {
+  const [params, setParams] = useSearchParams()
+  const store = useStore()
+  const notify = useToast()
+  const { settings } = useSettings()
+  const games = useCollection('games')
+  const reviews = useCollection('reviews')
+  const game = useGameTree()
+  const { load } = game
+  const { book } = useBook()
+  const review = useReview()
+  const [gameId, setGameId] = useState<string | null>(null)
+  const [engineOn, setEngineOn] = useState(false)
+  const [orientation, setOrientation] = useState<Side>('w')
+  const [tab, setTab] = useState<'moves' | 'review'>('moves')
+  const [opening, setOpening] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const stored = games?.find((item) => item.id === gameId) ?? null
+  const storedReview = reviews?.find((item) => item.gameId === gameId) ?? null
+
+  const openTree = useCallback(
+    (tree: GameTree, id: string | null, side: Side = 'w') => {
+      load(tree)
+      setGameId(id)
+      setOrientation(side)
+      setLoadError(null)
+    },
+    [load],
+  )
+
+  // ?game=<id> or ?fen=<fen> opens something once; later edits belong to the user.
+  const wanted = params.get('game')
+  const wantedFen = params.get('fen')
+  const opened = useRef<string | null>(null)
+  useEffect(() => {
+    const key = `${wanted}|${wantedFen}`
+    if (opened.current === key || (wanted && !(games && reviews))) return
+    opened.current = key
+    if (wanted) {
+      const found = games!.find((item) => item.id === wanted)
+      if (!found) return setLoadError('This game is not in your library on this device.')
+      try {
+        openTree(parsePgn(found.pgn), found.id, found.userSide ?? 'w')
+        setTab(reviews?.some((item) => item.gameId === found.id) || params.has('review') ? 'review' : 'moves')
+      } catch (error) {
+        setLoadError(errorMessage(error))
+      }
+    } else if (wantedFen) {
+      const check = checkFen(wantedFen)
+      if (check.ok) openTree(createTree(check.fen), null, sideToMove(check.fen))
+      else setLoadError(check.error)
+    }
+  }, [games, openTree, params, reviews, wanted, wantedFen])
+
+  const line = useMemo(() => mainline(game.tree), [game.tree])
+  // A stored review only fits the moves it was made for.
+  const activeReview = useMemo<StoredReview | null>(() => {
+    if (!storedReview || storedReview.moves.length !== line.length - 1) return null
+    return storedReview.moves.every((move, index) => move.uci === line[index + 1]!.uci) ? storedReview : null
+  }, [line, storedReview])
+  const onMainline = useMemo(() => isMainline(game.tree, game.current), [game.current, game.tree])
+  const ply = line.findIndex((node) => node.id === game.current)
+  const reviewed = activeReview && onMainline && ply > 0 ? activeReview.moves[ply - 1]! : null
+  const classes = useMemo(
+    () => (activeReview ? new Map(activeReview.moves.map((move, index) => [line[index + 1]!.id, move.classification])) : undefined),
+    [activeReview, line],
+  )
+
+  const status = useMemo(() => positionStatus(game.fens), [game.fens])
+  const reviewing = review.progress !== null
+  const live = useLiveAnalysis({
+    fen: game.node.fen,
+    enabled: engineOn && !status.over && !reviewing,
+    depth: settings.engineDepth,
+    seconds: settings.engineSeconds,
+    lines: settings.engineLines,
+    hash: settings.engineHash,
+  })
+  const finalScore = useMemo<Score | null>(
+    () => (status.over ? (status.winner ? { kind: 'mate', moves: 0, winner: status.winner } : { kind: 'cp', cp: 0 }) : null),
+    [status],
+  )
+  const liveTop = live.analysis?.lines[0]
+  const score: Score | null =
+    finalScore ?? liveTop?.score ?? reviewed?.score ?? (activeReview && ply === 0 ? activeReview.startScore : null)
+
+  const arrows = useMemo<BoardArrow[]>(() => {
+    const uci = liveTop?.pv[0]
+    if (uci) return [{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: '#ff7a18' }]
+    // Without the live engine, a poor move shows what was better.
+    if (reviewed?.bestUci && reviewed.loss > 0.05) return [{ from: reviewed.bestUci.slice(0, 2), to: reviewed.bestUci.slice(2, 4), color: '#4c9a5b' }]
+    return []
+  }, [liveTop, reviewed])
+  // The "better move" arrow starts from the position before the played move.
+  const showsPrevious = !liveTop && arrows.length > 0
+
+  const facts = useMemo<CoachFacts>(() => {
+    const fen = game.node.fen
+    return {
+      fen,
+      side: sideToMove(fen),
+      score,
+      mainLine: liveTop ? lineToSan(fen, liveTop.pv, 8) : (reviewed?.replyLine ?? []),
+      ...(reviewed
+        ? {
+            move: {
+              san: reviewed.san,
+              label: `${reviewed.fenBefore.split(' ')[5]}${reviewed.side === 'w' ? '.' : '...'} ${reviewed.san}`,
+              fenBefore: reviewed.fenBefore,
+              fenAfter: reviewed.fenAfter,
+              classification: reviewed.classification,
+              expectedAfter: expectedFor(reviewed.score, reviewed.side),
+              expectedBefore: Math.min(1, expectedFor(reviewed.score, reviewed.side) + reviewed.loss),
+              bestSan: reviewed.bestSan,
+              bestLine: reviewed.bestLine,
+              replyLine: reviewed.replyLine,
+              isSacrifice: reviewed.isSacrifice,
+              missedMateIn: reviewed.missedMateIn,
+            },
+          }
+        : {}),
+    }
+  }, [game.node.fen, liveTop, reviewed, score])
+
+  const openingName = useMemo(() => book?.classify(game.fens) ?? null, [book, game.fens])
+  const headers = game.tree.headers
+  const white = stored?.white ?? headers.White ?? 'White'
+  const black = stored?.black ?? headers.Black ?? 'Black'
+
+  const saveGame = async (silent = false): Promise<StoredGame> => {
+    const next = toStoredGame(game.tree, {
+      source: stored?.source ?? 'pgn',
+      id: gameId ?? undefined,
+      externalId: stored?.externalId,
+      url: stored?.url,
+      userSide: stored?.userSide ?? null,
+      opening: book?.classify(line.map((node) => node.fen)) ?? stored?.opening ?? null,
+    })
+    if (stored) next.playedAt = stored.playedAt
+    await store.put('games', next)
+    setGameId(next.id)
+    opened.current = `${next.id}|null`
+    setParams({ game: next.id }, { replace: true })
+    if (!silent) notify('Saved to your library')
+    return next
+  }
+
+  const startReview = async () => {
+    try {
+      const saved = await saveGame(true)
+      const result = await review.run(saved.id, line[0]!.fen, line.slice(1), settings.reviewDepth)
+      if (!result) return
+      await store.put('reviews', result)
+      setTab('review')
+      notify('Review finished and saved')
+    } catch (error) {
+      notify(errorMessage(error, 'The review could not be finished.'), { tone: 'error' })
+    }
+  }
+
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      notify(`${what} copied`)
+    } catch {
+      notify('Your browser did not allow copying.', { tone: 'error' })
+    }
+  }
+  const reset = () => {
+    openTree(createTree(), null)
+    opened.current = 'null|null'
+    setParams({}, { replace: true })
+    setTab('moves')
+  }
+  const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
+
+  useShortcuts({ ArrowLeft: game.back, ArrowRight: game.forward, ArrowUp: game.toStart, ArrowDown: game.toEnd, f: flip, e: () => setEngineOn((value) => !value) })
+
+  if (editing) {
+    return (
+      <>
+        <PageHeader title="Set up a position" intro="Choose a piece, then click squares to place it." />
+        <PositionEditor
+          initial={game.node.fen}
+          submitLabel="Analyze position"
+          onCancel={() => setEditing(false)}
+          onSubmit={(fen) => {
+            reset()
+            openTree(createTree(fen), null, sideToMove(fen))
+            setEditing(false)
+          }}
+        />
+      </>
+    )
+  }
+
+  const last = game.node.uci
+  const badge = reviewed
+    ? { square: reviewed.uci.slice(2, 4), text: CLASS_INFO[reviewed.classification].glyph, color: CLASS_INFO[reviewed.classification].color, label: CLASS_INFO[reviewed.classification].label }
+    : null
+
+  return (
+    <>
+      <PageHeader
+        title="Analysis"
+        intro={stored ? `${white} vs ${black}, ${formatDate(stored.playedAt)}${stored.timeControl ? `, ${formatTimeControl(stored.timeControl)}` : ''}` : undefined}
+        actions={
+          <>
+            {stored && (
+              <Select
+                label="Your side in this game"
+                hideLabel
+                value={stored.userSide ?? ''}
+                onChange={(event) => void store.put('games', { ...stored, userSide: (event.target.value || null) as Side | null, updatedAt: Date.now() })}
+              >
+                <option value="">Not my game</option>
+                <option value="w">I played White</option>
+                <option value="b">I played Black</option>
+              </Select>
+            )}
+            <Button icon={FolderOpen} onClick={() => setOpening(true)}>
+              Open
+            </Button>
+            <Button icon={Grid3x3} onClick={() => setEditing(true)}>
+              Set up
+            </Button>
+            <Button icon={Save} disabled={line.length < 2} onClick={() => void saveGame()}>
+              Save
+            </Button>
+          </>
+        }
+      />
+      {loadError && (
+        <div className="mb-4">
+          <Notice tone="error" action={<Button size="sm" onClick={reset}>Start empty</Button>}>
+            {loadError}
+          </Notice>
+        </div>
+      )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
+        <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-13rem)]">
+          <PlayerRow name={orientation === 'w' ? black : white} clock={clockFor(game.path, orientation === 'w' ? 'b' : 'w')} />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <EvalBar score={score} orientation={orientation} className="hidden sm:flex" />
+            <EvalBar score={score} orientation="w" vertical={false} className="order-last sm:hidden" />
+            <div className="min-w-0 flex-1">
+              <ChessBoard
+                fen={game.node.fen}
+                orientation={orientation}
+                movable={status.over ? null : 'both'}
+                onMove={game.play}
+                lastMove={last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null}
+                arrows={arrows}
+                badge={badge}
+              />
+            </div>
+          </div>
+          <PlayerRow name={orientation === 'w' ? white : black} clock={clockFor(game.path, orientation)} />
+          <BoardControls game={game} onFlip={flip}>
+            <IconButton label="Copy PGN" icon={Copy} onClick={() => void copy(toPgn(game.tree), 'PGN')} />
+            <IconButton label="Clear board" icon={Trash2} onClick={reset} />
+          </BoardControls>
+          {activeReview && activeReview.moves.length > 1 && (
+            <div className="mt-3">
+              <GameTrace review={activeReview} ply={Math.max(0, ply)} onSelect={(index) => game.go(line[index]?.id ?? ROOT)} />
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <MoveInput onMove={game.play} disabled={status.over} />
+            <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className="rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
+              Copy FEN
+            </button>
+          </div>
+        </div>
+
+        <div className="panel flex min-h-96 min-w-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-8.5rem)]">
+          <EnginePanel
+            fen={game.node.fen}
+            enabled={engineOn}
+            onToggle={setEngineOn}
+            analysis={live.analysis}
+            error={live.error}
+            onRetry={live.retry}
+            onPlay={game.play}
+            blocked={status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
+          />
+          <div role="tablist" aria-label="Analysis views" className="grid shrink-0 grid-cols-2 border-b border-line">
+            {(['moves', 'review'] as const).map((value) => (
+              <button
+                key={value}
+                role="tab"
+                type="button"
+                id={`tab-${value}`}
+                aria-selected={tab === value}
+                aria-controls="analysis-panel"
+                tabIndex={tab === value ? 0 : -1}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+                  const other = value === 'moves' ? 'review' : 'moves'
+                  setTab(other)
+                  document.getElementById(`tab-${other}`)?.focus()
+                }}
+                onClick={() => setTab(value)}
+                className={cx('h-10 border-b-2 text-sm', tab === value ? 'border-accent font-semibold' : 'border-transparent text-muted hover:text-text')}
+              >
+                {value === 'moves' ? 'Moves' : 'Game review'}
+              </button>
+            ))}
+          </div>
+          <div id="analysis-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex max-h-[34rem] min-h-0 flex-1 flex-col lg:max-h-none">
+            {tab === 'moves' ? (
+              <>
+                {openingName && (
+                  <p className="border-b border-line px-3 py-2 text-sm">
+                    <span className="mr-2 font-mono text-[0.8125rem] text-muted">{openingName.eco}</span>
+                    {openingName.name}
+                  </p>
+                )}
+                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} />
+                {!onMainline && (
+                  <div className="flex gap-2 border-t border-line p-2">
+                    <Button size="sm" onClick={() => game.promote(game.current)}>
+                      Make main line
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => game.remove(game.current)}>
+                      Delete from here
+                    </Button>
+                  </div>
+                )}
+                {status.over && <p className="border-t border-line p-3 text-sm font-semibold">{ENDING_TEXT[status.reason]}</p>}
+              </>
+            ) : (
+              <ReviewPanel
+                review={activeReview}
+                white={white}
+                black={black}
+                plies={line.length - 1}
+                progress={review.progress}
+                onStart={() => void startReview()}
+                onCancel={review.cancel}
+                onSelect={(index) => game.go(line[index]?.id ?? ROOT)}
+                currentPly={ply}
+              />
+            )}
+          </div>
+          {(reviewed || liveTop) && !reviewing && (
+            <div className="scroll-thin max-h-56 shrink-0 overflow-y-auto">
+              {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
+              <CoachCard facts={facts} />
+            </div>
+          )}
+        </div>
+      </div>
+      <OpenDialog
+        open={opening}
+        onClose={() => setOpening(false)}
+        onLoad={(tree) => {
+          reset()
+          openTree(tree, null)
+        }}
+      />
+    </>
+  )
+}
+
+function PlayerRow({ name, clock }: { name: string; clock: number | null }) {
+  return (
+    <div className="flex h-8 items-center justify-between text-sm">
+      <span className="truncate font-medium">{name}</span>
+      {clock !== null && (
+        <span className="font-mono text-muted">
+          {Math.floor(clock / 60)}:{String(Math.floor(clock % 60)).padStart(2, '0')}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function clockFor(path: ReturnType<typeof useGameTree>['path'], side: Side): number | null {
+  for (let i = path.length - 1; i > 0; i -= 1) {
+    if (path[i]!.clock !== undefined && sideToMove(path[i - 1]!.fen) === side) return path[i]!.clock!
+  }
+  return null
+}
+

@@ -1,0 +1,329 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Chessboard } from 'react-chessboard'
+import { BOARD_THEMES } from '@/contexts/settings'
+import { useSettings } from '@/contexts/SettingsContext'
+import { checkedKing, legalTargets, sideToMove } from '@/features/chess/position'
+import type { Side } from '@/types'
+import { clamp, cx } from '@/utils'
+import { PIECE_NAMES, PIECES } from './pieces'
+
+const FILES = 'abcdefgh'
+
+export interface BoardArrow {
+  from: string
+  to: string
+  color?: string
+}
+
+export interface SquareBadge {
+  square: string
+  text: string
+  color: string
+  label: string
+}
+
+export interface ChessBoardProps {
+  fen: string
+  orientation?: Side
+  /** Sides the user may move. Omit for a board that is only for viewing. */
+  movable?: Side | 'both' | null
+  /** Returns false when the move was not accepted. */
+  onMove?: (uci: string) => boolean
+  lastMove?: { from: string; to: string } | null
+  arrows?: readonly BoardArrow[]
+  highlights?: readonly string[]
+  badge?: SquareBadge | null
+  label?: string
+  /** Position editor: plain clicks on squares instead of moves. */
+  onSquare?: (square: string) => void
+  className?: string
+}
+
+function readPieces(fen: string): Map<string, string> {
+  const map = new Map<string, string>()
+  fen.split(' ')[0]!.split('/').forEach((row, index) => {
+    let file = 0
+    for (const char of row) {
+      if (/\d/.test(char)) file += Number(char)
+      else map.set(`${FILES[file++]}${8 - index}`, char)
+    }
+  })
+  return map
+}
+
+function describe(square: string, piece: string | undefined): string {
+  if (!piece) return `${square}, empty`
+  return `${square}, ${piece === piece.toLowerCase() ? 'black' : 'white'} ${PIECE_NAMES[piece.toLowerCase()]}`
+}
+
+const squarePosition = (square: string, orientation: Side): CSSProperties => {
+  const file = FILES.indexOf(square[0]!)
+  const rank = Number(square[1]) - 1
+  return {
+    left: `${(orientation === 'w' ? file : 7 - file) * 12.5}%`,
+    top: `${(orientation === 'w' ? 7 - rank : rank) * 12.5}%`,
+  }
+}
+
+const LAST_MOVE = 'rgb(255 160 60 / 0.42)'
+const SELECTED = 'rgb(255 122 24 / 0.62)'
+const HIGHLIGHT = 'rgb(70 150 240 / 0.5)'
+
+export function ChessBoard({
+  fen,
+  orientation = 'w',
+  movable = null,
+  onMove,
+  lastMove,
+  arrows,
+  highlights,
+  badge,
+  label = 'Chessboard',
+  onSquare,
+  className,
+}: ChessBoardProps) {
+  const { settings } = useSettings()
+  const boardId = useId().replace(/\W/g, '')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
+  const [cursor, setCursor] = useState('e2')
+  const [focused, setFocused] = useState(false)
+  const [spoken, setSpoken] = useState('')
+
+  const pieces = useMemo(() => readPieces(fen), [fen])
+
+  // The drag library makes every piece a separate, unnamed tab stop. The board has
+  // its own keyboard control, so the pieces are taken out of the tab order.
+  const surface = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = surface.current
+    if (!element) return
+    const untab = () => {
+      for (const piece of element.querySelectorAll('[tabindex="0"]')) piece.setAttribute('tabindex', '-1')
+    }
+    untab()
+    const observer = new MutationObserver(untab)
+    observer.observe(element, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+  const turn = sideToMove(fen)
+  const canPlay = Boolean(onMove) && (movable === 'both' || movable === turn)
+
+  // A selection belongs to one position only.
+  useEffect(() => {
+    setSelected(null)
+    setPromotion(null)
+  }, [fen])
+
+  const targets = useMemo(() => (selected && canPlay ? legalTargets(fen, selected) : []), [canPlay, fen, selected])
+  const ownPiece = useCallback(
+    (square: string) => {
+      const piece = pieces.get(square)
+      return Boolean(piece) && (piece === piece!.toLowerCase() ? 'b' : 'w') === turn
+    },
+    [pieces, turn],
+  )
+
+  const attempt = useCallback(
+    (from: string, to: string): boolean => {
+      if (!canPlay || !onMove || from === to) return false
+      const target = legalTargets(fen, from).find((entry) => entry.to === to)
+      if (!target) return false
+      if (target.promotion && !settings.autoQueen) {
+        setPromotion({ from, to })
+        return false
+      }
+      const accepted = onMove(`${from}${to}${target.promotion ? 'q' : ''}`)
+      if (accepted) setSelected(null)
+      return accepted
+    },
+    [canPlay, fen, onMove, settings.autoQueen],
+  )
+
+  const choose = useCallback(
+    (square: string) => {
+      if (onSquare) return onSquare(square)
+      if (!canPlay) return
+      if (selected && targets.some((target) => target.to === square)) attempt(selected, square)
+      else setSelected(ownPiece(square) && square !== selected ? square : null)
+    },
+    [attempt, canPlay, onSquare, ownPiece, selected, targets],
+  )
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key]
+    if (step) {
+      event.preventDefault()
+      event.stopPropagation()
+      const flip = orientation === 'w' ? 1 : -1
+      const file = clamp(FILES.indexOf(cursor[0]!) + step[0]! * flip, 0, 7)
+      const rank = clamp(Number(cursor[1]) + step[1]! * flip, 1, 8)
+      const next = `${FILES[file]}${rank}`
+      setCursor(next)
+      const reachable = targets.some((target) => target.to === next)
+      setSpoken(describe(next, pieces.get(next)) + (reachable ? ', legal move' : ''))
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      choose(cursor)
+      if (!onSquare && canPlay && ownPiece(cursor)) setSpoken(`${describe(cursor, pieces.get(cursor))}, selected`)
+    } else if (event.key === 'Escape') {
+      setSelected(null)
+      setPromotion(null)
+    }
+  }
+
+  const styles = useMemo(() => {
+    const out: Record<string, CSSProperties> = {}
+    const layer = (square: string, style: CSSProperties) => {
+      out[square] = { ...out[square], ...style }
+    }
+    if (lastMove) {
+      layer(lastMove.from, { backgroundColor: LAST_MOVE })
+      layer(lastMove.to, { backgroundColor: LAST_MOVE })
+    }
+    for (const square of highlights ?? []) layer(square, { backgroundColor: HIGHLIGHT })
+    if (selected) layer(selected, { backgroundColor: SELECTED })
+    if (settings.showLegalMoves) {
+      for (const target of targets) {
+        layer(target.to, {
+          backgroundImage: target.capture
+            ? 'radial-gradient(circle, transparent 57%, rgb(15 18 22 / 0.42) 58%, rgb(15 18 22 / 0.42) 70%, transparent 71%)'
+            : 'radial-gradient(circle, rgb(15 18 22 / 0.4) 17%, transparent 18%)',
+        })
+      }
+    }
+    const king = onSquare ? null : safeCheckedKing(fen)
+    if (king) layer(king, { backgroundImage: 'radial-gradient(circle, rgb(230 40 45 / 0.95) 12%, rgb(230 40 45 / 0.5) 52%, transparent 75%)' })
+    return out
+  }, [fen, highlights, lastMove, onSquare, selected, settings.showLegalMoves, targets])
+
+  const theme = BOARD_THEMES[settings.board]
+  const notation = (color: string): CSSProperties => ({ color, fontWeight: 650, fontSize: 'clamp(8px, 1.9cqw, 12px)' })
+
+  return (
+    <div className={cx('relative aspect-square w-full select-none', className)} style={{ containerType: 'inline-size' }}>
+      <div
+        role="application"
+        aria-label={`${label}. ${turn === 'w' ? 'White' : 'Black'} to move. Use the arrow keys to choose a square and Enter to select or move.`}
+        tabIndex={0}
+        data-testid="board"
+        data-fen={fen}
+        onKeyDown={onKeyDown}
+        onFocus={(event) => setFocused(event.target.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
+        className="size-full overflow-hidden rounded-[5px]"
+      >
+        <div ref={surface} aria-hidden className="size-full">
+          <Chessboard
+            options={{
+              id: boardId,
+              position: fen,
+              boardOrientation: orientation === 'w' ? 'white' : 'black',
+              pieces: PIECES[settings.pieces],
+              lightSquareStyle: { backgroundColor: theme.light },
+              darkSquareStyle: { backgroundColor: theme.dark },
+              lightSquareNotationStyle: notation(theme.dark),
+              darkSquareNotationStyle: notation(theme.light),
+              dropSquareStyle: { boxShadow: 'inset 0 0 0 4px rgb(255 255 255 / 0.65)' },
+              showNotation: settings.showCoordinates,
+              showAnimations: settings.animateMoves,
+              animationDurationInMs: 170,
+              allowDragging: canPlay,
+              allowDragOffBoard: false,
+              allowDrawingArrows: !onSquare,
+              squareStyles: styles,
+              arrows: (arrows ?? []).map((arrow) => ({ startSquare: arrow.from, endSquare: arrow.to, color: arrow.color ?? '#ff7a18' })),
+              canDragPiece: ({ square }) => canPlay && square !== null && ownPiece(square),
+              onPieceDrop: ({ sourceSquare, targetSquare }) => Boolean(targetSquare) && attempt(sourceSquare, targetSquare!),
+              onSquareClick: ({ square }) => choose(square),
+            }}
+          />
+        </div>
+      </div>
+
+      {focused && (
+        <div aria-hidden className="pointer-events-none absolute size-[12.5%] border-3 border-accent" style={squarePosition(cursor, orientation)} />
+      )}
+      {badge && (
+        <div aria-label={badge.label} role="img" className="pointer-events-none absolute size-[12.5%]" style={squarePosition(badge.square, orientation)}>
+          <span
+            className="absolute -top-[18%] -right-[18%] z-10 flex size-[52%] items-center justify-center rounded-full text-[2.6cqw] leading-none font-extrabold text-bg shadow"
+            style={{ background: badge.color }}
+          >
+            {badge.text}
+          </span>
+        </div>
+      )}
+      {promotion && (
+        <PromotionPicker
+          side={turn}
+          square={promotion.to}
+          orientation={orientation}
+          onPick={(piece) => {
+            setPromotion(null)
+            onMove?.(`${promotion.from}${promotion.to}${piece}`)
+          }}
+          onCancel={() => setPromotion(null)}
+        />
+      )}
+      <span className="sr-only" aria-live="assertive">
+        {spoken}
+      </span>
+    </div>
+  )
+}
+
+/** The position editor shows boards that chess.js refuses to load. */
+function safeCheckedKing(fen: string): string | null {
+  try {
+    return checkedKing(fen)
+  } catch {
+    return null
+  }
+}
+
+function PromotionPicker({
+  side,
+  square,
+  orientation,
+  onPick,
+  onCancel,
+}: {
+  side: Side
+  square: string
+  orientation: Side
+  onPick: (piece: string) => void
+  onCancel: () => void
+}) {
+  const { settings } = useSettings()
+  const position = squarePosition(square, orientation)
+  const atTop = position.top === '0%'
+  return (
+    <div className="absolute inset-0 z-20 bg-black/35" onClick={onCancel}>
+      <div
+        role="dialog"
+        aria-label="Choose a promotion piece"
+        className={cx('absolute flex w-[12.5%] rounded bg-surface shadow-(--shadow)', atTop ? 'flex-col' : 'flex-col-reverse')}
+        style={atTop ? { left: position.left, top: 0 } : { left: position.left, bottom: 0 }}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.key === 'Escape' && onCancel()}
+      >
+        {['q', 'n', 'r', 'b'].map((piece, index) => {
+          const Piece = PIECES[settings.pieces][`${side}${piece.toUpperCase()}`]!
+          return (
+            <button
+              key={piece}
+              type="button"
+              autoFocus={index === 0}
+              aria-label={`Promote to ${PIECE_NAMES[piece]}`}
+              className="aspect-square w-full rounded bg-[#aab2be] hover:bg-accent focus-visible:bg-accent"
+              onClick={() => onPick(piece)}
+            >
+              <Piece />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
