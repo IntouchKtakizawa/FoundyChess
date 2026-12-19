@@ -1,0 +1,227 @@
+import type { EngineLine } from '@/types'
+import { sideToMove } from '@/features/chess/position'
+import { parseUci } from './uci'
+
+/** The part of Worker that the client uses, so tests can run a real engine in Node. */
+export interface EngineTransport {
+  postMessage(message: string): void
+  terminate(): void
+  onmessage: ((event: { data: unknown }) => void) | null
+  onerror: ((event: { message?: string }) => void) | null
+}
+
+export interface SearchRequest {
+  fen: string
+  depth?: number
+  moveTimeMs?: number
+  lines?: number
+  hash?: number
+  /** Clears the hash table. Needed for reproducible reviews. */
+  newGame?: boolean
+  /** Weakens the engine for play. Omit for full strength. */
+  strength?: { skill: number } | { elo: number }
+}
+
+export interface SearchUpdate {
+  lines: EngineLine[]
+  depth: number
+  nodes: number
+  nps: number
+}
+
+export interface SearchResult extends SearchUpdate {
+  bestMove: string | null
+  /**
+   * Depth from which the engine kept the same first choice until the end. A high
+   * number means the move was hard to find.
+   */
+  settledDepth: number
+}
+
+export class SearchCancelled extends Error {
+  override name = 'SearchCancelled'
+  constructor() {
+    super('The search was cancelled.')
+  }
+}
+
+export class EngineError extends Error {
+  override name = 'EngineError'
+}
+
+interface Job {
+  request: SearchRequest
+  onUpdate?: (update: SearchUpdate) => void
+  resolve: (result: SearchResult) => void
+  reject: (error: Error) => void
+  cancelled: boolean
+  lines: Map<number, EngineLine>
+  firstChoice: string | null
+  settledDepth: number
+  nodes: number
+  nps: number
+}
+
+/**
+ * Speaks UCI to one engine. Only one search runs at a time: a new request cancels
+ * the current one, waits for its "bestmove", and then starts. Without that wait the
+ * engine would attribute late output to the wrong position.
+ */
+export class EngineClient {
+  name = 'Stockfish'
+  private transport: EngineTransport
+  private ready: Promise<void>
+  private settleReady!: { resolve: () => void; reject: (error: Error) => void }
+  private running: Job | null = null
+  private queued: Job | null = null
+  private options = new Map<string, string>()
+  private dead: Error | null = null
+  private initTimer: ReturnType<typeof setTimeout>
+
+  constructor(transport: EngineTransport, initTimeoutMs = 60_000) {
+    this.transport = transport
+    this.ready = new Promise((resolve, reject) => {
+      this.settleReady = { resolve, reject }
+    })
+    this.ready.catch(() => {})
+    this.initTimer = setTimeout(() => this.fail(new EngineError('Stockfish took too long to start.')), initTimeoutMs)
+    transport.onmessage = (event) => {
+      if (typeof event.data !== 'string') return
+      for (const line of event.data.split('\n')) if (line.trim()) this.receive(line.trim())
+    }
+    transport.onerror = (event) => this.fail(new EngineError(event.message || 'Stockfish could not be loaded.'))
+    this.send('uci')
+  }
+
+  get alive(): boolean {
+    return this.dead === null
+  }
+
+  get busy(): boolean {
+    return this.running !== null || this.queued !== null
+  }
+
+  whenReady(): Promise<void> {
+    return this.ready
+  }
+
+  search(request: SearchRequest, onUpdate?: (update: SearchUpdate) => void, signal?: AbortSignal): Promise<SearchResult> {
+    if (this.dead) return Promise.reject(this.dead)
+    if (signal?.aborted) return Promise.reject(new SearchCancelled())
+    return new Promise((resolve, reject) => {
+      const job: Job = {
+        request,
+        onUpdate,
+        resolve,
+        reject,
+        cancelled: false,
+        lines: new Map(),
+        firstChoice: null,
+        settledDepth: 0,
+        nodes: 0,
+        nps: 0,
+      }
+      signal?.addEventListener('abort', () => this.cancel(job), { once: true })
+      if (this.queued) this.cancel(this.queued)
+      if (this.running) this.cancel(this.running)
+      this.queued = job
+      this.ready.then(() => this.next()).catch(() => {})
+    })
+  }
+
+  dispose(): void {
+    this.fail(new SearchCancelled())
+  }
+
+  private cancel(job: Job): void {
+    if (job.cancelled) return
+    job.cancelled = true
+    job.reject(new SearchCancelled())
+    if (this.queued === job) this.queued = null
+    if (this.running === job) this.send('stop')
+  }
+
+  private next(): void {
+    if (this.running || !this.queued || this.dead) return
+    const job = this.queued
+    this.queued = null
+    this.running = job
+    const { request } = job
+    const strength = request.strength
+    this.option('MultiPV', request.lines ?? 1)
+    this.option('Hash', request.hash ?? 16)
+    this.option('UCI_LimitStrength', strength && 'elo' in strength ? 'true' : 'false')
+    if (strength && 'elo' in strength) this.option('UCI_Elo', strength.elo)
+    this.option('Skill Level', strength && 'skill' in strength ? strength.skill : 20)
+    if (request.newGame) this.send('ucinewgame')
+    this.send(`position fen ${request.fen}`)
+    const limits = [request.depth ? `depth ${request.depth}` : '', request.moveTimeMs ? `movetime ${request.moveTimeMs}` : ''].filter(Boolean)
+    this.send(`go ${limits.length ? limits.join(' ') : 'depth 16'}`)
+  }
+
+  private option(name: string, value: string | number): void {
+    const text = String(value)
+    if (this.options.get(name) === text) return
+    this.options.set(name, text)
+    this.send(`setoption name ${name} value ${text}`)
+  }
+
+  private receive(line: string): void {
+    const job = this.running
+    const message = parseUci(line, job ? sideToMove(job.request.fen) : 'w')
+    switch (message.type) {
+      case 'id':
+        this.name = message.name
+        break
+      case 'uciok':
+        this.send('isready')
+        break
+      case 'readyok':
+        clearTimeout(this.initTimer)
+        this.settleReady.resolve()
+        break
+      case 'info': {
+        if (!job || job.cancelled) break
+        const { line: found, nodes, nps } = message.info
+        job.lines.set(found.rank, found)
+        job.nodes = nodes
+        job.nps = nps
+        if (found.rank === 1 && found.pv[0] !== job.firstChoice) {
+          job.firstChoice = found.pv[0] ?? null
+          job.settledDepth = found.depth
+        }
+        job.onUpdate?.(snapshot(job))
+        break
+      }
+      case 'bestmove': {
+        if (!job) break
+        this.running = null
+        if (!job.cancelled) job.resolve({ ...snapshot(job), bestMove: message.move, settledDepth: job.settledDepth })
+        this.next()
+        break
+      }
+      case 'other':
+        break
+    }
+  }
+
+  private send(command: string): void {
+    if (!this.dead) this.transport.postMessage(command)
+  }
+
+  private fail(error: Error): void {
+    if (this.dead) return
+    this.dead = error
+    clearTimeout(this.initTimer)
+    this.transport.terminate()
+    this.settleReady.reject(error)
+    for (const job of [this.running, this.queued]) if (job && !job.cancelled) job.reject(error)
+    this.running = null
+    this.queued = null
+  }
+}
+
+function snapshot(job: Job): SearchUpdate {
+  const lines = [...job.lines.values()].sort((a, b) => a.rank - b.rank)
+  return { lines, depth: lines[0]?.depth ?? 0, nodes: job.nodes, nps: job.nps }
+}
