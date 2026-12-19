@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>FoundyChess: analyze, learn, improve</title>
+    <meta name="description" content="Review your chess games with Stockfish in your browser, train tactics, and study openings. A DevFoundy project." />
+    <meta name="theme-color" content="#0D0F12" />
+    <meta name="color-scheme" content="dark light" />
+    <meta property="og:title" content="FoundyChess" />
+    <meta property="og:description" content="Stockfish game review, puzzles and training in your browser. By DevFoundy." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <script>
+      // Applied before first paint so the saved theme never flashes.
+      try {
+        var t = JSON.parse(localStorage.getItem('foundychess:settings') || '{}').theme || 'dark'
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>FoundyChess needs JavaScript to run the board and the engine.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
