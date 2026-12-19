@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Everything belongs to exactly one account. Nothing is public and nothing is
+    // shared, so there is no rule that lets one user read another user's data.
+    match /users/{uid}/records/{recordDoc} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function isRecord(data) {
+        return data.keys().hasOnly(['kind', 'recordId', 'updatedAt', 'deleted', 'payload', 'syncedAt'])
+          && data.keys().hasAll(['kind', 'recordId', 'updatedAt', 'deleted', 'payload', 'syncedAt'])
+          && data.kind in ['games', 'reviews', 'attempts', 'repertoire', 'sessions', 'meta']
+          && data.recordId is string && data.recordId.size() > 0 && data.recordId.size() <= 200
+          && recordDoc.matches(data.kind + '_[A-Za-z0-9_-]{1,200}')
+          && data.updatedAt is int && data.updatedAt > 0
+          && data.deleted is bool
+          && data.payload is string && data.payload.size() <= 900000
+          // Set by the server, so a device with a wrong clock cannot hide changes.
+          && data.syncedAt == request.time;
+      }
+
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && isRecord(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
