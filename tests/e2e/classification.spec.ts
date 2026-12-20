@@ -37,7 +37,7 @@ test('badges follow the move, and a brilliant move celebrates once', async ({ pa
   await go(page, 'Nxb5, Brilliant')
   await expect(badge(page)).toHaveAttribute('data-square-badge', 'b5')
   await expect(burst(page)).toBeVisible()
-  await expect(page.getByTestId('commentary')).toContainText('Offers material')
+  await expect(page.getByTestId('commentary')).toContainText(/offers \d+ points? of material/)
   await expect(burst(page)).toHaveCount(0)
   await go(page, 'cxb5, Missed Opportunity')
   await go(page, 'Nxb5, Brilliant')

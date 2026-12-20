@@ -43,8 +43,10 @@ export type MoveClass =
   | 'best'
   | 'excellent'
   | 'good'
+  | 'book'
   | 'inaccuracy'
   | 'mistake'
+  | 'missed'
   | 'blunder'
 
 export interface EngineLine {
@@ -55,8 +57,8 @@ export interface EngineLine {
   pv: string[]
 }
 
-export interface ReviewedMove {
-  ply: number
+/** What the engine established about one played move. Shared by live analysis and reviews. */
+export interface MoveJudgement {
   side: Side
   san: string
   uci: string
@@ -74,13 +76,33 @@ export interface ReviewedMove {
   loss: number
   /** Expected-score gap between the best and second-best move. */
   gap: number
-  weight: number
-  accuracy: number
   classification: MoveClass
   isTheory: boolean
   isSacrifice: boolean
   missedMateIn: number | null
   missedOpportunity: boolean
+  // Reviews stored by method version 1 do not have the fields below.
+  /** Evaluation before the move, White's point of view. */
+  previousScore?: Score
+  /** Centipawns lost by the mover. Null when a forced mate is involved: mates have no centipawn value. */
+  cpLoss?: number | null
+  /** The only legal move. */
+  forced?: boolean
+  /** Net pawns of material the opponent may take. */
+  offered?: number
+  /** Second choice of the engine, when the played move was the first. */
+  secondSan?: string | null
+  /** Expected score of the mover before and after the move. */
+  expectedBefore?: number
+  expectedAfter?: number
+  /** The smaller search depth of the two positions that were compared. */
+  depth?: number
+}
+
+export interface ReviewedMove extends MoveJudgement {
+  ply: number
+  weight: number
+  accuracy: number
 }
 
 export type ReviewDepth = 'quick' | 'standard' | 'deep'

@@ -2,7 +2,9 @@
 
 ## What works today
 
-The coach in the analysis page is [`engineCoach`](../src/features/coach/engineCoach.ts). It turns Stockfish's results into sentences with fixed rules. It uses no language model, no server and no paid service, and it only names moves from the engine's lines.
+The coach in the analysis page is [`engineCoach`](../src/features/coach/engineCoach.ts). It turns Stockfish's results into sentences with fixed rules. It uses no language model, no server and no paid service. It only names moves from the engine's lines, and mates in one that were found by checking all legal moves.
+
+The explanation that appears after every move comes from [`commentary.ts`](../src/features/analysis/commentary.ts), see [ANALYSIS.md](ANALYSIS.md).
 
 ## Connecting a language model
 

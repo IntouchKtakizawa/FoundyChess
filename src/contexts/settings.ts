@@ -15,6 +15,8 @@ export interface Settings {
   animateMoves: boolean
   celebrationEffects: boolean
   autoQueen: boolean
+  /** Whether the analysis page searches by itself. Remembered from the Analyze and Stop button. */
+  engineOn: boolean
   engineDepth: number
   /** Seconds per position, or 0 for no time limit. */
   engineSeconds: number
@@ -47,6 +49,7 @@ export function defaultSettings(): Settings {
     animateMoves: true,
     celebrationEffects: true,
     autoQueen: false,
+    engineOn: true,
     engineDepth: device.depth,
     engineSeconds: 0,
     engineLines: 3,
@@ -75,6 +78,7 @@ export function sanitizeSettings(raw: unknown, base: Settings = defaultSettings(
     animateMoves: flag('animateMoves', base.animateMoves),
     celebrationEffects: flag('celebrationEffects', base.celebrationEffects),
     autoQueen: flag('autoQueen', base.autoQueen),
+    engineOn: flag('engineOn', base.engineOn),
     engineDepth: number('engineDepth', 6, 30, base.engineDepth),
     engineSeconds: number('engineSeconds', 0, 120, base.engineSeconds),
     engineLines: number('engineLines', 1, 5, base.engineLines),

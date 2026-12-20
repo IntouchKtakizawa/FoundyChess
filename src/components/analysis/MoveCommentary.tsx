@@ -1,46 +1,36 @@
 import { RotateCcw } from 'lucide-react'
 import { CoachCard } from '@/components/analysis/CoachCard'
-import { DISPLAY_INFO, displayKind } from '@/features/analysis/display'
+import { moveLabel, type Commentary } from '@/features/analysis/commentary'
+import { DISPLAY_INFO } from '@/features/analysis/display'
+import type { AnalysisStatus } from '@/features/analysis/session'
 import type { CoachFacts } from '@/features/coach/types'
 import { formatScore } from '@/features/engine/score'
-import type { ReviewedMove, Score } from '@/types'
+import type { MoveJudgement } from '@/types'
 import { ClassIcon } from './ClassIcon'
 
 interface Props {
   facts: CoachFacts
-  move: ReviewedMove | null
-  /** Evaluation before the move. */
-  previous: Score | null
+  move: MoveJudgement | null
+  commentary: Commentary | null
+  status: AnalysisStatus
   analyzing: boolean
-  /** True when the live engine has lines for this position. */
+  /** True when there is a reliable evaluation of this position. */
   hasLive: boolean
   reviewedGame: boolean
   onReplay?: () => void
 }
 
-const numbered = (move: ReviewedMove) => `${move.fenBefore.split(' ')[5]}${move.side === 'w' ? '.' : '…'} ${move.san}`
-
-function notes(move: ReviewedMove): string[] {
-  const out: string[] = []
-  if (move.isSacrifice) out.push('Offers material and keeps at least equality.')
-  if (move.missedMateIn !== null) out.push(`A forced mate in ${move.missedMateIn} was available.`)
-  if (move.missedOpportunity) out.push('The opponent’s previous error went unpunished.')
-  return out
-}
-
-/** Fixed height, so that stepping through a game never moves the rest of the page. */
-export function MoveCommentary({ facts, move, previous, analyzing, hasLive, reviewedGame, onReplay }: Props) {
+/** Fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
+export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay }: Props) {
   return (
     <div className="scroll-thin h-64 shrink-0 overflow-y-auto border-t border-line" data-testid="commentary">
       {move ? (
-        <div key={move.ply} className="animate-rise">
-          <MoveDetails move={move} previous={previous} onReplay={onReplay} />
-          <CoachCard facts={facts} />
-        </div>
-      ) : hasLive ? (
         <div className="animate-rise">
-          <CoachCard facts={facts} />
+          <MoveHeader move={move} onReplay={onReplay} />
+          <CoachCard facts={facts} commentary={commentary} status={status} titled />
         </div>
+      ) : commentary || hasLive ? (
+        <CoachCard facts={facts} commentary={commentary} status={status} />
       ) : analyzing ? (
         <div role="status" className="space-y-2.5 p-3">
           <p className="text-sm text-muted">Stockfish is analyzing…</p>
@@ -55,52 +45,30 @@ export function MoveCommentary({ facts, move, previous, analyzing, hasLive, revi
   )
 }
 
-function MoveDetails({ move, previous, onReplay }: { move: ReviewedMove; previous: Score | null; onReplay?: () => void }) {
-  const kind = displayKind(move)
-  const info = DISPLAY_INFO[kind]
+function MoveHeader({ move, onReplay }: { move: MoveJudgement; onReplay?: () => void }) {
+  const info = DISPLAY_INFO[move.classification]
   return (
-    <div className="space-y-2.5 px-3 pt-3 pb-3 text-sm">
-      <div className="flex items-center gap-2.5">
-        <ClassIcon kind={kind} size={28} />
-        <div className="min-w-0 flex-1">
-          <p className="font-mono font-bold">{numbered(move)}</p>
-          <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }}>
-            {info.label}
-          </p>
-        </div>
-        <p className="font-mono text-[0.8125rem] whitespace-nowrap">
-          <span className="sr-only">Evaluation before and after: </span>
-          <span className="text-muted">{previous ? formatScore(previous) : '–'}</span>
-          <span aria-hidden className="px-1 text-faint">
-            →
-          </span>
-          <span className="font-bold">{formatScore(move.score)}</span>
+    <div className="flex items-center gap-2.5 px-3 pt-3 text-sm">
+      <ClassIcon kind={move.classification} size={28} />
+      <div className="min-w-0 flex-1">
+        <p className="font-mono font-bold">{moveLabel(move.fenBefore, move.san)}</p>
+        <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }}>
+          {info.label}
         </p>
-        {onReplay && (
-          <button type="button" onClick={onReplay} aria-label="Replay celebration" title="Replay celebration" className="rounded-md border border-line-strong p-1.5 text-muted hover:text-text">
-            <RotateCcw size={14} aria-hidden />
-          </button>
-        )}
       </div>
-      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-[0.8125rem]">
-        {move.bestSan && move.bestUci !== move.uci && (
-          <>
-            <dt className="text-muted">Best instead</dt>
-            <dd className="font-mono">{move.bestLine.slice(0, 5).join(' ') || move.bestSan}</dd>
-          </>
-        )}
-        {move.replyLine.length > 0 && (
-          <>
-            <dt className="text-muted">Continuation</dt>
-            <dd className="font-mono">{move.replyLine.slice(0, 5).join(' ')}</dd>
-          </>
-        )}
-      </dl>
-      {notes(move).map((note) => (
-        <p key={note} className="text-[0.8125rem] text-muted">
-          {note}
-        </p>
-      ))}
+      <p className="font-mono text-[0.8125rem] whitespace-nowrap">
+        <span className="sr-only">Evaluation before and after: </span>
+        <span className="text-muted">{move.previousScore ? formatScore(move.previousScore) : '–'}</span>
+        <span aria-hidden className="px-1 text-faint">
+          →
+        </span>
+        <span className="font-bold">{formatScore(move.score)}</span>
+      </p>
+      {onReplay && (
+        <button type="button" onClick={onReplay} aria-label="Replay celebration" title="Replay celebration" className="rounded-md border border-line-strong p-1.5 text-muted hover:text-text">
+          <RotateCcw size={14} aria-hidden />
+        </button>
+      )}
     </div>
   )
 }

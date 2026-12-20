@@ -1,3 +1,5 @@
+import type { Commentary } from '@/features/analysis/commentary'
+import { isError } from '@/features/analysis/method'
 import type { MoveClass, Score, Side } from '@/types'
 
 /**
@@ -29,6 +31,8 @@ export interface CoachFacts {
     replyLine: string[]
     isSacrifice: boolean
     missedMateIn: number | null
+    /** Explanation written by fixed rules from the board and the engine lines. */
+    commentary?: Commentary
   }
 }
 
@@ -53,5 +57,5 @@ export const QUESTION_TEXT: Record<CoachQuestion, (facts: CoachFacts) => string>
 }
 
 export function isPoor(facts: CoachFacts): boolean {
-  return ['inaccuracy', 'mistake', 'blunder'].includes(facts.move?.classification ?? '')
+  return facts.move ? isError(facts.move.classification) : false
 }

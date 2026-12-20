@@ -185,15 +185,16 @@ export default function StatisticsPage() {
               <NotEnough>Review your own games to see in which phase you go wrong.</NotEnough>
             ) : (
               <ChartFrame
-                label="Bar chart of inaccuracies, mistakes and blunders per 100 moves in each phase"
+                label="Bar chart of inaccuracies, mistakes, missed opportunities and blunders per 100 moves in each phase"
                 table={
-                  <DataTable head={['Phase', 'Your moves', 'Inaccuracies', 'Mistakes', 'Blunders']}>
+                  <DataTable head={['Phase', 'Your moves', 'Inaccuracies', 'Mistakes', 'Missed', 'Blunders']}>
                     {data.phases.map((row) => (
                       <tr key={row.phase}>
                         <td>{PHASE_LABELS[row.phase]}</td>
                         <td>{row.moves}</td>
                         <td>{row.inaccuracy}</td>
                         <td>{row.mistake}</td>
+                        <td>{row.missed}</td>
                         <td>{row.blunder}</td>
                       </tr>
                     ))}
@@ -207,6 +208,7 @@ export default function StatisticsPage() {
                   data={data.phases.map((row) => ({
                     name: PHASE_LABELS[row.phase],
                     Blunders: (row.blunder / row.moves) * 100,
+                    Missed: (row.missed / row.moves) * 100,
                     Mistakes: (row.mistake / row.moves) * 100,
                     Inaccuracies: (row.inaccuracy / row.moves) * 100,
                   }))}
@@ -218,6 +220,7 @@ export default function StatisticsPage() {
                   <Legend wrapperStyle={{ fontSize: 13 }} itemSorter={null} formatter={(value) => <span className="text-muted">{value}</span>} />
                   {/* Severity is ordered, so it is one hue from strong to weak. */}
                   <Bar dataKey="Blunders" stackId="a" fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} isAnimationActive={false} />
+                  <Bar dataKey="Missed" stackId="a" fill="color-mix(in oklab, var(--accent) 78%, var(--surface))" stroke="var(--bg)" strokeWidth={2} isAnimationActive={false} />
                   <Bar dataKey="Mistakes" stackId="a" fill="color-mix(in oklab, var(--accent) 58%, var(--surface))" stroke="var(--bg)" strokeWidth={2} isAnimationActive={false} />
                   <Bar dataKey="Inaccuracies" stackId="a" fill="color-mix(in oklab, var(--accent) 28%, var(--surface))" stroke="var(--bg)" strokeWidth={2} isAnimationActive={false} />
                 </BarChart>

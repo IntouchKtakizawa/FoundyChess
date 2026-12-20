@@ -1,23 +1,30 @@
 import { describeScore, expectedWhite, formatScore } from '@/features/engine/score'
 import type { Score, Side } from '@/types'
-import { cx } from '@/utils'
+import { clamp, cx } from '@/utils'
 
 interface Props {
+  /** The last reliable evaluation. */
   score: Score | null
-  /** An evaluation is on its way: the bar keeps `held` instead of jumping to the middle. */
+  /** `score` still belongs to the previous position, and a new one is on its way. */
   pending?: boolean
-  held?: Score | null
   orientation: Side
   vertical?: boolean
   className?: string
 }
 
+/** Only a forced mate fills the bar. A won position still shows a sliver of the other side. */
+function whiteShare(score: Score | null): number {
+  if (!score) return 50
+  const share = expectedWhite(score) * 100
+  return score.kind === 'mate' ? share : clamp(share, 3, 97)
+}
+
 /** Shows expected score, not raw centipawns, so the bar does not slam to one end at +3. */
-export function EvalBar({ score, pending = false, held = null, orientation, vertical = true, className }: Props) {
-  const drawn = score ?? (pending ? held : null)
-  const white = drawn ? expectedWhite(drawn) * 100 : 50
-  const whiteFirst = orientation === 'b'
-  // A number from another position is never shown as if it were current.
+export function EvalBar({ score, pending = false, orientation, vertical = true, className }: Props) {
+  const white = whiteShare(score)
+  // White's share grows from the bottom of an upright bar and from the left of a lying one.
+  const whiteFirst = vertical === (orientation === 'b')
+  // While a new evaluation is on its way the last one stays, dimmed, so that nothing flickers.
   const label = score ? formatScore(score) : pending ? '…' : '–'
   const whiteAhead = white >= 50
   // The number sits at the end that belongs to the side that is ahead.
@@ -26,20 +33,21 @@ export function EvalBar({ score, pending = false, held = null, orientation, vert
   return (
     <div
       role="img"
-      aria-label={score ? `Evaluation ${label}. ${describeScore(score)}.` : pending ? 'Analyzing this position' : 'No evaluation yet'}
+      aria-label={score ? `${pending ? 'Previous evaluation' : 'Evaluation'} ${label}. ${describeScore(score)}.` : pending ? 'Analyzing this position' : 'No evaluation yet'}
       data-testid="eval-bar"
       data-pending={pending || undefined}
       className={cx('relative flex overflow-hidden rounded-[4px] border border-line-strong', vertical ? 'w-8 flex-col' : 'h-6 w-full', className)}
       style={{ background: 'var(--eval-black)' }}
     >
       <div
-        className={cx('absolute inset-0 transition-transform duration-500 ease-out', vertical ? (whiteFirst ? 'origin-top' : 'origin-bottom') : whiteFirst ? 'origin-right' : 'origin-left')}
+        className={cx('absolute inset-0 transition-transform duration-500 ease-out', vertical ? (whiteFirst ? 'origin-top' : 'origin-bottom') : whiteFirst ? 'origin-left' : 'origin-right')}
         style={{ background: 'var(--eval-white)', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
       />
       <span aria-hidden className={cx('absolute bg-line-strong', vertical ? 'inset-x-0 top-1/2 h-px' : 'inset-y-0 left-1/2 w-px')} />
       <span
         className={cx(
-          'absolute z-10 font-mono text-[0.6875rem] font-bold',
+          'absolute z-10 font-mono text-[0.6875rem] font-bold transition-opacity',
+          pending && 'opacity-70',
           vertical ? 'inset-x-0 text-center' : 'inset-y-0 flex items-center px-1.5',
           vertical ? (atStart ? 'top-1' : 'bottom-1') : atStart ? 'left-0' : 'right-0',
           mate && 'underline decoration-accent decoration-2 underline-offset-2',

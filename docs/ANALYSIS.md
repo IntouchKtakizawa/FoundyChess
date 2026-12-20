@@ -1,10 +1,10 @@
-# How FoundyChess reviews a game
+# How FoundyChess judges moves
 
-This is FoundyChess's own method. It is not the method of Chess.com, Lichess or any other site, and its numbers cannot be compared with theirs. The code is in [`method.ts`](../src/features/analysis/method.ts) and [`review.ts`](../src/features/analysis/review.ts). Results carry a `METHOD_VERSION`, which must be raised when a change would alter existing results.
+This is FoundyChess's own method. It is not the method of Chess.com, Lichess or any other site, and its numbers cannot be compared with theirs. Live analysis and the game review use the same code: [`judge.ts`](../src/features/analysis/judge.ts) collects the facts of a move and [`method.ts`](../src/features/analysis/method.ts) turns them into a class. Every threshold is in [`config.ts`](../src/features/analysis/config.ts). Reviews carry a `METHOD_VERSION`, which must be raised when a change would alter existing results. This page describes version 2.
 
 ## 1. Search
 
-Every position of the main line is searched by Stockfish to a fixed depth with two lines (MultiPV 2):
+A review searches every position of the main line with Stockfish to a fixed depth with two lines (MultiPV 2):
 
 | Review | Depth |
 | --- | --- |
@@ -12,7 +12,9 @@ Every position of the main line is searched by Stockfish to a fixed depth with t
 | Standard | 13 |
 | Deep | 16 |
 
-A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. The hash is cleared before a review for the same reason.
+A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. The hash is cleared before a review for the same reason. Live analysis is described in section 6.
+
+When a position has been repeated, Stockfish also gets the moves that led to it, because a third repetition is a draw that the position alone does not show.
 
 ## 2. Expected score
 
@@ -28,7 +30,23 @@ One pawn is worth 0.59, three pawns 0.74. A forced mate is worth 1 or 0. The con
 
 `loss = expected score before the move − expected score after it`, from the side of the player who moved, never below zero, and zero when the move is the engine's first choice.
 
+The centipawn loss is stored as well. It is empty when either side of the comparison is a forced mate, because a mate has no centipawn value.
+
 ## 4. Classes
+
+The first rule that applies decides:
+
+1. **Book**: every position of the game so far is a named opening position, and the move loses at most 0.10. Book says nothing about the quality of a move beyond that. A named opening that loses more is judged like any other move.
+2. **Brilliant**: all of these hold.
+   - It is the engine's choice, at least three moves were legal, and it is not a recapture.
+   - It offers at least two pawns of material, net, that the opponent can take. Pieces left hanging elsewhere count. Material that every legal move would have lost does not.
+   - It was hard to find: the engine settled on it at depth 7 or later, or at depth 3 or later with a second-best move at least 0.10 worse.
+   - The player stands at 0.50 or better afterwards.
+   - It was needed: the second-best move was worth less than 0.90.
+3. **Great**: the engine's choice, at least 0.10 better than the second-best move (which was worth less than 0.90), settled at depth 3 or later, with at least three legal moves, in a position that was not lost (above 0.10). A recapture or the capture of two or more free pawns of material is never great.
+4. **Forced mates**, see below.
+5. **Missed Opportunity**: the opponent's last move gave away at least 0.10, this move gave away at least 0.10 of it again, and the player is still at 0.40 or better. If the player stands worse than that, the move is a mistake or a blunder.
+6. The size of the loss:
 
 | Class | Rule |
 | --- | --- |
@@ -39,12 +57,17 @@ One pawn is worth 0.59, three pawns 0.74. A forced mate is worth 1 or 0. The con
 | Mistake | Loss up to 0.20 |
 | Blunder | Loss above 0.20 |
 
-Two classes reward moves that are hard to find. Neither is given when there was only one legal move or when the move simply recaptures.
+A sacrifice alone, or the engine's first choice alone, is therefore never brilliant. An only legal move is at most best.
 
-- **Great**: the engine's choice, at least 0.10 better than the second-best move, not visible at once (the engine settled on it at depth 3 or later), in a position that was not already lost (expected score above 0.10).
-- **Brilliant**: the engine's choice, gives up at least two pawns of material that the opponent can take, hard to find (settled at depth 7 or later, or at least 0.10 better than the second-best move), leaves the player at 0.50 or better, and was needed (the second-best move was worth less than 0.90).
+### Forced mates
 
-Missing a forced mate in three or fewer counts as at least an inaccuracy, even if the position stays winning.
+Expected score is 1 for every mate, so mates are compared by who mates and how fast.
+
+- Checkmate is always best.
+- Keeping a forced mate is best when it is the fastest, excellent when it takes up to three moves longer, and good otherwise.
+- Letting go of a mate in three or fewer is a missed opportunity if the player is still at 0.40 or better. A longer mate is judged by the loss.
+- Allowing a forced mate is at least an inaccuracy, and a mistake or a blunder when the loss says so.
+- When the mate against the player cannot be avoided, delaying it as long as possible is best. Anything shorter is good, because nothing was at stake.
 
 ## 5. Accuracy, 0 to 100
 
@@ -58,19 +81,37 @@ weight = 0.25 + 0.75 × 4e(1 − e) + 2 × min(gap, 0.5)
 
 `e` is the expected score before the move and `gap` is the distance to the second-best move. Decisions in balanced positions, and decisions where the alternatives were worse, count more than moves in a decided game. The same game, depth and engine always give the same number.
 
+## 6. Live analysis
+
+[`session.ts`](../src/features/analysis/session.ts) holds one `AnalysisState` for the board. The evaluation bar, the badge, the move list, the arrow and the commentary all read it, so they cannot disagree. It contains the position id, status, previous and current evaluation, best move, continuation, depth, and the judgement of the last move with its class, centipawn loss and expected-score loss.
+
+A position is identified by its pieces, side to move, castling and en passant rights, the fifty-move counter, and the positions that were repeated on the way. Results are cached under that identity, so returning to a position is instant.
+
+After a move has been committed to the board, and never while a piece is being dragged:
+
+1. The new position is searched to depth 14 (12 on weak devices) with cleared hash, then the position before it if it is not known yet.
+2. The move is classified from these two results, which have the same depth.
+3. Both positions are searched to the depth set by the user. The class is then checked once more with the deeper results and can change at this point.
+
+The evaluation bar always shows White's share. It keeps the last reliable evaluation, dimmed, until the new position has been searched to depth 10. While the search goes on it moves at most every 1.5 seconds, and only for a deeper result. Only a forced mate fills the bar.
+
+Moving on cancels the search. Every result is checked against the position it was asked for, so a late answer can reach the cache but never the wrong position on screen.
+
+With a time limit per position, a search can end before depth 8. The move is then not classified, and the page says so.
+
+## 7. Commentary
+
+[`commentary.ts`](../src/features/analysis/commentary.ts) explains each judged move with fixed rules: why it got its class, what it does on the board, material won, lost or offered, the opponent's best reply, the better move, and how the position changed. It only states what the engine reported or what [`boardFacts.ts`](../src/features/analysis/boardFacts.ts) verified by generating legal moves. It uses no language model.
+
 ## Limits
 
 - A deeper search can change a judgment, above all for sacrifices and closed positions.
 - Accuracy describes one game. It is not a rating and does not estimate one.
-- Threefold repetition and the fifty-move rule count as a draw only when the game ended there. If the players went on, the position is judged like any other.
-- Opening moves found in the opening book are marked as theory, but still judged by the engine.
+- Threefold repetition and the fifty-move rule count as a draw only when the game ended there. If the players went on, the position is searched like any other.
+- A class is an estimate from one engine at one depth. "Hard to find" is measured by how late the engine settled on a move, which is not the same as hard for a person.
+- The same move can get another class in a quick review than in live analysis, because the depths differ.
+- Material is counted with the usual piece values. A sacrifice that pays off only in the long run may be rated as an ordinary best move.
 
-## How classes are presented
+## Reviews made with method 1
 
-`src/features/analysis/display.ts` maps each stored move to what the screen shows.
-It does not change review results, accuracy or `METHOD_VERSION`.
-
-- **Book**: an opening-theory move (`isTheory`) that is not brilliant, great or an error.
-- **Missed Opportunity**: `missedOpportunity` on an inaccuracy or mistake. A missed blunder stays a blunder.
-
-Statistics and mistake training keep using the stored classes.
+Method 1 had no classes for book moves and missed opportunities and stored them as flags. [`display.ts`](../src/features/analysis/display.ts) shows those flags as the matching class. The stored results stay as they are until the game is reviewed again. While the live engine is on, a move from such a review is judged again with the current method.

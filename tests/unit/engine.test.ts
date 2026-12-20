@@ -115,6 +115,31 @@ describe('engine client', () => {
     expect(transport.count('setoption name MultiPV')).toBe(1)
   })
 
+  it('reports only finished iterations, so that lines of two depths are never mixed', async () => {
+    const worker = new FakeTransport()
+    const client = new EngineClient(worker)
+    const seen: string[] = []
+    const search = client.search({ fen: START_FEN, depth: 12, lines: 2 }, (update) => seen.push(update.lines.map((line) => `${line.depth}${line.pv[0]}`).join(' ')))
+    await vi.waitFor(() => expect(worker.count('go')).toBe(1))
+    worker.say('info depth 11 multipv 1 score cp 30 pv e2e4')
+    expect(seen).toEqual([])
+    worker.say('info depth 11 multipv 2 score cp 20 pv d2d4')
+    worker.say('info depth 12 multipv 1 score cp 45 pv d2d4')
+    expect(seen.at(-1)).toBe('11e2e4 11d2d4')
+    worker.say('info depth 12 multipv 2 score cp 25 pv e2e4')
+    worker.say('bestmove d2d4')
+    expect((await search).lines.map((line) => `${line.depth}${line.pv[0]}`)).toEqual(['12d2d4', '12e2e4'])
+  })
+
+  it('sends the moves of a repeated position, so that Stockfish sees the repetition', async () => {
+    const worker = new FakeTransport()
+    const client = new EngineClient(worker)
+    void client.search({ fen: 'ignored', depth: 8, history: { fen: START_FEN, moves: ['g1f3', 'g8f6'] } }).catch(() => {})
+    await vi.waitFor(() => expect(worker.count('go')).toBe(1))
+    expect(worker.sent).toContain(`position fen ${START_FEN} moves g1f3 g8f6`)
+    client.dispose()
+  })
+
   it('rejects pending work when the worker crashes', async () => {
     const transport = new FakeTransport()
     const search = new EngineClient(transport).search({ fen: START_FEN, depth: 2 })

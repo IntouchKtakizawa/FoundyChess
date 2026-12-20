@@ -16,29 +16,33 @@ import { Button, ConfirmModal, IconButton, Notice, PageHeader, Select } from '@/
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
-import { displayKind } from '@/features/analysis/display'
+import { moveLabel } from '@/features/analysis/commentary'
+import { displayKind, type DisplayKind } from '@/features/analysis/display'
+import { METHOD_VERSION } from '@/features/analysis/method'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
-import { checkFen, ENDING_TEXT, isClaimable, lineToSan, positionStatus, sideToMove } from '@/features/chess/position'
-import { createTree, isMainline, mainline, ROOT, type GameTree } from '@/features/chess/tree'
+import { checkFen, ENDING_TEXT, isClaimable, positionStatus, sideToMove } from '@/features/chess/position'
+import { createTree, isMainline, mainline, pathTo, ROOT, type GameTree } from '@/features/chess/tree'
 import type { CoachFacts } from '@/features/coach/types'
 import { expectedFor } from '@/features/engine/score'
+import { deviceProfile } from '@/features/engine/device'
+import { useAnalysis } from '@/hooks/useAnalysis'
 import { useBook } from '@/hooks/useBook'
 import { useBrilliantBurst } from '@/hooks/useBrilliantBurst'
-import { useLiveAnalysis } from '@/hooks/useEngine'
 import { useGameTree } from '@/hooks/useGameTree'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useReview } from '@/hooks/useReview'
 import { useShortcuts } from '@/hooks/useShortcuts'
-import { useStableScore } from '@/hooks/useStableScore'
-import type { Score, Side, StoredGame, StoredReview } from '@/types'
+import type { Side, StoredGame, StoredReview } from '@/types'
 import { cx, errorMessage, formatDate } from '@/utils'
+
+const JUDGE_DEPTH = deviceProfile().judgeDepth
 
 export default function AnalysisPage() {
   const [params, setParams] = useSearchParams()
   const store = useStore()
   const notify = useToast()
-  const { settings } = useSettings()
+  const { settings, update: updateSettings } = useSettings()
   const games = useCollection('games')
   const reviews = useCollection('reviews')
   const game = useGameTree()
@@ -46,7 +50,10 @@ export default function AnalysisPage() {
   const { book } = useBook()
   const review = useReview()
   const [gameId, setGameId] = useState<string | null>(null)
-  const [engineOn, setEngineOn] = useState(false)
+  const engineOn = settings.engineOn
+  const setEngineOn = (value: boolean) => updateSettings({ engineOn: value })
+  /** Counts opened games, so that the evaluation of one is never carried over to the next. */
+  const [opens, setOpens] = useState(0)
   const [orientation, setOrientation] = useState<Side>('w')
   const [tab, setTab] = useState<'moves' | 'review'>('moves')
   const [opening, setOpening] = useState(false)
@@ -60,6 +67,7 @@ export default function AnalysisPage() {
   const openTree = useCallback(
     (tree: GameTree, id: string | null, side: Side = 'w') => {
       load(tree)
+      setOpens((value) => value + 1)
       setGameId(id)
       setOrientation(side)
       setLoadError(null)
@@ -100,75 +108,97 @@ export default function AnalysisPage() {
   const onMainline = useMemo(() => isMainline(game.tree, game.current), [game.current, game.tree])
   const ply = line.findIndex((node) => node.id === game.current)
   const reviewed = activeReview && onMainline && ply > 0 ? activeReview.moves[ply - 1]! : null
-  const classes = useMemo(
-    () => (activeReview ? new Map(activeReview.moves.map((move, index) => [line[index + 1]!.id, displayKind(move)])) : undefined),
-    [activeReview, line],
-  )
-
   const status = useMemo(() => positionStatus(game.fens), [game.fens])
   // A draw that must be claimed does not stop the analysis: many games went on from there.
   const ended = status.over && !isClaimable(status)
   const reviewing = review.progress !== null
-  const live = useLiveAnalysis({
-    fen: game.node.fen,
-    enabled: engineOn && !ended && !reviewing,
-    depth: settings.engineDepth,
-    seconds: settings.engineSeconds,
-    lines: settings.engineLines,
-    hash: settings.engineHash,
-  })
-  const finalScore = useMemo<Score | null>(
-    () => (ended && status.over ? (status.winner ? { kind: 'mate', moves: 0, winner: status.winner } : { kind: 'cp', cp: 0 }) : null),
-    [ended, status],
+  const inBook = useMemo(() => (book ? (fen: string) => book.has(fen) : null), [book])
+  // Results of an older method would contradict the live classes, so they only fill in while the engine is off.
+  const currentMethod = activeReview?.methodVersion === METHOD_VERSION
+  const saved = useMemo(
+    () => (reviewed && (currentMethod || !engineOn) ? { ...reviewed, classification: displayKind(reviewed) } : null),
+    [currentMethod, engineOn, reviewed],
   )
-  const liveTop = live.analysis?.lines[0]
-  const knownScore: Score | null = finalScore ?? reviewed?.score ?? (activeReview && ply === 0 ? activeReview.startScore : null)
-  const score: Score | null = finalScore ?? liveTop?.score ?? knownScore
-  const stable = useStableScore(game.node.fen, finalScore ? null : live.analysis, knownScore)
-  const awaiting = !stable.score && ((engineOn && !ended && !live.error) || reviewing)
+  const analysis = useAnalysis(
+    {
+      path: game.path,
+      game: opens,
+      review: saved,
+      known: reviewed?.score ?? (activeReview && ply === 0 ? activeReview.startScore : null),
+      inBook,
+    },
+    {
+      enabled: engineOn && !reviewing,
+      depth: settings.engineDepth,
+      seconds: settings.engineSeconds,
+      lines: settings.engineLines,
+      hash: settings.engineHash,
+      judgeDepth: JUDGE_DEPTH,
+    },
+  )
+  const { session, revision, move: judged, commentary, bestMove, status: analysisStatus } = analysis
 
   const still = useReducedMotion()
   const celebrate = settings.celebrationEffects && !still
-  const brilliant = reviewed?.classification === 'brilliant'
-  const burst = useBrilliantBurst(brilliant ? `${activeReview!.id}:${activeReview!.updatedAt}:${ply}` : null, celebrate)
+  // A live class may still change while Stockfish goes deeper, so only a settled one is celebrated.
+  const settled = saved !== null || !['searching', 'refining'].includes(analysisStatus)
+  const brilliant = judged?.classification === 'brilliant' && settled
+  const burst = useBrilliantBurst(brilliant ? `${gameId ?? 'board'}:${judged.fenBefore}:${judged.uci}` : null, celebrate)
 
+  const classes = useMemo(() => {
+    const map = new Map<number, DisplayKind>()
+    if (revision) {
+      for (const node of Object.values(game.tree.nodes)) {
+        const kind = session.classOf(pathTo(game.tree, node.id))
+        if (kind) map.set(node.id, kind)
+      }
+    }
+    activeReview?.moves.forEach((move, index) => {
+      const { id } = line[index + 1]!
+      if (currentMethod || !map.has(id)) map.set(id, displayKind(move))
+    })
+    return map
+  }, [activeReview, currentMethod, game.tree, line, revision, session])
+
+  const showBest = engineOn && bestMove !== null
   const arrows = useMemo<BoardArrow[]>(() => {
-    const uci = liveTop?.pv[0]
-    if (uci) return [{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: '#ff7a18' }]
+    if (showBest) return [{ from: bestMove!.uci.slice(0, 2), to: bestMove!.uci.slice(2, 4), color: '#ff7a18' }]
     // Without the live engine, a poor move shows what was better.
-    if (reviewed?.bestUci && reviewed.loss > 0.05) return [{ from: reviewed.bestUci.slice(0, 2), to: reviewed.bestUci.slice(2, 4), color: '#4c9a5b' }]
+    if (!engineOn && judged?.bestUci && judged.loss > 0.05) return [{ from: judged.bestUci.slice(0, 2), to: judged.bestUci.slice(2, 4), color: '#4c9a5b' }]
     return []
-  }, [liveTop, reviewed])
+  }, [bestMove, engineOn, judged, showBest])
   // The "better move" arrow starts from the position before the played move.
-  const showsPrevious = !liveTop && arrows.length > 0
+  const showsPrevious = !showBest && arrows.length > 0
 
+  const { evaluation, principalVariation } = analysis
   const facts = useMemo<CoachFacts>(() => {
     const fen = game.node.fen
     return {
       fen,
       side: sideToMove(fen),
-      score,
-      mainLine: liveTop ? lineToSan(fen, liveTop.pv, 8) : (reviewed?.replyLine ?? []),
-      ...(reviewed
+      score: evaluation,
+      mainLine: principalVariation.length ? principalVariation : (judged?.replyLine ?? []),
+      ...(judged && commentary
         ? {
             move: {
-              san: reviewed.san,
-              label: `${reviewed.fenBefore.split(' ')[5]}${reviewed.side === 'w' ? '.' : '...'} ${reviewed.san}`,
-              fenBefore: reviewed.fenBefore,
-              fenAfter: reviewed.fenAfter,
-              classification: reviewed.classification,
-              expectedAfter: expectedFor(reviewed.score, reviewed.side),
-              expectedBefore: Math.min(1, expectedFor(reviewed.score, reviewed.side) + reviewed.loss),
-              bestSan: reviewed.bestSan,
-              bestLine: reviewed.bestLine,
-              replyLine: reviewed.replyLine,
-              isSacrifice: reviewed.isSacrifice,
-              missedMateIn: reviewed.missedMateIn,
+              san: judged.san,
+              label: moveLabel(judged.fenBefore, judged.san),
+              fenBefore: judged.fenBefore,
+              fenAfter: judged.fenAfter,
+              classification: judged.classification,
+              expectedAfter: expectedFor(judged.score, judged.side),
+              expectedBefore: Math.min(1, expectedFor(judged.score, judged.side) + judged.loss),
+              bestSan: judged.bestSan,
+              bestLine: judged.bestLine,
+              replyLine: judged.replyLine,
+              isSacrifice: judged.isSacrifice,
+              missedMateIn: judged.missedMateIn,
+              commentary,
             },
           }
         : {}),
     }
-  }, [game.node.fen, liveTop, reviewed, score])
+  }, [commentary, evaluation, game.node.fen, judged, principalVariation])
 
   const openingName = useMemo(() => book?.classify(game.fens) ?? null, [book, game.fens])
   const headers = game.tree.headers
@@ -236,7 +266,7 @@ export default function AnalysisPage() {
   }
   const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
 
-  useShortcuts({ ArrowLeft: game.back, ArrowRight: game.forward, ArrowUp: game.toStart, ArrowDown: game.toEnd, f: flip, e: () => setEngineOn((value) => !value) })
+  useShortcuts({ ArrowLeft: game.back, ArrowRight: game.forward, ArrowUp: game.toStart, ArrowDown: game.toEnd, f: flip, e: () => setEngineOn(!engineOn) })
 
   if (editing) {
     return (
@@ -257,7 +287,7 @@ export default function AnalysisPage() {
   }
 
   const last = game.node.uci
-  const badge = reviewed ? { square: reviewed.uci.slice(2, 4), kind: displayKind(reviewed), moveKey: `${ply}:${reviewed.uci}`, burst: burst.run } : null
+  const badge = judged ? { square: judged.uci.slice(2, 4), kind: judged.classification, moveKey: `${game.current}:${judged.uci}`, burst: burst.run } : null
 
   return (
     <>
@@ -302,8 +332,8 @@ export default function AnalysisPage() {
         <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-13rem)]">
           <PlayerRow name={orientation === 'w' ? black : white} clock={clockFor(game.path, orientation === 'w' ? 'b' : 'w')} />
           <div className="flex flex-col gap-2 sm:flex-row">
-            <EvalBar score={stable.score} held={stable.held} pending={awaiting || Boolean(live.analysis?.running)} orientation={orientation} className="hidden sm:flex" />
-            <EvalBar score={stable.score} held={stable.held} pending={awaiting || Boolean(live.analysis?.running)} orientation="w" vertical={false} className="order-last sm:hidden" />
+            <EvalBar {...analysis.bar} orientation={orientation} className="hidden sm:flex" />
+            <EvalBar {...analysis.bar} orientation="w" vertical={false} className="order-last sm:hidden" />
             <div className="min-w-0 flex-1">
               <ChessBoard
                 fen={game.node.fen}
@@ -339,9 +369,8 @@ export default function AnalysisPage() {
             fen={game.node.fen}
             enabled={engineOn}
             onToggle={setEngineOn}
-            analysis={live.analysis}
-            error={live.error}
-            onRetry={live.retry}
+            analysis={analysis}
+            onRetry={() => session.retry()}
             onPlay={game.play}
             blocked={ended && status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
           />
@@ -406,11 +435,13 @@ export default function AnalysisPage() {
           </div>
           {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
           <MoveCommentary
+            key={analysis.positionId}
             facts={facts}
-            move={reviewing ? null : reviewed}
-            previous={reviewed ? (activeReview!.moves[ply - 2]?.score ?? activeReview!.startScore) : null}
-            analyzing={reviewing || (engineOn && !ended && !live.error)}
-            hasLive={Boolean(liveTop) && !reviewing}
+            move={reviewing ? null : judged}
+            commentary={reviewing ? null : commentary}
+            status={analysisStatus}
+            analyzing={reviewing || (engineOn && !ended && analysisStatus !== 'error')}
+            hasLive={evaluation !== null && !reviewing}
             reviewedGame={Boolean(activeReview)}
             onReplay={brilliant && celebrate ? burst.replay : undefined}
           />

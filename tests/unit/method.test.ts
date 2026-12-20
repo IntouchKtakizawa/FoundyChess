@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { classifyMove, gameAccuracy, moveAccuracy, moveWeight, type MoveFacts } from '@/features/analysis/method'
-import { criticalMoments, materialOffered } from '@/features/analysis/review'
+import { ANALYSIS_CONFIG } from '@/features/analysis/config'
+import { centipawnLoss, classifyMove, gameAccuracy, moveAccuracy, moveWeight, needsOpponentLoss, type MoveFacts } from '@/features/analysis/method'
+import { materialOffered } from '@/features/analysis/judge'
+import { criticalMoments } from '@/features/analysis/review'
+import { playMove } from '@/features/chess/position'
 import type { ReviewedMove } from '@/types'
 
 const facts = (patch: Partial<MoveFacts>): MoveFacts => ({
@@ -9,10 +12,14 @@ const facts = (patch: Partial<MoveFacts>): MoveFacts => ({
   second: 0.54,
   isEngineChoice: false,
   settledDepth: 1,
+  legalMoves: 30,
   offered: 0,
+  captureGain: 0,
   isRecapture: false,
+  isTheory: false,
   mateBefore: null,
-  mateKept: false,
+  mateAfter: null,
+  opponentLoss: null,
   ...patch,
 })
 
@@ -49,11 +56,56 @@ describe('move classification', () => {
     expect(classifyMove(facts({ isEngineChoice: true, second: null }))).toBe('best')
   })
 
-  it('points out a missed short mate in a winning position', () => {
-    const missed = { before: 1, after: 0.97, second: 0.97, mateBefore: 2 }
-    expect(classifyMove(facts(missed))).toBe('inaccuracy')
-    expect(classifyMove(facts({ ...missed, mateKept: true }))).toBe('good')
-    expect(classifyMove(facts({ ...missed, mateBefore: 9 }))).toBe('good')
+  it('never calls an obvious or forced choice great', () => {
+    const great = { isEngineChoice: true, second: 0.3, settledDepth: 4 }
+    expect(classifyMove(facts({ ...great, captureGain: 9 }))).toBe('best')
+    expect(classifyMove(facts({ ...great, legalMoves: 2 }))).toBe('best')
+    expect(classifyMove(facts({ ...great, isRecapture: true }))).toBe('best')
+  })
+
+  it('calls theory book only while the engine does not refute it', () => {
+    expect(classifyMove(facts({ isTheory: true, isEngineChoice: true, second: 0.3, settledDepth: 9 }))).toBe('book')
+    expect(classifyMove(facts({ isTheory: true, after: 0.46 }))).toBe('book')
+    expect(classifyMove(facts({ isTheory: true, after: 0.3 }))).toBe('blunder')
+    expect(classifyMove(facts({ isTheory: true, before: 1, after: 0.95, mateBefore: 1 }))).toBe('missed')
+  })
+
+  it('tells a missed chance from an ordinary error', () => {
+    const chance = { before: 0.8, after: 0.6, opponentLoss: 0.3 }
+    expect(classifyMove(facts(chance))).toBe('missed')
+    expect(classifyMove(facts({ ...chance, opponentLoss: 0.02 }))).toBe('mistake')
+    expect(classifyMove(facts({ ...chance, after: 0.2 }))).toBe('blunder')
+    expect(needsOpponentLoss(facts({ ...chance, opponentLoss: null }))).toBe(true)
+    expect(needsOpponentLoss(facts({ opponentLoss: null }))).toBe(false)
+  })
+
+  it('compares mates by who mates and how fast', () => {
+    const mate = { before: 1, after: 1, second: 1 }
+    expect(classifyMove(facts({ ...mate, mateBefore: 1, mateAfter: 0 }))).toBe('best')
+    expect(classifyMove(facts({ ...mate, mateBefore: 3, mateAfter: 2 }))).toBe('best')
+    expect(classifyMove(facts({ ...mate, mateBefore: 1, mateAfter: 2 }))).toBe('excellent')
+    expect(classifyMove(facts({ ...mate, mateBefore: 1, mateAfter: 8 }))).toBe('good')
+    expect(classifyMove(facts({ ...mate, after: 0.97, mateBefore: 2 }))).toBe('missed')
+    expect(classifyMove(facts({ ...mate, after: 0.97, mateBefore: 9 }))).toBe('good')
+    expect(classifyMove(facts({ ...mate, after: 0, mateBefore: 2, mateAfter: -3 }))).toBe('blunder')
+    expect(classifyMove(facts({ before: 0.03, after: 0, mateAfter: -2 }))).toBe('inaccuracy')
+    expect(classifyMove(facts({ before: 0.6, after: 0, mateAfter: -1 }))).toBe('blunder')
+    expect(classifyMove(facts({ before: 0, after: 0, mateBefore: -4, mateAfter: -4 }))).toBe('best')
+    expect(classifyMove(facts({ before: 0, after: 0, mateBefore: -4, mateAfter: -1 }))).toBe('good')
+  })
+
+  it('takes every threshold from the config', () => {
+    const strict = { ...ANALYSIS_CONFIG, loss: { ...ANALYSIS_CONFIG.loss, good: 0.03 } }
+    expect(classifyMove(facts({ after: 0.51 }))).toBe('good')
+    expect(classifyMove(facts({ after: 0.51 }), strict)).toBe('inaccuracy')
+  })
+
+  it('has no centipawn loss when a mate is involved', () => {
+    const cp = (value: number) => ({ kind: 'cp' as const, cp: value })
+    expect(centipawnLoss(cp(50), cp(-100), 'w', false)).toBe(150)
+    expect(centipawnLoss(cp(50), cp(-100), 'b', false)).toBe(0)
+    expect(centipawnLoss(cp(-50), cp(100), 'b', false)).toBe(150)
+    expect(centipawnLoss(cp(50), { kind: 'mate', moves: 2, winner: 'b' }, 'w', false)).toBeNull()
   })
 })
 
@@ -81,9 +133,14 @@ describe('material offered', () => {
     expect(materialOffered(before, { san: 'Ne5', uci: 'f3e5', fen: '4k3/8/3p4/4N3/8/8/8/4K3 b - - 1 1' })).toBe(3)
     expect(materialOffered(before, { san: 'Nd4', uci: 'f3d4', fen: '4k3/8/3p4/8/3N4/8/8/4K3 b - - 1 1' })).toBe(0)
   })
-  it('does not count a piece that was already lost', () => {
-    const before = '4k3/8/3p4/4N3/8/8/7P/4K3 w - - 0 1'
-    expect(materialOffered(before, { san: 'h3', uci: 'h2h3', fen: '4k3/8/3p4/4N3/8/7P/8/4K3 b - - 0 1' })).toBe(0)
+  it('counts an attacked piece that is left standing, but not one that cannot be saved', () => {
+    const free = '4k3/8/3p4/4N3/8/8/7P/4K3 w - - 0 1'
+    expect(materialOffered(free, { san: 'h3', uci: 'h2h3', fen: '4k3/8/3p4/4N3/8/7P/8/4K3 b - - 0 1' })).toBe(3)
+    // The knight in the corner has no safe square.
+    const trapped = '4k3/8/8/8/8/1p3b2/8/N3K3 w - - 0 1'
+    const move = playMove('r3k3/8/1p6/8/8/8/7P/N3K2R w - - 0 1', 'h3')!
+    expect(materialOffered('r3k3/8/1p6/8/8/8/7P/N3K2R w - - 0 1', move)).toBe(3)
+    expect(materialOffered(trapped, playMove(trapped, 'Kf2')!)).toBe(0)
   })
 })
 

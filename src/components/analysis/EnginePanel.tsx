@@ -4,26 +4,28 @@ import { Button, IconButton, Notice, Segmented, Skeleton } from '@/components/ui
 import { useSettings } from '@/contexts/SettingsContext'
 import { lineToSan, numberedLine, playMove } from '@/features/chess/position'
 import { formatScore } from '@/features/engine/score'
-import { useEnginePhase, type LiveAnalysis } from '@/hooks/useEngine'
+import type { AnalysisState } from '@/features/analysis/session'
+import { useEnginePhase } from '@/hooks/useEngine'
 import { cx } from '@/utils'
 
 interface Props {
   fen: string
   enabled: boolean
   onToggle: (value: boolean) => void
-  analysis: LiveAnalysis | null
-  error: string | null
+  analysis: Pick<AnalysisState, 'status' | 'lines' | 'depth' | 'nps' | 'error'>
   onRetry: () => void
   onPlay: (uci: string) => void
   /** Set when the position is over or a review is using the engine. */
   blocked?: string | null
 }
 
-export function EnginePanel({ fen, enabled, onToggle, analysis, error, onRetry, onPlay, blocked }: Props) {
+export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay, blocked }: Props) {
   const { settings, update } = useSettings()
   const [open, setOpen] = useState(false)
   const phase = useEnginePhase()
   const target = settings.engineDepth
+  const { error } = analysis
+  const running = analysis.status === 'searching' || analysis.status === 'refining'
   return (
     <section aria-label="Engine" className="border-b border-line">
       <div className="flex min-h-12 items-center gap-2 pr-1.5 pl-3">
@@ -37,8 +39,8 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, error, onRetry, 
                 ? blocked
                 : phase === 'loading'
                   ? 'Loading engine (1.8 MB)…'
-                  : analysis
-                    ? `Depth ${analysis.depth}${analysis.running ? ` of ${target}` : ''}, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s`
+                  : analysis.depth
+                    ? `Depth ${analysis.depth}${running && analysis.depth < target ? ` of ${target}` : ''}${analysis.nps ? `, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s` : ''}`
                     : 'Starting…'}
           </p>
         </div>
@@ -91,9 +93,9 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, error, onRetry, 
       {enabled && !blocked && !error && (
         <ol className="border-t border-line" aria-label="Engine lines" data-testid="engine-lines">
           {Array.from({ length: settings.engineLines }, (_, index) => {
-            const line = analysis?.lines[index]
+            const line = analysis.lines[index]
             if (!line) {
-              if (analysis && !analysis.running) return null
+              if (!running) return null
               return (
                 <li key={index} className="flex h-9 items-center px-3">
                   <Skeleton className="h-3.5 w-full" />

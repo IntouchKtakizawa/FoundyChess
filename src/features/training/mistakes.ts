@@ -1,3 +1,4 @@
+import { ANALYSIS_CONFIG } from '@/features/analysis/config'
 import { isSerious } from '@/features/analysis/method'
 import type { ReviewedMove, StoredGame, StoredReview, TrainingSession } from '@/types'
 
@@ -19,6 +20,8 @@ export function mistakeExercises(games: readonly StoredGame[], reviews: readonly
     if (!game?.userSide) continue
     review.moves.forEach((move, index) => {
       if (move.side !== game.userSide || !isSerious(move.classification) || !move.bestUci) return
+      // After a missed mate in a won position nearly every move passes, which teaches nothing.
+      if (move.classification === 'missed' && move.loss < ANALYSIS_CONFIG.missed.minLoss) return
       list.push({ id: `${game.id}:${move.ply}`, game, move, scoreBefore: review.moves[index - 1]?.score ?? review.startScore })
     })
   }

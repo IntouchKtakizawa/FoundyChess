@@ -1,12 +1,12 @@
 import type { MoveClass, ReviewedMove } from '@/types'
-import { CLASS_INFO, isError } from './method'
+import { CLASS_INFO, CLASS_ORDER, isError } from './method'
+
+export type DisplayKind = MoveClass
 
 /**
- * How a reviewed move is presented. "book" and "missed" are not new review classes:
- * they relabel flags the review already stored, so no result changes.
+ * The class shown for a reviewed move. Reviews of method 1 stored theory and missed chances
+ * as flags next to the class. Since method 2 they are classes, and this returns them unchanged.
  */
-export type DisplayKind = MoveClass | 'book' | 'missed'
-
 export function displayKind(move: Pick<ReviewedMove, 'classification' | 'isTheory' | 'missedOpportunity'>): DisplayKind {
   const kind = move.classification
   if (kind === 'brilliant' || kind === 'great') return kind
@@ -16,19 +16,5 @@ export function displayKind(move: Pick<ReviewedMove, 'classification' | 'isTheor
   return kind
 }
 
-const describe = (kind: MoveClass, color = `var(--c-${kind})`) => ({ label: CLASS_INFO[kind].label, meaning: CLASS_INFO[kind].meaning, color })
-
-export const DISPLAY_INFO: Record<DisplayKind, { label: string; meaning: string; color: string }> = {
-  brilliant: describe('brilliant'),
-  great: describe('great'),
-  best: describe('best'),
-  excellent: describe('excellent'),
-  good: describe('good'),
-  book: { label: 'Book', meaning: 'A known opening move.', color: 'var(--c-book)' },
-  inaccuracy: describe('inaccuracy'),
-  mistake: describe('mistake'),
-  blunder: describe('blunder'),
-  missed: { label: 'Missed Opportunity', meaning: 'The opponent slipped and this move did not take advantage.', color: 'var(--c-missed)' },
-}
-
-export const DISPLAY_ORDER = Object.keys(DISPLAY_INFO) as DisplayKind[]
+export const DISPLAY_INFO = CLASS_INFO
+export const DISPLAY_ORDER = CLASS_ORDER

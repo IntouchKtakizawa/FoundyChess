@@ -1,3 +1,4 @@
+import { support } from '@/features/analysis/commentary'
 import { biggestThreat } from '@/features/chess/exchange'
 import { materialBalance, numberedLine, playMove, sideToMove } from '@/features/chess/position'
 import { Chess, type Square } from 'chess.js'
@@ -31,6 +32,7 @@ function why(facts: CoachFacts): string[] {
   const move = facts.move!
   const mover = sideToMove(move.fenBefore)
   const rival: Side = mover === 'w' ? 'b' : 'w'
+  if (move.commentary) return move.commentary.points.map((point) => point.text)
   if (!isPoor(facts)) {
     const text = [`${move.label} keeps ${sideName(mover)}'s expected score at ${percent(move.expectedAfter)}.`]
     if (move.bestSan === move.san) text.push('It is also the engine\'s first choice.')
@@ -82,7 +84,7 @@ function sacrifice(facts: CoachFacts): string[] {
 function plan(facts: CoachFacts): string[] {
   if (!facts.score || !facts.mainLine.length) return ['Turn on the engine to get a line for this position.']
   return [
-    `${describeScore(facts.score)}.`,
+    support(facts.fen, facts.score) || `${describeScore(facts.score)}.`,
     `The engine continues ${numberedLine(facts.fen, shown(facts.mainLine))}. Play through it on the board to see what each move prepares.`,
   ]
 }

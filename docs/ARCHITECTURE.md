@@ -26,6 +26,8 @@ Pages depend on features and services, never the other way round. `features/` ca
 
 The single-threaded build is used because GitHub Pages cannot send the headers that shared memory needs. [`device.ts`](../src/features/engine/device.ts) picks lower defaults on weak devices.
 
+The analysis page does not talk to the engine itself. [`session.ts`](../src/features/analysis/session.ts) owns the state of the live analysis, decides what to search and drops late answers. [`useAnalysis`](../src/hooks/useAnalysis.ts) connects it to React.
+
 Review method: [ANALYSIS.md](ANALYSIS.md). Coach: [COACH.md](COACH.md).
 
 ## Data

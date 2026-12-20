@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js'
 import type { EngineLine } from '@/types'
 import { sideToMove } from '@/features/chess/position'
 import { parseUci } from './uci'
@@ -11,7 +12,13 @@ export interface EngineTransport {
 }
 
 export interface SearchRequest {
+  /** The position to search. */
   fen: string
+  /**
+   * How the game reached `fen`, as a start and UCI moves. Only needed when positions
+   * have been repeated: without it the engine cannot see a coming threefold repetition.
+   */
+  history?: { fen: string; moves: readonly string[] }
   depth?: number
   moveTimeMs?: number
   lines?: number
@@ -55,7 +62,12 @@ interface Job {
   resolve: (result: SearchResult) => void
   reject: (error: Error) => void
   cancelled: boolean
-  lines: Map<number, EngineLine>
+  /** Lines of the newest iteration that is complete for every rank. */
+  lines: EngineLine[]
+  /** Lines of the iteration in progress. */
+  incoming: Map<number, EngineLine>
+  /** Ranks the engine will report: fewer than asked for when there are few legal moves. */
+  ranks: number
   firstChoice: string | null
   settledDepth: number
   nodes: number
@@ -117,7 +129,9 @@ export class EngineClient {
         resolve,
         reject,
         cancelled: false,
-        lines: new Map(),
+        lines: [],
+        incoming: new Map(),
+        ranks: 1,
         firstChoice: null,
         settledDepth: 0,
         nodes: 0,
@@ -156,7 +170,9 @@ export class EngineClient {
     if (strength && 'elo' in strength) this.option('UCI_Elo', strength.elo)
     this.option('Skill Level', strength && 'skill' in strength ? strength.skill : 20)
     if (request.newGame) this.send('ucinewgame')
-    this.send(`position fen ${request.fen}`)
+    job.ranks = Math.min(request.lines ?? 1, legalMoveCount(request.fen))
+    const { history } = request
+    this.send(history?.moves.length ? `position fen ${history.fen} moves ${history.moves.join(' ')}` : `position fen ${request.fen}`)
     const limits = [request.depth ? `depth ${request.depth}` : '', request.moveTimeMs ? `movetime ${request.moveTimeMs}` : ''].filter(Boolean)
     this.send(`go ${limits.length ? limits.join(' ') : 'depth 16'}`)
   }
@@ -185,19 +201,26 @@ export class EngineClient {
       case 'info': {
         if (!job || job.cancelled) break
         const { line: found, nodes, nps } = message.info
-        job.lines.set(found.rank, found)
+        if (job.incoming.get(1)?.depth !== found.depth && found.rank === 1) job.incoming.clear()
+        job.incoming.set(found.rank, found)
         job.nodes = nodes
         job.nps = nps
         if (found.rank === 1 && found.pv[0] !== job.firstChoice) {
           job.firstChoice = found.pv[0] ?? null
           job.settledDepth = found.depth
         }
+        // Lines of different depths must not be compared, so only whole iterations are reported.
+        const iteration = [...job.incoming.values()]
+        if (iteration.length < job.ranks || iteration.some((item) => item.depth !== found.depth)) break
+        job.lines = iteration.sort((a, b) => a.rank - b.rank)
         job.onUpdate?.(snapshot(job))
         break
       }
       case 'bestmove': {
         if (!job) break
         this.running = null
+        // A very short search can end before its first whole iteration.
+        if (!job.lines.length) job.lines = [...job.incoming.values()].sort((a, b) => a.rank - b.rank)
         if (!job.cancelled) job.resolve({ ...snapshot(job), bestMove: message.move, settledDepth: job.settledDepth })
         this.next()
         if (!this.busy) this.onIdle?.()
@@ -225,6 +248,13 @@ export class EngineClient {
 }
 
 function snapshot(job: Job): SearchUpdate {
-  const lines = [...job.lines.values()].sort((a, b) => a.rank - b.rank)
-  return { lines, depth: lines[0]?.depth ?? 0, nodes: job.nodes, nps: job.nps }
+  return { lines: job.lines, depth: job.lines[0]?.depth ?? 0, nodes: job.nodes, nps: job.nps }
+}
+
+function legalMoveCount(fen: string): number {
+  try {
+    return Math.max(1, new Chess(fen).moves().length)
+  } catch {
+    return 1
+  }
 }

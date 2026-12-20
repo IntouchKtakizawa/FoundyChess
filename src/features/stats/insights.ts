@@ -37,14 +37,14 @@ export function weaknesses(games: readonly StoredGame[], reviews: readonly Store
   if (reviewed.length >= MINIMUM.reviewedGames) {
     const phases = mistakesByPhase(reviewed, map)
       .filter((row) => row.moves >= MINIMUM.phaseMoves)
-      .map((row) => ({ ...row, rate: (row.mistake + row.blunder) / row.moves }))
+      .map((row) => ({ ...row, rate: (row.mistake + row.missed + row.blunder) / row.moves }))
       .sort((a, b) => b.rate - a.rate)
     const [worst, next] = phases
     if (worst && next && worst.rate >= 0.04 && worst.rate >= next.rate * 1.3) {
       found.push({
         id: `phase-${worst.phase}`,
         title: `The ${PHASE_LABELS[worst.phase].toLowerCase()} is where games turn against you`,
-        detail: `${(worst.rate * 100).toFixed(1)} mistakes or blunders per 100 moves there, across ${plural(reviewed.length, 'reviewed game')}. The next phase has ${(next.rate * 100).toFixed(1)}.`,
+        detail: `${(worst.rate * 100).toFixed(1)} mistakes, missed opportunities or blunders per 100 moves there, across ${plural(reviewed.length, 'reviewed game')}. The next phase has ${(next.rate * 100).toFixed(1)}.`,
         action:
           worst.phase === 'endgame'
             ? { label: 'Train endgames', to: '/training?section=endgames' }

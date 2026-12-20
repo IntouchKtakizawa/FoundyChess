@@ -11,7 +11,7 @@ import { puzzleProgress } from '@/features/puzzles/level'
 import { solutionPositions, startPuzzle } from '@/features/puzzles/session'
 import { checkCalculation, extendLine } from '@/features/training/calculation'
 import { useSettings } from '@/contexts/SettingsContext'
-import { useLiveAnalysis } from '@/hooks/useEngine'
+import { useAnalysis } from '@/hooks/useAnalysis'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import { clamp, errorMessage } from '@/utils'
 import { ExerciseLayout, Verdict } from './Layout'
@@ -160,23 +160,19 @@ function EngineAfter({ fen }: { fen: string }) {
   const { settings } = useSettings()
   const [enabled, setEnabled] = useState(true)
   const status = positionStatus([fen])
-  const live = useLiveAnalysis({
-    fen,
-    enabled: enabled && !status.over,
-    depth: settings.engineDepth,
-    seconds: settings.engineSeconds,
-    lines: settings.engineLines,
-    hash: settings.engineHash,
-  })
+  const path = useMemo(() => [{ fen, uci: '', san: '' }], [fen])
+  const analysis = useAnalysis(
+    { path, game: 0 },
+    { enabled, depth: settings.engineDepth, seconds: settings.engineSeconds, lines: settings.engineLines, hash: settings.engineHash },
+  )
   return (
     <div className="panel overflow-hidden">
       <EnginePanel
         fen={fen}
         enabled={enabled}
         onToggle={setEnabled}
-        analysis={live.analysis}
-        error={live.error}
-        onRetry={live.retry}
+        analysis={analysis}
+        onRetry={() => analysis.session.retry()}
         onPlay={() => {}}
         blocked={status.over ? ENDING_TEXT[status.reason] : null}
       />

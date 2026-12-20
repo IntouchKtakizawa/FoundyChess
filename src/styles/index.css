@@ -86,6 +86,8 @@
   --color-best: var(--c-best);
   --color-excellent: var(--c-excellent);
   --color-good: var(--c-good);
+  --color-book: var(--c-book);
+  --color-missed: var(--c-missed);
   --color-inaccuracy: var(--c-inaccuracy);
   --color-mistake: var(--c-mistake);
   --color-blunder: var(--c-blunder);

@@ -72,7 +72,7 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
         {node.comment && <p>{node.comment}</p>}
         {siblings.map((id) => (
           <div key={id} className="flex flex-wrap items-baseline">
-            <Variation tree={tree} id={id} current={current} onSelect={onSelect} />
+            <Variation tree={tree} id={id} current={current} onSelect={onSelect} classes={classes} />
           </div>
         ))}
       </div>
@@ -108,7 +108,7 @@ function Row({ number, white, black }: { number: number; white: ReactNode; black
   )
 }
 
-function Variation({ tree, id, current, onSelect }: { tree: GameTree; id: number; current: number; onSelect: (id: number) => void }) {
+function Variation({ tree, id, current, onSelect, classes }: Pick<Props, 'tree' | 'current' | 'onSelect' | 'classes'> & { id: number }) {
   const parts: ReactNode[] = []
   let at: number | undefined = id
   let first = true
@@ -116,6 +116,7 @@ function Variation({ tree, id, current, onSelect }: { tree: GameTree; id: number
     const node = getNode(tree, at)
     const { number, side } = moveLabel(tree, node)
     const nodeId = at
+    const kind = classes?.get(nodeId)
     parts.push(
       <button
         key={nodeId}
@@ -126,6 +127,7 @@ function Variation({ tree, id, current, onSelect }: { tree: GameTree; id: number
       >
         {side === 'w' ? `${number}.` : first ? `${number}…` : ''}
         {node.san}
+        {kind && !QUIET.includes(kind) && <ClassIcon kind={kind} size={14} label className="ml-0.5 inline-block align-[-2px]" />}
       </button>,
     )
     if (node.comment) parts.push(<span key={`c${nodeId}`} className="px-1 italic">{node.comment}</span>)
@@ -133,7 +135,7 @@ function Variation({ tree, id, current, onSelect }: { tree: GameTree; id: number
       for (const sibling of getNode(tree, node.parent!).children.slice(1)) {
         parts.push(
           <Fragment key={`v${sibling}`}>
-            (<Variation tree={tree} id={sibling} current={current} onSelect={onSelect} />)
+            (<Variation tree={tree} id={sibling} current={current} onSelect={onSelect} classes={classes} />)
           </Fragment>,
         )
       }

@@ -5,7 +5,6 @@ test('Stockfish analyzes live, follows the position, and stops', async ({ page }
   page.on('worker', () => (workers += 1))
   await page.goto('analysis')
   const panel = page.getByRole('region', { name: 'Engine' })
-  await panel.getByRole('button', { name: 'Analyze' }).click()
   await expect(panel).toContainText(/Depth \d+/, { timeout: 20_000 })
   await type(page, 'f3', 'e5', 'g4')
   await expect(panel).toContainText('Qh4#', { timeout: 20_000 })
@@ -20,7 +19,6 @@ test('Stockfish analyzes live, follows the position, and stops', async ({ page }
 test('reports an engine that cannot load and recovers on retry', async ({ page }) => {
   await page.route('**/engine/*.js', (route) => route.abort())
   await page.goto('analysis')
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click()
   await expect(page.getByRole('alert')).toBeVisible()
   await page.unroute('**/engine/*.js')
   await page.getByRole('alert').getByRole('button', { name: /retry/i }).click()

@@ -142,21 +142,22 @@ export interface MistakeRow {
   moves: number
   inaccuracy: number
   mistake: number
+  missed: number
   blunder: number
 }
 
 export function mistakesByPhase(games: readonly StoredGame[], reviews: Map<string, StoredReview>): MistakeRow[] {
   const rows: Record<Phase, MistakeRow> = {
-    opening: { phase: 'opening', moves: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
-    middlegame: { phase: 'middlegame', moves: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
-    endgame: { phase: 'endgame', moves: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+    opening: { phase: 'opening', moves: 0, inaccuracy: 0, mistake: 0, missed: 0, blunder: 0 },
+    middlegame: { phase: 'middlegame', moves: 0, inaccuracy: 0, mistake: 0, missed: 0, blunder: 0 },
+    endgame: { phase: 'endgame', moves: 0, inaccuracy: 0, mistake: 0, missed: 0, blunder: 0 },
   }
   for (const game of games) {
     for (const move of reviews.get(game.id)?.moves ?? []) {
       if (move.side !== game.userSide) continue
       const row = rows[phaseOf(move.fenBefore, move.ply)]
       row.moves += 1
-      if (isError(move.classification)) row[move.classification as 'inaccuracy' | 'mistake' | 'blunder'] += 1
+      if (isError(move.classification)) row[move.classification as 'inaccuracy' | 'mistake' | 'missed' | 'blunder'] += 1
     }
   }
   return Object.values(rows)
