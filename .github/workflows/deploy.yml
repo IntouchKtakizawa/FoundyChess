@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          BASE_PATH: /FoundyChess/
+          BASE_PATH: /
           # Public identifiers of the Firebase web app, stored as repository variables.
           # Without them the site is built in guest mode.
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
