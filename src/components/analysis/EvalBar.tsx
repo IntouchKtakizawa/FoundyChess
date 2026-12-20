@@ -2,37 +2,53 @@ import { describeScore, expectedWhite, formatScore } from '@/features/engine/sco
 import type { Score, Side } from '@/types'
 import { cx } from '@/utils'
 
+interface Props {
+  score: Score | null
+  /** An evaluation is on its way: the bar keeps `held` instead of jumping to the middle. */
+  pending?: boolean
+  held?: Score | null
+  orientation: Side
+  vertical?: boolean
+  className?: string
+}
+
 /** Shows expected score, not raw centipawns, so the bar does not slam to one end at +3. */
-export function EvalBar({ score, orientation, vertical = true, className }: { score: Score | null; orientation: Side; vertical?: boolean; className?: string }) {
-  const white = score ? expectedWhite(score) * 100 : 50
+export function EvalBar({ score, pending = false, held = null, orientation, vertical = true, className }: Props) {
+  const drawn = score ?? (pending ? held : null)
+  const white = drawn ? expectedWhite(drawn) * 100 : 50
   const whiteFirst = orientation === 'b'
-  const label = score ? formatScore(score) : '–'
+  // A number from another position is never shown as if it were current.
+  const label = score ? formatScore(score) : pending ? '…' : '–'
   const whiteAhead = white >= 50
   // The number sits at the end that belongs to the side that is ahead.
   const atStart = whiteAhead === whiteFirst
+  const mate = score?.kind === 'mate'
   return (
     <div
       role="img"
-      aria-label={score ? `Evaluation ${label}. ${describeScore(score)}.` : 'No evaluation yet'}
+      aria-label={score ? `Evaluation ${label}. ${describeScore(score)}.` : pending ? 'Analyzing this position' : 'No evaluation yet'}
       data-testid="eval-bar"
-      className={cx('relative flex overflow-hidden rounded-[4px] border border-line-strong', vertical ? 'w-7 flex-col' : 'h-6 w-full', className)}
+      data-pending={pending || undefined}
+      className={cx('relative flex overflow-hidden rounded-[4px] border border-line-strong', vertical ? 'w-8 flex-col' : 'h-6 w-full', className)}
       style={{ background: 'var(--eval-black)' }}
     >
-      {!whiteFirst && <div className="flex-1" />}
       <div
-        className="transition-[height,width] duration-300 ease-out"
-        style={{ background: 'var(--eval-white)', ...(vertical ? { height: `${white}%` } : { width: `${white}%` }) }}
+        className={cx('absolute inset-0 transition-transform duration-500 ease-out', vertical ? (whiteFirst ? 'origin-top' : 'origin-bottom') : whiteFirst ? 'origin-right' : 'origin-left')}
+        style={{ background: 'var(--eval-white)', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
       />
+      <span aria-hidden className={cx('absolute bg-line-strong', vertical ? 'inset-x-0 top-1/2 h-px' : 'inset-y-0 left-1/2 w-px')} />
       <span
         className={cx(
-          'absolute font-mono text-[0.6875rem] font-bold',
+          'absolute z-10 font-mono text-[0.6875rem] font-bold',
           vertical ? 'inset-x-0 text-center' : 'inset-y-0 flex items-center px-1.5',
           vertical ? (atStart ? 'top-1' : 'bottom-1') : atStart ? 'left-0' : 'right-0',
+          mate && 'underline decoration-accent decoration-2 underline-offset-2',
         )}
         style={{ color: whiteAhead ? '#16191f' : '#f8fafc' }}
       >
         {label}
       </span>
+      {pending && <span aria-hidden className={cx('absolute bg-accent [animation:pulse-soft_1.1s_ease-in-out_infinite]', vertical ? 'inset-y-0 right-0 w-[3px]' : 'inset-x-0 bottom-0 h-[3px]')} />}
     </div>
   )
 }

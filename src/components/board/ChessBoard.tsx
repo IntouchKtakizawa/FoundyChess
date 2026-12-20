@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { ClassIcon } from '@/components/analysis/ClassIcon'
 import { BOARD_THEMES } from '@/contexts/settings'
 import { useSettings } from '@/contexts/SettingsContext'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { DISPLAY_INFO, type DisplayKind } from '@/features/analysis/display'
 import { checkedKing, legalTargets, sideToMove } from '@/features/chess/position'
 import type { Side } from '@/types'
 import { clamp, cx } from '@/utils'
+import { BrilliantBurst, SquareEffect } from './MoveEffects'
 import { PIECE_NAMES, PIECES } from './pieces'
 
 const FILES = 'abcdefgh'
@@ -17,9 +21,11 @@ export interface BoardArrow {
 
 export interface SquareBadge {
   square: string
-  text: string
-  color: string
-  label: string
+  kind: DisplayKind
+  /** Changes when a different move is shown, which restarts the entrance. */
+  moveKey: string
+  /** Changes each time the brilliant celebration should play; 0 for none. */
+  burst?: number
 }
 
 export interface ChessBoardProps {
@@ -83,6 +89,9 @@ export function ChessBoard({
   className,
 }: ChessBoardProps) {
   const { settings } = useSettings()
+  const still = useReducedMotion()
+  // Feedback waits for the piece to arrive.
+  const landing = settings.animateMoves && !still ? 170 : 0
   const boardId = useId().replace(/\W/g, '')
   const [selected, setSelected] = useState<string | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
@@ -244,16 +253,9 @@ export function ChessBoard({
       {focused && (
         <div aria-hidden className="pointer-events-none absolute size-[12.5%] border-3 border-accent" style={squarePosition(cursor, orientation)} />
       )}
-      {badge && (
-        <div aria-label={badge.label} role="img" className="pointer-events-none absolute size-[12.5%]" style={squarePosition(badge.square, orientation)}>
-          <span
-            className="absolute -top-[18%] -right-[18%] z-10 flex size-[52%] items-center justify-center rounded-full text-[2.6cqw] leading-none font-extrabold text-bg shadow"
-            style={{ background: badge.color }}
-          >
-            {badge.text}
-          </span>
-        </div>
-      )}
+      {badge && settings.animateMoves && !still && <SquareEffect key={badge.moveKey} kind={badge.kind} style={squarePosition(badge.square, orientation)} delay={landing} />}
+      {badge?.burst ? <BrilliantBurst key={`${badge.moveKey}:${badge.burst}`} style={squarePosition(badge.square, orientation) as { left: string; top: string }} delay={landing} /> : null}
+      {badge && <Badge key={`badge:${badge.moveKey}`} badge={badge} orientation={orientation} delay={landing} />}
       {promotion && (
         <PromotionPicker
           side={turn}
@@ -268,6 +270,21 @@ export function ChessBoard({
       )}
       <span className="sr-only" aria-live="assertive">
         {spoken}
+      </span>
+    </div>
+  )
+}
+
+/** Sits on the corner of the destination square, pulled inside at the board edges. */
+function Badge({ badge, orientation, delay }: { badge: SquareBadge; orientation: Side; delay: number }) {
+  const position = squarePosition(badge.square, orientation)
+  return (
+    <div role="img" aria-label={DISPLAY_INFO[badge.kind].label} data-square-badge={badge.square} data-kind={badge.kind} className="pointer-events-none absolute z-10 size-[12.5%]" style={position}>
+      <span
+        className={cx('fx-badge absolute size-[42%] drop-shadow-md', position.top === '0%' ? 'top-0' : '-top-[14%]', position.left === '87.5%' ? 'right-0' : '-right-[14%]')}
+        style={{ '--fx-delay': `${delay}ms` } as CSSProperties}
+      >
+        <ClassIcon kind={badge.kind} size="100%" className="block" />
       </span>
     </div>
   )

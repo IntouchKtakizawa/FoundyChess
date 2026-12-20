@@ -119,6 +119,7 @@ export default function SettingsPage() {
               <Switch label="Show legal moves" checked={settings.showLegalMoves} onChange={(showLegalMoves) => update({ showLegalMoves })} />
               <Switch label="Show coordinates" checked={settings.showCoordinates} onChange={(showCoordinates) => update({ showCoordinates })} />
               <Switch label="Animate moves" checked={settings.animateMoves} onChange={(animateMoves) => update({ animateMoves })} />
+              <Switch label="Celebration effects" hint="The Shiba burst for brilliant moves." checked={settings.celebrationEffects} onChange={(celebrationEffects) => update({ celebrationEffects })} />
               <Switch label="Always promote to a queen" hint="Skips the piece choice. You can still type e8=N." checked={settings.autoQueen} onChange={(autoQueen) => update({ autoQueen })} />
             </div>
           </Section>

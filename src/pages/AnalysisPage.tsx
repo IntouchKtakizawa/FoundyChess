@@ -1,10 +1,10 @@
 import { Copy, FolderOpen, Grid3x3, Save, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { CoachCard } from '@/components/analysis/CoachCard'
 import { EnginePanel } from '@/components/analysis/EnginePanel'
 import { EvalBar } from '@/components/analysis/EvalBar'
 import { GameTrace } from '@/components/analysis/GameTrace'
+import { MoveCommentary } from '@/components/analysis/MoveCommentary'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { OpenDialog } from '@/components/analysis/OpenDialog'
 import { ReviewPanel } from '@/components/analysis/ReviewPanel'
@@ -16,7 +16,7 @@ import { Button, ConfirmModal, IconButton, Notice, PageHeader, Select } from '@/
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
-import { CLASS_INFO } from '@/features/analysis/method'
+import { displayKind } from '@/features/analysis/display'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
 import { checkFen, ENDING_TEXT, isClaimable, lineToSan, positionStatus, sideToMove } from '@/features/chess/position'
@@ -24,10 +24,13 @@ import { createTree, isMainline, mainline, ROOT, type GameTree } from '@/feature
 import type { CoachFacts } from '@/features/coach/types'
 import { expectedFor } from '@/features/engine/score'
 import { useBook } from '@/hooks/useBook'
+import { useBrilliantBurst } from '@/hooks/useBrilliantBurst'
 import { useLiveAnalysis } from '@/hooks/useEngine'
 import { useGameTree } from '@/hooks/useGameTree'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useReview } from '@/hooks/useReview'
 import { useShortcuts } from '@/hooks/useShortcuts'
+import { useStableScore } from '@/hooks/useStableScore'
 import type { Score, Side, StoredGame, StoredReview } from '@/types'
 import { cx, errorMessage, formatDate } from '@/utils'
 
@@ -98,7 +101,7 @@ export default function AnalysisPage() {
   const ply = line.findIndex((node) => node.id === game.current)
   const reviewed = activeReview && onMainline && ply > 0 ? activeReview.moves[ply - 1]! : null
   const classes = useMemo(
-    () => (activeReview ? new Map(activeReview.moves.map((move, index) => [line[index + 1]!.id, move.classification])) : undefined),
+    () => (activeReview ? new Map(activeReview.moves.map((move, index) => [line[index + 1]!.id, displayKind(move)])) : undefined),
     [activeReview, line],
   )
 
@@ -119,8 +122,15 @@ export default function AnalysisPage() {
     [ended, status],
   )
   const liveTop = live.analysis?.lines[0]
-  const score: Score | null =
-    finalScore ?? liveTop?.score ?? reviewed?.score ?? (activeReview && ply === 0 ? activeReview.startScore : null)
+  const knownScore: Score | null = finalScore ?? reviewed?.score ?? (activeReview && ply === 0 ? activeReview.startScore : null)
+  const score: Score | null = finalScore ?? liveTop?.score ?? knownScore
+  const stable = useStableScore(game.node.fen, finalScore ? null : live.analysis, knownScore)
+  const awaiting = !stable.score && ((engineOn && !ended && !live.error) || reviewing)
+
+  const still = useReducedMotion()
+  const celebrate = settings.celebrationEffects && !still
+  const brilliant = reviewed?.classification === 'brilliant'
+  const burst = useBrilliantBurst(brilliant ? `${activeReview!.id}:${activeReview!.updatedAt}:${ply}` : null, celebrate)
 
   const arrows = useMemo<BoardArrow[]>(() => {
     const uci = liveTop?.pv[0]
@@ -247,9 +257,7 @@ export default function AnalysisPage() {
   }
 
   const last = game.node.uci
-  const badge = reviewed
-    ? { square: reviewed.uci.slice(2, 4), text: CLASS_INFO[reviewed.classification].glyph, color: CLASS_INFO[reviewed.classification].color, label: CLASS_INFO[reviewed.classification].label }
-    : null
+  const badge = reviewed ? { square: reviewed.uci.slice(2, 4), kind: displayKind(reviewed), moveKey: `${ply}:${reviewed.uci}`, burst: burst.run } : null
 
   return (
     <>
@@ -294,8 +302,8 @@ export default function AnalysisPage() {
         <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-13rem)]">
           <PlayerRow name={orientation === 'w' ? black : white} clock={clockFor(game.path, orientation === 'w' ? 'b' : 'w')} />
           <div className="flex flex-col gap-2 sm:flex-row">
-            <EvalBar score={score} orientation={orientation} className="hidden sm:flex" />
-            <EvalBar score={score} orientation="w" vertical={false} className="order-last sm:hidden" />
+            <EvalBar score={stable.score} held={stable.held} pending={awaiting || Boolean(live.analysis?.running)} orientation={orientation} className="hidden sm:flex" />
+            <EvalBar score={stable.score} held={stable.held} pending={awaiting || Boolean(live.analysis?.running)} orientation="w" vertical={false} className="order-last sm:hidden" />
             <div className="min-w-0 flex-1">
               <ChessBoard
                 fen={game.node.fen}
@@ -396,12 +404,16 @@ export default function AnalysisPage() {
               />
             )}
           </div>
-          {(reviewed || liveTop) && !reviewing && (
-            <div className="scroll-thin max-h-56 shrink-0 overflow-y-auto">
-              {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
-              <CoachCard facts={facts} />
-            </div>
-          )}
+          {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
+          <MoveCommentary
+            facts={facts}
+            move={reviewing ? null : reviewed}
+            previous={reviewed ? (activeReview!.moves[ply - 2]?.score ?? activeReview!.startScore) : null}
+            analyzing={reviewing || (engineOn && !ended && !live.error)}
+            hasLive={Boolean(liveTop) && !reviewing}
+            reviewedGame={Boolean(activeReview)}
+            onReplay={brilliant && celebrate ? burst.replay : undefined}
+          />
         </div>
       </div>
       <ConfirmModal

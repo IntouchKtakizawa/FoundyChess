@@ -2,10 +2,12 @@ import { ChevronRight, Info, RotateCcw, ScanSearch, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button, ProgressBar, Segmented } from '@/components/ui'
 import { useSettings } from '@/contexts/SettingsContext'
-import { CLASS_INFO, CLASS_ORDER, isSerious } from '@/features/analysis/method'
+import { DISPLAY_INFO, DISPLAY_ORDER, displayKind, type DisplayKind } from '@/features/analysis/display'
+import { isSerious } from '@/features/analysis/method'
 import { REVIEW_PRESETS } from '@/features/analysis/review'
-import type { MoveClass, ReviewDepth, ReviewedMove, Side, StoredReview } from '@/types'
+import type { ReviewDepth, ReviewedMove, Side, StoredReview } from '@/types'
 import { cx } from '@/utils'
+import { ClassIcon } from './ClassIcon'
 
 interface Props {
   review: StoredReview | null
@@ -73,8 +75,8 @@ export function ReviewPanel(props: Props) {
 
 function ReviewResult({ review, white, black, onStart, onSelect, currentPly, preset }: Props & { review: StoredReview; preset: React.ReactNode }) {
   const counts = useMemo(() => {
-    const out = Object.fromEntries(CLASS_ORDER.map((kind) => [kind, { w: 0, b: 0 }])) as Record<MoveClass, Record<Side, number>>
-    for (const move of review.moves) out[move.classification][move.side] += 1
+    const out = Object.fromEntries(DISPLAY_ORDER.map((kind) => [kind, { w: 0, b: 0 }])) as Record<DisplayKind, Record<Side, number>>
+    for (const move of review.moves) out[displayKind(move)][move.side] += 1
     return out
   }, [review])
   const moments = review.critical.map((ply) => review.moves[ply - 1]).filter((move): move is ReviewedMove => Boolean(move))
@@ -99,15 +101,13 @@ function ReviewResult({ review, white, black, onStart, onSelect, currentPly, pre
           </tr>
         </thead>
         <tbody>
-          {CLASS_ORDER.map((kind) => (
-            <tr key={kind} title={CLASS_INFO[kind].meaning}>
+          {DISPLAY_ORDER.map((kind) => (
+            <tr key={kind} title={DISPLAY_INFO[kind].meaning}>
               <td className={cx('py-0.5 text-right font-mono', !counts[kind].w && 'text-faint')}>{counts[kind].w}</td>
               <th scope="row" className="py-0.5 font-normal">
                 <span className="flex items-center justify-center gap-2">
-                  <span aria-hidden className="w-5 text-right font-bold" style={{ color: CLASS_INFO[kind].color }}>
-                    {CLASS_INFO[kind].glyph}
-                  </span>
-                  <span className="w-20 text-left">{CLASS_INFO[kind].label}</span>
+                  <ClassIcon kind={kind} />
+                  <span className="w-32 text-left">{DISPLAY_INFO[kind].label}</span>
                 </span>
               </th>
               <td className={cx('py-0.5 text-left font-mono', !counts[kind].b && 'text-faint')}>{counts[kind].b}</td>
@@ -170,7 +170,7 @@ function MomentList({ title, moves, empty, onSelect, currentPly }: { title: stri
       {!moves.length && <p className="text-sm text-muted">{empty}</p>}
       <ul className="-mx-1.5">
         {moves.map((move) => {
-          const info = CLASS_INFO[move.classification]
+          const kind = displayKind(move)
           const number = move.fenBefore.split(' ')[5]
           return (
             <li key={move.ply}>
@@ -180,16 +180,14 @@ function MomentList({ title, moves, empty, onSelect, currentPly }: { title: stri
                 onClick={() => onSelect(move.ply)}
                 className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-raised aria-[current=true]:bg-raised"
               >
-                <span className="w-6 text-center font-bold" style={{ color: info.color }} aria-hidden>
-                  {info.glyph}
-                </span>
+                <ClassIcon kind={kind} size={20} />
                 <span className="min-w-0 flex-1">
                   <span className="font-mono font-semibold">
                     {number}
                     {move.side === 'w' ? '.' : '…'} {move.san}
                   </span>
                   <span className="block truncate text-[0.8125rem] text-muted">
-                    {info.label}
+                    {DISPLAY_INFO[kind].label}
                     {move.missedMateIn ? `, missed mate in ${move.missedMateIn}` : isSerious(move.classification) && move.bestSan ? `, better was ${move.bestSan}` : ''}
                   </span>
                 </span>

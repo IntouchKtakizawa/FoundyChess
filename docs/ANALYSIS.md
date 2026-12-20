@@ -64,3 +64,13 @@ weight = 0.25 + 0.75 × 4e(1 − e) + 2 × min(gap, 0.5)
 - Accuracy describes one game. It is not a rating and does not estimate one.
 - Threefold repetition and the fifty-move rule count as a draw only when the game ended there. If the players went on, the position is judged like any other.
 - Opening moves found in the opening book are marked as theory, but still judged by the engine.
+
+## How classes are presented
+
+`src/features/analysis/display.ts` maps each stored move to what the screen shows.
+It does not change review results, accuracy or `METHOD_VERSION`.
+
+- **Book**: an opening-theory move (`isTheory`) that is not brilliant, great or an error.
+- **Missed Opportunity**: `missedOpportunity` on an inaccuracy or mistake. A missed blunder stays a blunder.
+
+Statistics and mistake training keep using the stored classes.

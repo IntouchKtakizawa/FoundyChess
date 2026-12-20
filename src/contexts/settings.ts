@@ -13,6 +13,7 @@ export interface Settings {
   showLegalMoves: boolean
   showCoordinates: boolean
   animateMoves: boolean
+  celebrationEffects: boolean
   autoQueen: boolean
   engineDepth: number
   /** Seconds per position, or 0 for no time limit. */
@@ -23,7 +24,7 @@ export interface Settings {
 }
 
 /** Engine limits describe this device, so they are never synchronized. */
-export const SYNCED_SETTINGS = ['theme', 'board', 'pieces', 'showLegalMoves', 'showCoordinates', 'animateMoves', 'autoQueen'] as const
+export const SYNCED_SETTINGS = ['theme', 'board', 'pieces', 'showLegalMoves', 'showCoordinates', 'animateMoves', 'celebrationEffects', 'autoQueen'] as const
 
 export const BOARD_THEMES: Record<BoardTheme, { label: string; light: string; dark: string }> = {
   steel: { label: 'Steel', light: '#ced2d9', dark: '#737d8c' },
@@ -44,6 +45,7 @@ export function defaultSettings(): Settings {
     showLegalMoves: true,
     showCoordinates: true,
     animateMoves: true,
+    celebrationEffects: true,
     autoQueen: false,
     engineDepth: device.depth,
     engineSeconds: 0,
@@ -71,6 +73,7 @@ export function sanitizeSettings(raw: unknown, base: Settings = defaultSettings(
     showLegalMoves: flag('showLegalMoves', base.showLegalMoves),
     showCoordinates: flag('showCoordinates', base.showCoordinates),
     animateMoves: flag('animateMoves', base.animateMoves),
+    celebrationEffects: flag('celebrationEffects', base.celebrationEffects),
     autoQueen: flag('autoQueen', base.autoQueen),
     engineDepth: number('engineDepth', 6, 30, base.engineDepth),
     engineSeconds: number('engineSeconds', 0, 120, base.engineSeconds),

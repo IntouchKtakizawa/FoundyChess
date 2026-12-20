@@ -22,14 +22,16 @@
   --on-accent: #1a0c02;
   --eval-white: #eef0f3;
   --eval-black: #31363f;
-  --c-brilliant: #2cc5b7;
+  --c-brilliant: #f5c542;
   --c-great: #6ea8f5;
-  --c-best: #6cc27a;
-  --c-excellent: #9ccb86;
-  --c-good: #aab2bd;
-  --c-inaccuracy: #f0c24f;
+  --c-best: #45cf86;
+  --c-excellent: #a9dc85;
+  --c-good: #99b093;
+  --c-inaccuracy: #f4e05a;
   --c-mistake: #f58f43;
   --c-blunder: #f2686c;
+  --c-book: #cda377;
+  --c-missed: #b794f6;
   --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 }
 
@@ -50,14 +52,16 @@
   --on-accent: #1a0c02;
   --eval-white: #ffffff;
   --eval-black: #3a404b;
-  --c-brilliant: #0b7a70;
+  --c-brilliant: #8a6100;
   --c-great: #245fb3;
-  --c-best: #2a7a38;
+  --c-best: #0f7745;
   --c-excellent: #4c7a35;
-  --c-good: #5c6572;
-  --c-inaccuracy: #866000;
+  --c-good: #55684f;
+  --c-inaccuracy: #6f6500;
   --c-mistake: #b04f09;
   --c-blunder: #c22b30;
+  --c-book: #7c5630;
+  --c-missed: #6d3fc4;
   --shadow: 0 12px 32px rgb(20 23 28 / 0.16);
 }
 
@@ -85,6 +89,8 @@
   --color-inaccuracy: var(--c-inaccuracy);
   --color-mistake: var(--c-mistake);
   --color-blunder: var(--c-blunder);
+  --color-book: var(--c-book);
+  --color-missed: var(--c-missed);
 }
 
 @layer base {
@@ -239,5 +245,230 @@ dialog::backdrop {
   }
   .stats-table :is(th, td):first-child {
     text-align: left;
+  }
+}
+
+/* Move feedback. Only transform and opacity animate. */
+.fx {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  animation-delay: var(--fx-delay, 0ms);
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fx-ripple {
+  border: 3px solid var(--fx);
+  border-radius: 50%;
+  animation-name: fx-ripple;
+  animation-duration: 0.6s;
+}
+.fx-spark,
+.fx-bit {
+  width: 16%;
+  height: 16%;
+  background: var(--fx, #ffd451);
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+  animation-name: fx-fly;
+  animation-duration: 0.7s;
+}
+.fx-pulse,
+.fx-flash,
+.fx-shake,
+.fx-fade {
+  background: color-mix(in srgb, var(--fx) 45%, transparent);
+  box-shadow: inset 0 0 0 3px var(--fx);
+}
+.fx-pulse {
+  animation-name: fx-pulse;
+  animation-duration: 0.65s;
+}
+.fx-flash {
+  animation-name: fx-flash;
+  animation-duration: 0.4s;
+}
+.fx-shake {
+  animation-name: fx-shake;
+  animation-duration: 0.5s;
+}
+.fx-fade {
+  animation-name: fx-fade;
+  animation-duration: 0.9s;
+}
+.fx-book {
+  animation-name: fx-book;
+  animation-duration: 0.8s;
+}
+.fx-gold-pulse {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 222 110 / 0.9), rgb(245 180 20 / 0.35) 55%, transparent 72%);
+  animation-name: fx-gold-pulse;
+  animation-duration: 0.8s;
+}
+.fx-gold-ring {
+  border: 3px solid #ffd451;
+  border-radius: 50%;
+  animation-name: fx-ripple-wide;
+  animation-duration: 0.85s;
+}
+.fx-bit {
+  --fx: #ffd451;
+  animation-duration: 1.15s;
+}
+.fx-bit-1 {
+  width: 9%;
+  height: 9%;
+  clip-path: circle();
+  --fx: #fff1b8;
+}
+.fx-bit-2 {
+  width: 23%;
+  height: 23%;
+  --fx: #f7b718;
+}
+.fx-doge {
+  inset: auto;
+  margin: 0;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+  animation-name: fx-doge;
+  animation-duration: 1.2s;
+}
+.fx-label {
+  inset: auto;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-stretch: 118%;
+  font-weight: 800;
+  font-size: clamp(16px, 6cqw, 36px);
+  color: #ffd451;
+  -webkit-text-stroke: 4px #2a1a02;
+  paint-order: stroke fill;
+  animation-name: fx-label;
+  animation-duration: 1.25s;
+}
+.fx-badge {
+  animation: fx-badge 0.34s cubic-bezier(0.3, 1.6, 0.5, 1) var(--fx-delay, 0ms) backwards;
+}
+@keyframes fx-ripple {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+@keyframes fx-ripple-wide {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+@keyframes fx-gold-pulse {
+  0% {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+@keyframes fx-fly {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.9) rotate(120deg);
+    opacity: 0;
+  }
+}
+@keyframes fx-doge {
+  0% {
+    transform: translate(0, 0) scale(0.2);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(var(--dx), var(--dy)) scale(1.08) rotate(var(--turn));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) translateY(30%) scale(0.85) rotate(var(--turn));
+    opacity: 0;
+  }
+}
+@keyframes fx-label {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  30%,
+  78% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-30%);
+    opacity: 0;
+  }
+}
+@keyframes fx-badge {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+@keyframes fx-pulse {
+  40% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+@keyframes fx-flash {
+  25% {
+    opacity: 1;
+  }
+}
+@keyframes fx-shake {
+  15%,
+  55% {
+    transform: translateX(-7%);
+    opacity: 0.9;
+  }
+  35%,
+  75% {
+    transform: translateX(7%);
+    opacity: 0.9;
+  }
+}
+@keyframes fx-fade {
+  45% {
+    opacity: 0.8;
+  }
+}
+@keyframes fx-book {
+  30%,
+  70% {
+    opacity: 1;
+    transform: translateY(-70%) scale(1.1);
+  }
+  100% {
+    transform: translateY(-90%);
   }
 }

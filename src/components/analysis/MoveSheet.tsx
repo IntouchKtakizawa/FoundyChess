@@ -1,18 +1,18 @@
 import { Fragment, memo, useEffect, useRef, type ReactNode } from 'react'
-import { CLASS_INFO } from '@/features/analysis/method'
+import { DISPLAY_INFO, type DisplayKind } from '@/features/analysis/display'
 import { getNode, mainline, moveLabel, type GameTree } from '@/features/chess/tree'
-import type { MoveClass } from '@/types'
 import { cx } from '@/utils'
+import { ClassIcon } from './ClassIcon'
 
 const NAG_TEXT: Record<number, string> = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!' }
-/** Marks shown in the list. Ordinary moves stay unmarked so that the eye finds the turning points. */
-const MARKED: MoveClass[] = ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder']
+/** Ordinary moves get a quieter icon so that the eye finds the turning points. */
+const QUIET: DisplayKind[] = ['best', 'excellent', 'good', 'book']
 
 interface Props {
   tree: GameTree
   current: number
   onSelect: (id: number) => void
-  classes?: ReadonlyMap<number, MoveClass>
+  classes?: ReadonlyMap<number, DisplayKind>
   emptyText?: ReactNode
 }
 
@@ -35,13 +35,12 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
   const cell = (id: number) => {
     const node = getNode(tree, id)
     const kind = classes?.get(id)
-    const mark = kind && MARKED.includes(kind) ? CLASS_INFO[kind] : null
     return (
       <button
         key={id}
         type="button"
         aria-current={id === current}
-        aria-label={`${node.san}${kind ? `, ${CLASS_INFO[kind].label}` : ''}`}
+        aria-label={`${node.san}${kind ? `, ${DISPLAY_INFO[kind].label}` : ''}`}
         onClick={() => onSelect(id)}
         className={cx(
           'flex min-h-8 w-full items-center justify-between rounded px-2 text-left font-mono text-sm',
@@ -49,9 +48,11 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
         )}
       >
         <span>{node.san}</span>
-        <span className="font-sans text-[0.8125rem] font-bold" style={id === current ? undefined : { color: mark?.color }}>
-          {mark?.glyph ?? (node.nags ?? []).map((nag) => NAG_TEXT[nag]).join('')}
-        </span>
+        {kind ? (
+          <ClassIcon kind={kind} size={QUIET.includes(kind) ? 16 : 18} className={QUIET.includes(kind) && id !== current ? 'opacity-90' : undefined} />
+        ) : (
+          <span className="font-sans text-[0.8125rem] font-bold">{(node.nags ?? []).map((nag) => NAG_TEXT[nag]).join('')}</span>
+        )}
       </button>
     )
   }

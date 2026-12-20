@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { CLASS_INFO } from '@/features/analysis/method'
+import { DISPLAY_INFO, displayKind } from '@/features/analysis/display'
 import { expectedWhite, formatScore } from '@/features/engine/score'
 import type { Score, StoredReview } from '@/types'
 import { clamp, cx } from '@/utils'
@@ -44,7 +44,7 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
     const number = Math.ceil(index / 2)
     return {
       title: `${moveNumber(move.fenBefore) ?? number}${move.side === 'w' ? '.' : '…'} ${move.san}`,
-      detail: `${formatScore(move.score)}, ${CLASS_INFO[move.classification].label}`,
+      detail: `${formatScore(move.score)}, ${DISPLAY_INFO[displayKind(move)].label}`,
     }
   }
   const shown = hover ?? null
@@ -93,7 +93,7 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
               key={at}
               aria-hidden
               className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface"
-              style={{ left: `${(at / total) * 100}%`, top: `calc((100% - 1.25rem) * ${1 - expectedWhite(move.score)})`, background: CLASS_INFO[move.classification].color }}
+              style={{ left: `${(at / total) * 100}%`, top: `calc((100% - 1.25rem) * ${1 - expectedWhite(move.score)})`, background: DISPLAY_INFO[displayKind(move)].color }}
             />
           )
         })}
