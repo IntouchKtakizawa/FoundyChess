@@ -235,7 +235,7 @@ function WeekCard({ practice }: { practice: Map<string, number> }) {
           <li
             key={day.key}
             aria-current={day.today ? 'date' : undefined}
-            className={cx('flex flex-col items-center gap-1 rounded-lg border py-2 text-[0.6875rem]', day.today ? 'border-accent bg-raised' : 'border-line', day.future && 'opacity-60')}
+            className={cx('flex flex-col items-center gap-1 rounded-lg border py-2 text-[0.6875rem]', day.today ? 'border-accent bg-raised' : 'border-line', day.future && 'border-dashed')}
           >
             <span className="text-muted">{day.label}</span>
             <span className={cx('flex size-6 items-center justify-center rounded-full', day.done ? 'bg-pos text-black' : 'bg-bg text-faint')}>

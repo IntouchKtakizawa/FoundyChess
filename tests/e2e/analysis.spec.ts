@@ -47,8 +47,10 @@ test('a game goes from import to review, statistics and mistake training', async
 
   await page.goto('statistics')
   await expect(page.getByTestId('result-summary')).toContainText('2 finished games, 50% of the points')
+  await page.getByRole('tab', { name: 'Blunders' }).click()
   await page.getByRole('button', { name: 'Show as table' }).first().click()
   await expect(page.getByRole('cell', { name: 'Opening', exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Overview' }).click()
   await page.getByText('30 days').click()
   await expect(page.getByTestId('result-summary')).toContainText('No finished games')
 
