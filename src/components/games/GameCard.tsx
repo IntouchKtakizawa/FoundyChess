@@ -89,7 +89,7 @@ export function GameCard({ game, review, detailed = true, actions }: { game: Sto
 
 export function DayHeading({ children, count }: { children: ReactNode; count: number }) {
   return (
-    <h3 className="mt-5 mb-2 flex items-center gap-2 text-[0.8125rem] font-semibold text-muted first:mt-0">
+    <h3 className="mb-2 flex items-center gap-2 text-[0.8125rem] font-semibold text-muted">
       <ChevronDown size={14} aria-hidden className="text-faint" />
       {children}
       <span className="font-normal text-faint">{count}</span>

@@ -256,7 +256,7 @@ export default function LibraryPage() {
           {shown.length ? (
             <div data-testid="game-list">
               {groups.map((group) => (
-                <section key={group.heading} aria-label={group.heading}>
+                <section key={group.heading} aria-label={group.heading} className="mt-4 first:mt-0">
                   {grouped && <DayHeading count={group.items.length}>{group.heading}</DayHeading>}
                   <ul className={cx('grid gap-2', view === 'compact' && 'gap-1.5')}>
                     {group.items.map((game) => (

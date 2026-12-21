@@ -61,7 +61,7 @@ export function ImportPanel({ compact = false, onImported }: { compact?: boolean
               </span>
               <span className="min-w-0 leading-tight">
                 <span className={cx('block text-sm', active && 'font-semibold')}>{item.label}</span>
-                <span className="block truncate text-[0.75rem] text-muted">{item.note}</span>
+                <span className="block text-[0.75rem] text-muted">{item.note}</span>
               </span>
             </button>
           )
