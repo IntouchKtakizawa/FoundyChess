@@ -5,15 +5,15 @@ import { cx } from '@/utils'
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover font-semibold',
-  secondary: 'bg-raised border border-line-strong hover:border-muted font-medium',
+  primary: 'tactile bg-accent text-on-accent hover:bg-accent-hover font-semibold shadow-(--lift-accent)',
+  secondary: 'tactile bg-raised border border-line-strong hover:border-muted font-medium',
   ghost: 'text-muted hover:bg-raised hover:text-text font-medium',
   danger: 'border border-blunder/60 text-blunder hover:bg-blunder/10 font-medium',
 }
 
 export function buttonClass(variant: Variant = 'secondary', size: 'sm' | 'md' = 'md', extra?: string): string {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-md transition-colors disabled:opacity-50 whitespace-nowrap select-none',
+    'inline-flex items-center justify-center gap-2 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap select-none',
     size === 'sm' ? 'min-h-8 px-2.5 text-[0.8125rem]' : 'min-h-10 px-3.5 text-sm',
     VARIANTS[variant],
     extra,
@@ -278,5 +278,112 @@ export function ConfirmModal({
     >
       <div className="text-sm text-muted">{children}</div>
     </Modal>
+  )
+}
+
+/** A short label above a large figure. Shows a dash when the value cannot be computed. */
+export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'pos' | 'neg' }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[0.75rem] tracking-wide text-muted uppercase">{label}</dt>
+      <dd className={cx('display mt-0.5 text-2xl', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</dd>
+      {note && <dd className="mt-0.5 text-[0.8125rem] text-muted">{note}</dd>}
+    </div>
+  )
+}
+
+/** Card with an optional heading row. */
+export function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={title ? id : undefined} className={cx('panel p-4', className)}>
+      {(title || action) && (
+        <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
+          {title && (
+            <h2 id={id} className="text-[0.9375rem] font-semibold">
+              {title}
+            </h2>
+          )}
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
+
+/** Win, draw and loss as one segmented bar. Segments with no games take no space. */
+export function OutcomeBar({ win, draw, loss, className }: { win: number; draw: number; loss: number; className?: string }) {
+  const total = win + draw + loss
+  if (!total) return <div aria-hidden className={cx('h-2 rounded-full bg-raised', className)} />
+  const parts = [
+    { key: 'win', n: win, color: 'bg-pos', label: 'won' },
+    { key: 'draw', n: draw, color: 'bg-line-strong', label: 'drawn' },
+    { key: 'loss', n: loss, color: 'bg-neg', label: 'lost' },
+  ]
+  return (
+    <div role="img" aria-label={`${win} won, ${draw} drawn, ${loss} lost`} className={cx('flex h-2 gap-px overflow-hidden rounded-full', className)}>
+      {parts
+        .filter((part) => part.n > 0)
+        .map((part) => (
+          <span key={part.key} className={cx('transition-[flex-grow] duration-200', part.color)} style={{ flexGrow: part.n, flexBasis: 0 }} />
+        ))}
+    </div>
+  )
+}
+
+/** Tabs that switch what is shown below. Controlled, with arrow-key movement. */
+export function Tabs<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: readonly { value: T; label: string; icon?: LucideIcon }[]; onChange: (value: T) => void; className?: string }) {
+  const uid = useId()
+  const move = (index: number, step: number) => {
+    const next = options[(index + step + options.length) % options.length]!
+    onChange(next.value)
+    document.getElementById(`${uid}-${next.value}`)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label={label} className={cx('scroll-thin flex gap-1.5 overflow-x-auto pb-1', className)}>
+      {options.map((option, index) => {
+        const active = option.value === value
+        return (
+          <button
+            key={option.value}
+            id={`${uid}-${option.value}`}
+            role="tab"
+            type="button"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') move(index, 1)
+              else if (event.key === 'ArrowLeft') move(index, -1)
+              else return
+              event.preventDefault()
+            }}
+            className={cx(
+              'tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-sm',
+              active ? 'border-accent bg-raised font-semibold text-text' : 'border-line bg-surface text-muted hover:text-text',
+            )}
+          >
+            {option.icon && <option.icon size={16} aria-hidden className={active ? 'text-accent-text' : undefined} />}
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** One coloured block per game, oldest to newest. */
+export function ResultStrip({ results, className }: { results: readonly ('win' | 'draw' | 'loss')[]; className?: string }) {
+  const color = { win: 'bg-pos', draw: 'bg-line-strong', loss: 'bg-neg' } as const
+  const word = { win: 'Won', draw: 'Drawn', loss: 'Lost' } as const
+  return (
+    <ol aria-label="Recent results, oldest first" className={cx('flex gap-1', className)}>
+      {results.map((result, index) => (
+        <li key={index} title={word[result]} className={cx('h-5 min-w-0 flex-1 rounded-[5px]', color[result])}>
+          <span className="sr-only">{word[result]}</span>
+        </li>
+      ))}
+    </ol>
   )
 }

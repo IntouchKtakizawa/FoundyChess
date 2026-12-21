@@ -7,19 +7,24 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0d0f12;
-  --surface: #16191f;
-  --raised: #20242c;
-  --line: #2b303a;
-  --line-strong: #414855;
-  --text: #f8fafc;
-  --muted: #9ca3af;
-  --faint: #858d9a;
-  --accent: #ff7a18;
-  --accent-hover: #ff8f3d;
-  --accent-text: #ff9a4d;
-  --accent-soft: rgb(255 122 24 / 0.13);
+  --bg: #141414;
+  --sidebar: #191919;
+  --surface: #232323;
+  --raised: #2b2b2b;
+  --line: #333333;
+  --line-strong: #4a4a4a;
+  --text: #f5f5f5;
+  --muted: #a3a3a3;
+  --faint: #8e8e8e;
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-text: #fb923c;
+  --accent-soft: rgb(249 115 22 / 0.14);
   --on-accent: #1a0c02;
+  --pos: #42c58a;
+  --neg: #e66b6b;
+  --lift: 0 3px 0 rgb(0 0 0 / 0.5);
+  --lift-accent: 0 3px 0 #b8520a;
   --eval-white: #eef0f3;
   --eval-black: #31363f;
   --c-brilliant: #f5c542;
@@ -38,18 +43,23 @@
 [data-theme='light'] {
   color-scheme: light;
   --bg: #eff1f4;
+  --sidebar: #f7f8fa;
   --surface: #ffffff;
-  --raised: #f5f6f8;
+  --raised: #f2f3f5;
   --line: #d9dde4;
   --line-strong: #aab2be;
   --text: #14171c;
   --muted: #4d5664;
   --faint: #626b79;
-  --accent: #ff7a18;
-  --accent-hover: #f06a06;
+  --accent: #f97316;
+  --accent-hover: #ea6a0a;
   --accent-text: #a84300;
-  --accent-soft: rgb(255 122 24 / 0.12);
+  --accent-soft: rgb(249 115 22 / 0.12);
   --on-accent: #1a0c02;
+  --pos: #0f7745;
+  --neg: #c22b30;
+  --lift: 0 3px 0 rgb(20 23 28 / 0.14);
+  --lift-accent: 0 3px 0 #c2570c;
   --eval-white: #ffffff;
   --eval-black: #3a404b;
   --c-brilliant: #8a6100;
@@ -69,7 +79,10 @@
   --font-sans: 'Archivo Variable', ui-sans-serif, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
   --color-surface: var(--surface);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
   --color-raised: var(--raised);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -149,7 +162,31 @@
 @utility panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
+}
+
+/* Cards that lead somewhere lift slightly on hover. */
+@utility card-link {
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  &:hover {
+    transform: translateY(-1px);
+    border-color: var(--line-strong);
+    background: var(--raised);
+  }
+}
+
+/* Tactile press: a hard bottom shadow that the button sinks into. */
+@utility tactile {
+  box-shadow: var(--lift);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility page-in {
+  animation: rise 0.18s ease-out;
 }
 
 @utility field {
@@ -192,6 +229,15 @@
   animation: rise 0.22s ease-out;
 }
 
+dialog.drawer[open] {
+  animation: slide-in 0.2s ease-out;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
 dialog::backdrop {
   background: rgb(5 6 8 / 0.62);
 }

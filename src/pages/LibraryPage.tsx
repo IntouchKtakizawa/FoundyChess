@@ -1,15 +1,33 @@
-import { Download, Import, Library, Trash2 } from 'lucide-react'
+import { Download, Filter, Import, LayoutList, Library, Rows3, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { GameRow } from '@/components/GameRow'
-import { Button, buttonClass, EmptyState, IconButton, Loading, PageHeader, Select } from '@/components/ui'
+import { Button, Card, EmptyState, IconButton, Loading, OutcomeBar, PageHeader, ResultStrip, Select } from '@/components/ui'
+import { DayHeading, GameCard } from '@/components/games/GameCard'
+import { ImportDrawer } from '@/components/imports/ImportDrawer'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useToast } from '@/contexts/ToastContext'
-import { SOURCE_LABELS, SPEED_LABELS } from '@/features/chess/library'
-import type { GameSource, Speed, StoredGame } from '@/types'
-import { plural } from '@/utils'
+import { SOURCE_LABELS, SPEED_LABELS, userResult } from '@/features/chess/library'
+import { groupByDay, recentResults, SORT_LABELS, summarisePlayer, type GameSort } from '@/features/games/view'
+import { fetchArchive, fetchArchives } from '@/features/imports/chesscom'
+import { fetchLichessGames } from '@/features/imports/lichess'
+import { lichessToken } from '@/features/imports/lichessAuth'
+import { savedAccounts } from '@/features/imports/accounts'
+import { importGames } from '@/features/imports/save'
+import type { RemoteGame } from '@/features/imports/types'
+import { results, reviewByGame, userAccuracy } from '@/features/stats/aggregate'
+import type { GameSource, Side, Speed, StoredGame } from '@/types'
+import { cx, errorMessage, plural } from '@/utils'
 
 const PAGE = 50
+const VIEW_KEY = 'foundychess:games-view'
+type View = 'detailed' | 'compact'
+
+function readView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'compact' ? 'compact' : 'detailed'
+  } catch {
+    return 'detailed'
+  }
+}
 
 export default function LibraryPage() {
   const games = useCollection('games')
@@ -20,20 +38,37 @@ export default function LibraryPage() {
   const [source, setSource] = useState<GameSource | ''>('')
   const [speed, setSpeed] = useState<Speed | ''>('')
   const [reviewed, setReviewed] = useState<'' | 'yes' | 'no'>('')
+  const [side, setSide] = useState<Side | ''>('')
+  const [outcome, setOutcome] = useState<'' | 'win' | 'draw' | 'loss'>('')
+  const [sort, setSort] = useState<GameSort>('newest')
+  const [view, setView] = useState<View>(readView)
+  const [filters, setFilters] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [limit, setLimit] = useState(PAGE)
-  const reviewOf = useMemo(() => new Map(reviews?.map((review) => [review.gameId, review])), [reviews])
+  const reviewOf = useMemo(() => reviewByGame(reviews ?? []), [reviews])
+  const summary = useMemo(() => summarisePlayer(games ?? []), [games])
+  const own = useMemo(() => (games ?? []).filter((game) => game.userSide && (!speed || game.speed === speed)), [games, speed])
+  const record = useMemo(() => results(own), [own])
+  const strip = useMemo(() => recentResults(own), [own])
+  const accounts = savedAccounts()
+  const canRefresh = Boolean(accounts.chesscom || (accounts.lichess && lichessToken()))
+
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase()
-    return (games ?? [])
-      .filter(
-        (game) =>
-          (!source || game.source === source) &&
-          (!speed || game.speed === speed) &&
-          (!reviewed || reviewOf.has(game.id) === (reviewed === 'yes')) &&
-          (!text || `${game.white} ${game.black} ${game.opening?.name ?? ''} ${game.opening?.eco ?? ''}`.toLowerCase().includes(text)),
-      )
-      .sort((a, b) => b.playedAt - a.playedAt)
-  }, [games, query, reviewOf, reviewed, source, speed])
+    const list = (games ?? []).filter(
+      (game) =>
+        (!source || game.source === source) &&
+        (!speed || game.speed === speed) &&
+        (!side || game.userSide === side) &&
+        (!outcome || userResult(game) === outcome) &&
+        (!reviewed || reviewOf.has(game.id) === (reviewed === 'yes')) &&
+        (!text || `${game.white} ${game.black} ${game.opening?.name ?? ''} ${game.opening?.eco ?? ''}`.toLowerCase().includes(text)),
+    )
+    const accuracy = (game: StoredGame) => userAccuracy(game, reviewOf.get(game.id)) ?? -1
+    return list.sort((a, b) => (sort === 'oldest' ? a.playedAt - b.playedAt : sort === 'accuracy' ? accuracy(b) - accuracy(a) || b.playedAt - a.playedAt : sort === 'moves' ? b.plies - a.plies : b.playedAt - a.playedAt))
+  }, [games, outcome, query, reviewOf, reviewed, side, sort, source, speed])
+  const activeFilters = [source, speed, reviewed, side, outcome].filter(Boolean).length
 
   if (!games || !reviews) return <Loading />
 
@@ -60,73 +95,183 @@ export default function LibraryPage() {
     link.click()
     URL.revokeObjectURL(url)
   }
+  /** Fetches the newest games of the accounts used before. Games already stored are skipped by importGames. */
+  const refresh = async () => {
+    setRefreshing(true)
+    try {
+      const found: RemoteGame[] = []
+      if (accounts.chesscom) {
+        const [latest] = await fetchArchives(accounts.chesscom)
+        if (latest) found.push(...(await fetchArchive(latest, accounts.chesscom)).games)
+      }
+      if (accounts.lichess && lichessToken()) found.push(...(await fetchLichessGames(accounts.lichess, { max: 30, token: lichessToken() })).games)
+      const { added, duplicates } = await importGames(store, found)
+      notify(added.length ? `${plural(added.length, 'new game')} added` : `No new games${duplicates ? `, ${duplicates} already in your library` : ''}`)
+    } catch (error) {
+      notify(errorMessage(error), { tone: 'error' })
+    } finally {
+      setRefreshing(false)
+    }
+  }
+  const chooseView = (next: View) => {
+    setView(next)
+    try {
+      localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // The choice then lasts for this visit only.
+    }
+  }
+  const grouped = sort === 'newest' || sort === 'oldest'
+  const page = shown.slice(0, limit)
+  const groups = grouped ? groupByDay(page) : [{ heading: 'Games', items: page }]
+  const reviewedCount = reviewOf.size
 
   return (
     <>
-      <PageHeader
-        title="Game library"
-        intro={games.length ? `${plural(games.length, 'game')}, ${reviewOf.size} reviewed` : undefined}
-        actions={
-          <>
-            <Button icon={Download} disabled={!shown.length} onClick={exportAll}>
-              Export PGN
-            </Button>
-            <Link to="/import" className={buttonClass('primary')}>
-              <Import size={16} aria-hidden />
-              Import games
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Games" intro={games.length ? `${plural(games.length, 'game')}, ${reviewedCount} reviewed` : undefined} />
       {!games.length ? (
         <EmptyState
           icon={Library}
           title="Your library is empty"
           action={
-            <Link to="/import" className={buttonClass('secondary')}>
+            <Button variant="primary" icon={Import} onClick={() => setDrawer(true)}>
               Import games
-            </Link>
+            </Button>
           }
         >
           Games you import, play here or save from the analysis board are listed on this page.
         </EmptyState>
       ) : (
         <>
-          <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,auto)]">
-            <label>
+          {summary.name && (
+            <Card className="mb-4">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">
+                  {summary.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-lg font-semibold">{summary.name}</p>
+                  <p className="text-[0.8125rem] text-muted">
+                    {summary.source ? SOURCE_LABELS[summary.source] : 'Imported games'}
+                    {' · '}
+                    {record.games ? `${record.win}W ${record.draw}D ${record.loss}L${speed ? `, ${SPEED_LABELS[speed].toLowerCase()}` : ''}` : 'no finished games'}
+                  </p>
+                </div>
+                <ul aria-label="Ratings by time control" className="flex flex-wrap gap-2">
+                  {summary.ratings.slice(0, 4).map((item) => (
+                    <li key={item.speed}>
+                      <button
+                        type="button"
+                        aria-pressed={speed === item.speed}
+                        onClick={() => setSpeed(speed === item.speed ? '' : item.speed)}
+                        className={cx('tactile min-w-24 rounded-lg border px-3 py-1.5 text-left', speed === item.speed ? 'border-accent bg-raised' : 'border-line hover:border-line-strong')}
+                      >
+                        <span className="block text-[0.6875rem] tracking-wide text-muted uppercase">{SPEED_LABELS[item.speed]}</span>
+                        <span className="font-mono text-base font-semibold">{item.rating}</span>
+                        {item.change !== 0 && <span className={cx('ml-1.5 font-mono text-[0.75rem]', item.change > 0 ? 'text-pos' : 'text-neg')}>{item.change > 0 ? '+' : ''}{item.change}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {strip.length > 0 && (
+                <div className="mt-3">
+                  <ResultStrip results={strip} />
+                  <OutcomeBar win={record.win} draw={record.draw} loss={record.loss} className="mt-2" />
+                </div>
+              )}
+            </Card>
+          )}
+
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <label className="relative min-w-48 flex-1">
               <span className="sr-only">Search by player or opening</span>
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by player or opening" className="field min-h-10 text-sm" />
+              <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+              <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PAGE) }} placeholder="Search by player or opening" className="field min-h-10 pl-9 text-sm" />
             </label>
-            <Select label="Source" hideLabel value={source} onChange={(event) => setSource(event.target.value as GameSource | '')}>
-              <option value="">All sources</option>
-              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+            <Select label="Sort" hideLabel value={sort} onChange={(event) => setSort(event.target.value as GameSort)}>
+              {Object.entries(SORT_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </Select>
-            <Select label="Time control" hideLabel value={speed} onChange={(event) => setSpeed(event.target.value as Speed | '')}>
-              <option value="">All time controls</option>
-              {Object.entries(SPEED_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <Select label="Review state" hideLabel value={reviewed} onChange={(event) => setReviewed(event.target.value as '' | 'yes' | 'no')}>
-              <option value="">Reviewed or not</option>
-              <option value="yes">Reviewed</option>
-              <option value="no">Not reviewed</option>
-            </Select>
+            <Button icon={Filter} aria-expanded={filters} onClick={() => setFilters((value) => !value)}>
+              Filters{activeFilters ? ` (${activeFilters})` : ''}
+            </Button>
+            <div role="group" aria-label="Layout" className="flex">
+              <IconButton label="Detailed cards" icon={Rows3} active={view === 'detailed'} onClick={() => chooseView('detailed')} />
+              <IconButton label="Compact list" icon={LayoutList} active={view === 'compact'} onClick={() => chooseView('compact')} />
+            </div>
+            {canRefresh && (
+              <Button icon={RefreshCw} busy={refreshing} onClick={() => void refresh()}>
+                Refresh
+              </Button>
+            )}
+            <Button icon={Download} disabled={!shown.length} onClick={exportAll}>
+              Export PGN
+            </Button>
+            <Button variant="primary" icon={Import} onClick={() => setDrawer(true)}>
+              Import games
+            </Button>
           </div>
+
+          {filters && (
+            <div className="panel mb-3 grid gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+              <Select label="Source" value={source} onChange={(event) => { setSource(event.target.value as GameSource | ''); setLimit(PAGE) }}>
+                <option value="">All sources</option>
+                {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <Select label="Time control" value={speed} onChange={(event) => { setSpeed(event.target.value as Speed | ''); setLimit(PAGE) }}>
+                <option value="">All time controls</option>
+                {Object.entries(SPEED_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <Select label="Your colour" value={side} onChange={(event) => { setSide(event.target.value as Side | ''); setLimit(PAGE) }}>
+                <option value="">Either</option>
+                <option value="w">White</option>
+                <option value="b">Black</option>
+              </Select>
+              <Select label="Result" value={outcome} onChange={(event) => { setOutcome(event.target.value as typeof outcome); setLimit(PAGE) }}>
+                <option value="">Any result</option>
+                <option value="win">Won</option>
+                <option value="draw">Drawn</option>
+                <option value="loss">Lost</option>
+              </Select>
+              <Select label="Review state" value={reviewed} onChange={(event) => { setReviewed(event.target.value as '' | 'yes' | 'no'); setLimit(PAGE) }}>
+                <option value="">Reviewed or not</option>
+                <option value="yes">Reviewed</option>
+                <option value="no">Not reviewed</option>
+              </Select>
+            </div>
+          )}
+
           {shown.length ? (
-            <ul className="panel overflow-hidden">
-              {shown.slice(0, limit).map((game) => (
-                <GameRow key={game.id} game={game} review={reviewOf.get(game.id)}>
-                  <IconButton label={`Delete ${game.white} vs ${game.black}`} icon={Trash2} onClick={() => void remove(game)} className="mr-1.5" />
-                </GameRow>
+            <div data-testid="game-list">
+              {groups.map((group) => (
+                <section key={group.heading} aria-label={group.heading}>
+                  {grouped && <DayHeading count={group.items.length}>{group.heading}</DayHeading>}
+                  <ul className={cx('grid gap-2', view === 'compact' && 'gap-1.5')}>
+                    {group.items.map((game) => (
+                      <GameCard
+                        key={game.id}
+                        game={game}
+                        review={reviewOf.get(game.id)}
+                        detailed={view === 'detailed'}
+                        actions={<IconButton label={`Delete ${game.white} vs ${game.black}`} icon={Trash2} onClick={() => void remove(game)} />}
+                      />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           ) : (
             <p className="panel p-5 text-sm text-muted">No games match these filters.</p>
           )}
@@ -137,6 +282,7 @@ export default function LibraryPage() {
           )}
         </>
       )}
+      <ImportDrawer open={drawer} onClose={() => setDrawer(false)} />
     </>
   )
 }
