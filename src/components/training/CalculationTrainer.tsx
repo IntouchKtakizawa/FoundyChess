@@ -99,7 +99,7 @@ function Exercise({ puzzle, onNext }: { puzzle: PuzzleData; onNext: () => void }
             <p className="sr-only">{start.side === 'w' ? 'White' : 'Black'} to move</p>
             <p className="eyebrow mb-1.5">Your line</p>
             <p className="min-h-12 rounded-xl border border-line bg-well px-3 py-2 font-mono text-sm leading-relaxed shadow-[inset_0_2px_6px_rgb(0_0_0/0.25)]" aria-live="polite" data-testid="calculated-line">
-              {line.length ? numberedLine(start.fen, line) : <span className="text-faint">Your line appears here</span>}
+              {line.length ? numberedLine(start.fen, line) : <span className="text-muted">Your line appears here</span>}
             </p>
             <MoveInput onMove={add} className="mt-3" />
             <p className="mt-2 text-[0.8125rem] text-muted">Next: {turn === start.side ? 'your move' : 'the reply'}.</p>

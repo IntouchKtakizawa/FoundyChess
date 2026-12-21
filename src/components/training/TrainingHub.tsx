@@ -212,10 +212,10 @@ export function TrainingHub() {
               <p>
                 A pattern is only reported once there is enough to go on: {MINIMUM.totalAttempts} puzzles, {MINIMUM.reviewedGames} reviewed games, or {MINIMUM.openingGames} games in one opening.
               </p>
-              <dl className="mx-auto mt-4 grid max-w-xs gap-3 text-left">
+              <div className="mx-auto mt-4 grid max-w-xs gap-3 text-left">
                 <Gauge label="Puzzles attempted" value={data.attempts} goal={MINIMUM.totalAttempts} />
                 <Gauge label="Games reviewed" value={data.reviews} goal={MINIMUM.reviewedGames} />
-              </dl>
+              </div>
             </EmptyState>
           )}
         </Section>
@@ -244,12 +244,12 @@ export function TrainingHub() {
 
 function Gauge({ label, value, goal }: { label: string; value: number; goal: number }) {
   return (
-    <div>
+    <div className="mb-1">
       <div className="mb-1 flex justify-between text-[0.8125rem]">
-        <dt className="text-muted">{label}</dt>
-        <dd className="font-semibold">
+        <span className="text-muted">{label}</span>
+        <span className="font-semibold">
           {Math.min(value, goal)} of {goal}
-        </dd>
+        </span>
       </div>
       <ProgressBar value={Math.min(1, value / goal)} label={label} />
     </div>
