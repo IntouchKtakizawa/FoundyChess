@@ -1,9 +1,10 @@
-import { CircleCheck, RotateCcw, Undo2 } from 'lucide-react'
+import { Check, ChevronRight, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
-import { Button, Notice, Section } from '@/components/ui'
+import { MiniBoard } from '@/components/board/MiniBoard'
+import { Badge, Button, Notice, ProgressBar, Section } from '@/components/ui'
 import { useCollection } from '@/contexts/AccountContext'
 import { numberedLine, sideToMove } from '@/features/chess/position'
 import { SearchCancelled } from '@/features/engine/client'
@@ -13,7 +14,7 @@ import { ENDGAME_GROUPS, ENDGAMES, endgameById, HOLD_MOVES, type Endgame, type E
 import { tablebaseVerdict } from '@/features/training/tablebase'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import { errorMessage } from '@/utils'
-import { ExerciseLayout, Verdict } from './Layout'
+import { Actions, ExerciseLayout, StatusPanel, TaskHeader, Verdict } from './Layout'
 
 export function EndgameTrainer() {
   const [params, setParams] = useSearchParams()
@@ -26,16 +27,43 @@ export function EndgameTrainer() {
     return <Lesson key={lesson.id} endgame={lesson} onClose={() => open(null)} onNext={next ? () => open(next.id) : undefined} />
   }
   return (
-    <div className="gap-x-8 md:columns-2 xl:columns-3" data-testid="endgame-list">
+    <div className="space-y-7" data-testid="endgame-list">
+      <div className="panel flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
+        <p className="stat-num text-[1.75rem]">
+          {done.size}
+          <span className="ml-1 text-base text-faint">/ {ENDGAMES.length}</span>
+        </p>
+        <div className="min-w-48 flex-1">
+          <p className="mb-1.5 text-sm text-muted">lessons complete. Win or hold each position against Stockfish.</p>
+          <ProgressBar value={done.size / ENDGAMES.length} label="Endgame lessons complete" />
+        </div>
+      </div>
       {(Object.keys(ENDGAME_GROUPS) as EndgameGroup[]).map((group) => (
-        <Section key={group} title={ENDGAME_GROUPS[group]} className="mb-6 break-inside-avoid">
-          <ul className="panel divide-y divide-line">
+        <Section key={group} title={ENDGAME_GROUPS[group]}>
+          <ul className="grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {ENDGAMES.filter((item) => item.group === group).map((item) => (
               <li key={item.id}>
-                <button type="button" onClick={() => open(item.id)} className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-raised">
-                  <span className="min-w-0 flex-1">{item.name}</span>
-                  <span className="text-[0.8125rem] text-muted">{item.goal === 'win' ? 'Win' : 'Draw'}</span>
-                  {done.has(item.id) ? <CircleCheck size={16} className="text-best" aria-label="Completed" /> : <span className="size-4" aria-hidden />}
+                <button type="button" onClick={() => open(item.id)} className="panel card-link group relative flex h-full w-full flex-col gap-2 p-2 text-left">
+                  <span className="relative block">
+                    <MiniBoard fen={item.fen} orientation={item.side} className="w-full" />
+                    {done.has(item.id) && (
+                      <span aria-hidden className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-pos text-on-accent shadow-md">
+                        <Check size={14} strokeWidth={3.5} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="px-0.5 pb-0.5">
+                    <span className="block text-sm leading-snug font-semibold">{item.name}</span>
+                    <span className="mt-1.5 flex items-center gap-1.5">
+                      <Badge tone={item.goal === 'win' ? 'accent' : 'info'}>{item.goal === 'win' ? 'Win' : 'Draw'}</Badge>
+                      {done.has(item.id) && (
+                        <span className="text-[0.75rem] font-medium text-pos">
+                          <span className="sr-only">Completed</span>
+                          <span aria-hidden>Done</span>
+                        </span>
+                      )}
+                    </span>
+                  </span>
                 </button>
               </li>
             ))}
@@ -110,26 +138,23 @@ function Lesson({ endgame, onClose, onNext }: { endgame: Endgame; onClose: () =>
         </>
       }
     >
-      <div className="panel p-4">
-        <p className="display text-xl">{endgame.name}</p>
-        <p className="mt-1 text-sm font-medium text-accent-text">
-          You play {endgame.side === 'w' ? 'White' : 'Black'}. {endgame.goal === 'win' ? 'Win this position.' : `Hold the draw for ${HOLD_MOVES} moves.`}
-        </p>
-        <p className="mt-3 text-sm text-muted">{endgame.idea}</p>
-      </div>
-      <div className="panel p-4" aria-live="polite" data-testid="endgame-status">
+      <TaskHeader icon={Trophy} hue="train" eyebrow={ENDGAME_GROUPS[endgame.group]} title={endgame.name} side={endgame.side}>
+        <p className="text-sm font-semibold text-accent-text">{endgame.goal === 'win' ? 'Win this position.' : `Hold the draw for ${HOLD_MOVES} moves.`}</p>
+        <p className="text-sm text-muted">{endgame.idea}</p>
+      </TaskHeader>
+      <StatusPanel testId="endgame-status" hue="train" tone={state.outcome ? (state.outcome.success ? 'pos' : 'neg') : 'neutral'} stage={state.outcome ? (state.outcome.success ? 'won' : 'lost') : 'play'}>
         {state.outcome ? (
           <>
             <Verdict success={state.outcome.success}>{state.outcome.success ? 'Lesson complete' : 'Not this time'}</Verdict>
             <p className="mt-1 text-sm text-muted">{state.outcome.text.replace(' Lesson complete.', '')}</p>
           </>
         ) : (
-          <p className="text-sm">{yourTurn ? (own ? `Move ${own + 1}. Your turn.` : 'Your turn.') : 'Stockfish is thinking…'}</p>
+          <p className="display text-lg">{yourTurn ? (own ? `Move ${own + 1}. Your turn.` : 'Your turn.') : 'Stockfish is thinking…'}</p>
         )}
         {state.moves.length > 0 && <p className="mt-2 font-mono text-[0.8125rem] leading-relaxed text-muted">{numberedLine(endgame.fen, state.moves.map((move) => move.san))}</p>}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <Actions>
           {state.outcome?.success && onNext && (
-            <Button variant="primary" onClick={onNext}>
+            <Button variant="primary" icon={ChevronRight} onClick={onNext}>
               Next lesson
             </Button>
           )}
@@ -144,8 +169,8 @@ function Lesson({ endgame, onClose, onNext }: { endgame: Endgame; onClose: () =>
           <Button variant="ghost" onClick={onClose}>
             All endgames
           </Button>
-        </div>
-      </div>
+        </Actions>
+      </StatusPanel>
       {error && (
         <Notice tone="error" action={<Button size="sm" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>}>
           {error}

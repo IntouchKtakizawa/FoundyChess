@@ -30,7 +30,13 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
   }, [current, tree])
 
   const line = mainline(tree).slice(1)
-  if (!line.length) return <div className="p-4 text-sm text-muted">{emptyText ?? 'No moves yet. Play on the board to begin.'}</div>
+  if (!line.length) {
+    return (
+      <div data-testid="move-sheet-empty" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+        {typeof emptyText === 'string' || !emptyText ? <p className="p-4 text-sm text-muted">{emptyText ?? 'No moves yet. Play on the board to begin.'}</p> : emptyText}
+      </div>
+    )
+  }
 
   const cell = (id: number) => {
     const node = getNode(tree, id)
@@ -43,8 +49,8 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
         aria-label={`${node.san}${kind ? `, ${DISPLAY_INFO[kind].label}` : ''}`}
         onClick={() => onSelect(id)}
         className={cx(
-          'flex min-h-8 w-full items-center justify-between rounded px-2 text-left font-mono text-sm',
-          id === current ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised',
+          'flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 text-left font-mono text-[0.9375rem] transition-colors',
+          id === current ? 'bg-(image:--cta) font-bold text-on-accent shadow-[0_2px_0_var(--accent-deep)]' : 'hover:bg-raised',
         )}
       >
         <span>{node.san}</span>
@@ -92,7 +98,7 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
   }
   flush()
   return (
-    <div ref={box} data-testid="move-sheet" className="scroll-thin min-h-0 flex-1 overflow-y-auto p-1.5">
+    <div ref={box} data-testid="move-sheet" className="scroll-thin min-h-0 flex-1 overflow-y-auto p-2">
       {rows}
     </div>
   )
@@ -100,7 +106,7 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
 
 function Row({ number, white, black }: { number: number; white: ReactNode; black: ReactNode }) {
   return (
-    <div className="grid grid-cols-[2.1rem_1fr_1fr] items-center gap-1 border-b border-line/60 last:border-0">
+    <div className="grid grid-cols-[2.4rem_1fr_1fr] items-center gap-1 rounded-lg py-px odd:bg-raised/35">
       <span className="pr-1.5 text-right font-mono text-[0.75rem] text-faint">{number}</span>
       {white}
       {black ?? <span />}

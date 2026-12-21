@@ -1,18 +1,24 @@
-import { X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
-import { IconButton } from '@/components/ui'
-import { ImportPanel } from './ImportPanel'
+import { X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { IconButton } from "@/components/ui";
+import { ImportPanel } from "./ImportPanel";
 
 /** A side sheet over the current page. Native dialog: focus trap, Escape and inert background come from the browser. */
-export function ImportDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const id = useId()
+export function ImportDrawer({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
   useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
   return (
     <dialog
       ref={ref}
@@ -27,11 +33,16 @@ export function ImportDrawer({ open, onClose }: { open: boolean; onClose: () => 
             <h2 id={id} className="display text-lg">
               Import games
             </h2>
-            <IconButton label="Close" icon={X} onClick={onClose} className="-mr-2" />
+            <IconButton
+              label="Close"
+              icon={X}
+              onClick={onClose}
+              className="-mr-2"
+            />
           </div>
           <ImportPanel compact onImported={undefined} />
         </div>
       )}
     </dialog>
-  )
+  );
 }

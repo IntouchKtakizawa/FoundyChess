@@ -73,15 +73,16 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
           if (event.buttons === 1) onSelect(at)
         }}
         onPointerLeave={() => setHover(null)}
-        className="relative cursor-pointer touch-pan-y rounded-md"
+        className="relative cursor-pointer touch-pan-y rounded-lg outline-offset-2"
       >
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className="block h-28 w-full rounded-t-md sm:h-32" aria-hidden>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className="block h-24 w-full rounded-t-lg sm:h-28" aria-hidden>
           <clipPath id={clip}>
             <rect width={WIDTH} height={HEIGHT} />
           </clipPath>
           <g clipPath={`url(#${clip})`}>
             <rect width={WIDTH} height={HEIGHT} fill="var(--eval-black)" />
             <polygon points={`0,${HEIGHT} ${points.join(' ')} ${WIDTH},${HEIGHT}`} fill="var(--eval-white)" />
+            <polyline points={points.join(' ')} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             <line x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} stroke="#8b93a1" strokeWidth="1" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
@@ -97,12 +98,17 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
             />
           )
         })}
-        <div className="flex h-5 gap-px overflow-hidden rounded-b-md bg-line pt-px" aria-hidden>
+        <div className="flex h-5 gap-px overflow-hidden rounded-b-lg bg-line pt-px" aria-hidden>
           {review.moves.map((move) => (
             <span key={move.ply} className="flex-1" style={{ background: heat(move.loss) }} />
           ))}
         </div>
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-accent" style={{ left: `${total ? (ply / total) * 100 : 0}%` }} />
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-accent/80" style={{ left: `${total ? (ply / total) * 100 : 0}%` }} />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow-[0_0_10px_var(--accent)]"
+          style={{ left: `${total ? (ply / total) * 100 : 0}%`, top: `calc((100% - 1.25rem) * ${1 - expectedWhite(scores[clamp(ply, 0, total)] ?? review.startScore)})` }}
+        />
         {shown !== null && (
           <div
             aria-hidden

@@ -237,17 +237,9 @@
   color: var(--faint);
 }
 
-/* Molten gradient for the one big figure on a page. */
+/* The one big figure on a page: solid brand highlight, no gradient text. */
 @utility heat-text {
-  background: linear-gradient(180deg, #ffd29c, var(--hl) 40%, var(--accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-[data-theme='light'] .heat-text {
-  background: linear-gradient(180deg, #e8780f, var(--accent-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
+  color: var(--accent-text);
 }
 
 /* Category colour used for icon tiles, per section. */

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
-import { Button, buttonClass, EmptyState, Loading, Notice } from '@/components/ui'
+import { Badge, Button, buttonClass, EmptyState, Loading, Notice } from '@/components/ui'
+import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
 import { CLASS_INFO, expectedLoss } from '@/features/analysis/method'
 import { numberedLine, playMove } from '@/features/chess/position'
@@ -13,7 +14,7 @@ import { engine } from '@/features/engine/service'
 import { mistakeExercises, type MistakeExercise } from '@/features/training/mistakes'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import { errorMessage, formatDate } from '@/utils'
-import { ExerciseLayout, Verdict } from './Layout'
+import { Actions, ExerciseLayout, StatusPanel, TaskHeader, Verdict } from './Layout'
 
 export function MistakeReview() {
   const games = useCollection('games')
@@ -35,6 +36,7 @@ export function MistakeReview() {
     return (
       <EmptyState
         icon={Target}
+        art={<EmptyArt kind="analysis" />}
         title="No mistakes collected yet"
         action={
           <Link to="/library" className={buttonClass('primary')}>
@@ -132,22 +134,27 @@ function Exercise({ exercise, position, onNext }: { exercise: MistakeExercise; p
         </>
       }
     >
-      <div className="panel p-4" aria-live="polite" data-testid="mistake-status">
-        <p className="text-[0.8125rem] text-faint">Mistake {position}</p>
-        {answer.status === 'open' && <p className="mt-1 display text-xl">Find a better move</p>}
-        {answer.status === 'checking' && <p className="mt-1 display text-xl">Checking {answer.san}…</p>}
+      <TaskHeader icon={Target} hue="report" eyebrow={`Mistake ${position}`} title="Your own position" side={move.side}>
+        <p className="text-sm text-muted">
+          {game.white} against {game.black}, {formatDate(game.playedAt)}. You played <span className="font-mono text-text">{move.san}</span>, a{' '}
+          <Badge tone="neg" className="align-middle">
+            {CLASS_INFO[move.classification].label.toLowerCase()}
+          </Badge>
+          .
+        </p>
+      </TaskHeader>
+      <StatusPanel testId="mistake-status" hue="report" tone={answer.status === 'right' ? 'pos' : answer.status === 'wrong' ? 'neg' : 'neutral'} stage={`${answer.status}-${tried?.fen ?? ''}`}>
+        {answer.status === 'open' && <p className="display text-xl">Find a better move</p>}
+        {answer.status === 'checking' && <p className="display text-xl">Checking {answer.san}…</p>}
         {(answer.status === 'right' || answer.status === 'wrong') && (
-          <div className="mt-1">
+          <div>
             <Verdict success={answer.status === 'right'}>
               {answer.san} {answer.status === 'right' ? 'works' : 'is not enough'}
             </Verdict>
             <p className="mt-1 text-sm text-muted">{answer.text}</p>
           </div>
         )}
-        {answer.status === 'shown' && <p className="mt-1 display text-xl">The best move is {move.bestSan}</p>}
-        <p className="mt-3 text-sm text-muted">
-          {game.white} against {game.black}, {formatDate(game.playedAt)}. You played <span className="font-mono text-text">{move.san}</span>, a {CLASS_INFO[move.classification].label.toLowerCase()}.
-        </p>
+        {answer.status === 'shown' && <p className="display text-xl">The best move is {move.bestSan}</p>}
         {closed && (
           <p className="mt-3 text-sm">
             <span className="text-muted">Best line: </span>
@@ -159,7 +166,7 @@ function Exercise({ exercise, position, onNext }: { exercise: MistakeExercise; p
             <Notice tone="error">{error}</Notice>
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <Actions>
           {closed && (
             <Button variant="primary" onClick={onNext}>
               Next mistake
@@ -194,8 +201,8 @@ function Exercise({ exercise, position, onNext }: { exercise: MistakeExercise; p
           <Link to={`/analysis?game=${encodeURIComponent(game.id)}`} className={buttonClass('ghost')}>
             Open the game
           </Link>
-        </div>
-      </div>
+        </Actions>
+      </StatusPanel>
       <p className="text-[0.8125rem] text-faint">Your first answer to each position is saved. Any move that keeps the evaluation counts as right.</p>
     </ExerciseLayout>
   )

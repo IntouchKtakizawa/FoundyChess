@@ -1,19 +1,22 @@
-import { Bot, Flag, FlipVertical2, Grid3x3, Handshake, Plus, ScanSearch, Undo2, Users } from 'lucide-react'
+import { Cpu, Flag, FlipVertical2, Handshake, Plus, ScanSearch, Swords, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
-import { PositionEditor } from '@/components/board/PositionEditor'
+import { PlayerStrip } from '@/components/board/PlayerStrip'
+import { SlimHeader } from '@/components/board/SlimHeader'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
-import { Button, ConfirmModal, IconButton, Notice, PageHeader, Segmented } from '@/components/ui'
+import { Setup } from '@/components/play/Setup'
+import { EmptyArt } from '@/components/ui/ChessArt'
+import { Button, ConfirmModal, IconButton, IconTile, Notice } from '@/components/ui'
 import { useStore } from '@/contexts/AccountContext'
 import { useToast } from '@/contexts/ToastContext'
 import { toStoredGame } from '@/features/chess/library'
-import { checkFen, opposite, sideToMove, START_FEN } from '@/features/chess/position'
+import { opposite, sideToMove, START_FEN } from '@/features/chess/position'
 import { lineEnd, ROOT } from '@/features/chess/tree'
 import { SearchCancelled } from '@/features/engine/client'
 import { engine } from '@/features/engine/service'
-import { COMPUTER_LEVELS, computerLevel } from '@/features/engine/strength'
+import { computerLevel } from '@/features/engine/strength'
 import { loadBook } from '@/features/openings/book'
 import {
   agreeDraw,
@@ -27,11 +30,11 @@ import {
   resign,
   restore,
   takeBack,
-  TIME_CONTROLS,
   toTree,
   type PlayConfig,
   type PlayState,
 } from '@/features/play/game'
+import { useBook } from '@/hooks/useBook'
 import { useEnginePhase } from '@/hooks/useEngine'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import type { Side } from '@/types'
@@ -119,126 +122,6 @@ export default function PlayPage() {
   )
 }
 
-function Setup({ initialFen, onStart }: { initialFen: string | null; onStart: (config: PlayConfig) => void }) {
-  const valid = initialFen ? checkFen(initialFen) : null
-  const [mode, setMode] = useState<PlayConfig['mode']>('computer')
-  const [level, setLevel] = useState(3)
-  const [color, setColor] = useState<Side | 'random'>('w')
-  const [clock, setClock] = useState(0)
-  const [startFen, setStartFen] = useState(valid?.ok ? valid.fen : START_FEN)
-  const [editing, setEditing] = useState(false)
-
-  if (editing) {
-    return (
-      <>
-        <PageHeader title="Choose a starting position" intro="Choose a piece, then click squares to place it." />
-        <PositionEditor
-          initial={startFen}
-          submitLabel="Use this position"
-          onCancel={() => setEditing(false)}
-          onSubmit={(fen) => {
-            setStartFen(fen)
-            setEditing(false)
-          }}
-        />
-      </>
-    )
-  }
-  const control = TIME_CONTROLS[clock]!
-  return (
-    <>
-      <PageHeader title="Play" intro="Play Stockfish or share the board with someone next to you. Finished games go to your library. They are never rated." />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
-        <form
-          className="panel order-last space-y-6 p-5 lg:order-first"
-          onSubmit={(event) => {
-            event.preventDefault()
-            onStart({
-              mode,
-              level,
-              userSide: color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color,
-              baseMs: control.baseMs,
-              incrementMs: control.incrementMs,
-              startFen,
-            })
-          }}
-        >
-          <Segmented
-            label="Opponent"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'computer', label: 'Against the computer' },
-              { value: 'local', label: 'Two players' },
-            ]}
-          />
-          {mode === 'computer' && (
-            <>
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">Strength</legend>
-                <div className="divide-y divide-line rounded-md border border-line">
-                  {COMPUTER_LEVELS.map((item) => (
-                    <label
-                      key={item.id}
-                      className={cx('flex cursor-pointer items-center gap-3 px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-accent', item.id === level ? 'bg-raised' : 'hover:bg-raised/50')}
-                    >
-                      <input type="radio" name="level" className="size-4 accent-accent" checked={item.id === level} onChange={() => setLevel(item.id)} />
-                      <span className="w-28 shrink-0 text-sm font-semibold">{item.name}</span>
-                      <span className="text-[0.8125rem] text-muted">{item.description}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-2 text-[0.8125rem] text-faint">Levels are ordered by strength. They have not been measured against rated players, so no rating is given.</p>
-              </fieldset>
-              <div>
-                <p className="mb-2 text-sm font-medium">Your side</p>
-                <Segmented<Side | 'random'>
-                  label="Your side"
-                  value={color}
-                  onChange={setColor}
-                  options={[
-                    { value: 'w', label: 'White' },
-                    { value: 'b', label: 'Black' },
-                    { value: 'random', label: 'Random' },
-                  ]}
-                />
-              </div>
-            </>
-          )}
-          <div>
-            <p className="mb-2 text-sm font-medium">Clock</p>
-            <Segmented label="Clock" value={clock} onChange={setClock} options={TIME_CONTROLS.map((item, value) => ({ value, label: item.label }))} className="flex-wrap" />
-          </div>
-          <Button type="submit" variant="primary" className="w-full" icon={mode === 'computer' ? Bot : Users}>
-            Start game
-          </Button>
-        </form>
-        <div>
-          {valid && !valid.ok && (
-            <div className="mb-3">
-              <Notice tone="error">{valid.error}</Notice>
-            </div>
-          )}
-          <ChessBoard fen={startFen} orientation={mode === 'computer' && color === 'b' ? 'b' : 'w'} label="Starting position" />
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-sm text-muted">{startFen === START_FEN ? 'Standard starting position' : 'Custom position'}</span>
-            <div className="flex gap-2">
-              {startFen !== START_FEN && (
-                <Button size="sm" variant="ghost" onClick={() => setStartFen(START_FEN)}>
-                  Reset
-                </Button>
-              )}
-              <Button size="sm" icon={Grid3x3} onClick={() => setEditing(true)}>
-                Custom position
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
 function Game({ state, setState, onLeave }: { state: PlayState; setState: React.Dispatch<React.SetStateAction<PlayState | null>>; onLeave: () => void }) {
   const store = useStore()
   const notify = useToast()
@@ -257,6 +140,8 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
   const [saveFailed, setSaveFailed] = useState(false)
   const saving = useRef<string | null>(null)
   const computerToMove = computer && !outcome && turn !== config.userSide
+  const { book } = useBook()
+  const opening = useMemo(() => (book && config.startFen === START_FEN ? book.classify(allFens(state)) : null), [book, config.startFen, state])
 
   const tree = useMemo(() => toTree(state, `Stockfish (${level.name})`), [level.name, state])
   const end = lineEnd(tree, ROOT)
@@ -344,18 +229,22 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
     />
   )
 
+  const result = outcome ? (outcome.result === '1/2-1/2' ? '½–½' : outcome.result.replace('-', '–')) : null
   return (
     <>
-      <PageHeader
+      <SlimHeader
         title={computer ? `Against ${level.name}` : 'Two players'}
+        icon={Swords}
+        hue="play"
+        subtitle={config.baseMs ? `Clock ${config.baseMs / 60_000} min${config.incrementMs ? `, +${config.incrementMs / 1000} s` : ''}` : 'No clock'}
         actions={
           <Button icon={Plus} onClick={() => (outcome || !state.moves.length ? onLeave() : setConfirm('new'))}>
             New game
           </Button>
         }
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)]">
-        <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-12rem)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
+        <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-15rem)]">
           {row(opposite(orientation))}
           <ChessBoard
             fen={shownNode.fen}
@@ -367,11 +256,12 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
           {row(orientation)}
           <MoveInput onMove={play} disabled={Boolean(outcome) || computerToMove || !live} className="mt-2" />
         </div>
-        <div className="panel flex min-h-72 flex-col overflow-hidden lg:h-[calc(100dvh-10rem)]">
-          {outcome && (
-            <div className="border-b border-line p-4" role="status" data-testid="game-over">
-              <p className="display text-2xl">{outcome.result === '1/2-1/2' ? '½–½' : outcome.result.replace('-', '–')}</p>
-              <p className="mt-1">{outcome.text}</p>
+        <div className="panel flex min-h-72 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-8rem)]">
+          {outcome ? (
+            <div className="border-b border-line bg-(image:--hero-bg) p-4" role="status" data-testid="game-over">
+              <p className="eyebrow text-accent-text">Game over</p>
+              <p className="stat-num mt-1 text-[2.5rem]">{result}</p>
+              <p className="mt-1.5">{outcome.text}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="primary" icon={ScanSearch} disabled={!state.saved} onClick={() => void navigate(`/analysis?game=${encodeURIComponent(state.id)}&review`)}>
                   Review game
@@ -380,6 +270,16 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
               </div>
               <p className="mt-2 text-[0.8125rem] text-muted">{state.saved ? 'Saved to your library.' : state.moves.length < 2 ? 'Too short to save.' : saveFailed ? 'Not saved. Copy the moves before you leave this page.' : 'Saving…'}</p>
             </div>
+          ) : (
+            computer && (
+              <div className="flex items-center gap-3 border-b border-line p-3">
+                <IconTile icon={Cpu} hue="play" solid />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="truncate text-sm font-semibold">{level.name}</p>
+                  <p className="truncate text-[0.75rem] text-muted">{level.description}</p>
+                </div>
+              </div>
+            )
           )}
           {engineError && (
             <div className="p-3">
@@ -388,7 +288,24 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
               </Notice>
             </div>
           )}
-          <MoveSheet tree={tree} current={shownNode.id} onSelect={(id) => setViewing(id === end ? null : id)} emptyText={computerToMove ? 'The computer opens the game.' : 'Make the first move.'} />
+          {opening && (
+            <p className="border-b border-line px-3 py-2 text-sm">
+              <span className="mr-2 font-mono text-[0.8125rem] text-muted">{opening.eco}</span>
+              {opening.name}
+            </p>
+          )}
+          <MoveSheet
+            tree={tree}
+            current={shownNode.id}
+            onSelect={(id) => setViewing(id === end ? null : id)}
+            emptyText={
+              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                <EmptyArt kind="games" className="h-24" />
+                <p className="display text-lg">{computerToMove ? 'The computer opens' : 'Make the first move'}</p>
+                <p className="max-w-xs text-sm text-muted">Moves appear here as you play. Click one to look back, then return to the current position.</p>
+              </div>
+            }
+          />
           {!live && (
             <div className="border-t border-line p-2">
               <Button size="sm" className="w-full" onClick={() => setViewing(null)}>
@@ -396,7 +313,7 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
               </Button>
             </div>
           )}
-          <div className="flex items-center gap-1 border-t border-line p-2">
+          <div className="flex flex-wrap items-center gap-1 border-t border-line bg-raised/40 p-2">
             <Button size="sm" variant="ghost" icon={Undo2} disabled={!canTakeBack} title={config.baseMs ? 'Not available in timed games' : undefined} onClick={() => setState(takeBack(state))}>
               Take back
             </Button>
@@ -440,20 +357,26 @@ function PlayerBar({ state, side, name, thinking, onFlag }: { state: PlayState; 
   }, [running, side, state])
   const lead = materialLead(state, side)
   return (
-    <div className="flex h-11 items-center gap-2.5">
-      <span aria-hidden className={cx('size-2.5 rounded-full border', active ? 'border-accent bg-accent' : 'border-line-strong')} />
-      <span className="truncate text-sm font-semibold">{name}</span>
+    <PlayerStrip
+      name={name}
+      side={side}
+      active={active}
+      sub={thinking ?? (state.config.mode === 'computer' && side === state.config.userSide && name !== 'You' ? 'You' : undefined)}
+    >
       {lead > 0 && <span className="font-mono text-[0.8125rem] text-muted">+{lead}</span>}
-      {thinking && <span className="text-[0.8125rem] text-muted">{thinking}</span>}
       {timed && (
         <span
           role="timer"
           aria-label={`${side === 'w' ? 'White' : 'Black'} clock`}
-          className={cx('ml-auto rounded-md px-2.5 py-1 font-mono text-lg font-semibold', active ? 'bg-raised text-text' : 'text-muted', running && left < 20_000 && 'text-blunder')}
+          className={cx(
+            'rounded-lg px-3 py-1 font-mono text-lg font-semibold shadow-[inset_0_1px_3px_rgb(0_0_0/0.4)]',
+            active ? 'bg-(image:--cta) text-on-accent shadow-[0_2px_0_var(--accent-deep)]' : 'bg-well text-muted',
+            running && left < 20_000 && 'bg-none! bg-blunder text-white',
+          )}
         >
           {formatClock(left)}
         </span>
       )}
-    </div>
+    </PlayerStrip>
   )
 }

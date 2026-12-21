@@ -30,26 +30,30 @@ export function EvalBar({ score, pending = false, orientation, vertical = true, 
   // The number sits at the end that belongs to the side that is ahead.
   const atStart = whiteAhead === whiteFirst
   const mate = score?.kind === 'mate'
+  const track = vertical ? 'w-9 flex-col' : 'h-7 w-full'
   return (
     <div
       role="img"
       aria-label={score ? `${pending ? 'Previous evaluation' : 'Evaluation'} ${label}. ${describeScore(score)}.` : pending ? 'Analyzing this position' : 'No evaluation yet'}
       data-testid="eval-bar"
       data-pending={pending || undefined}
-      className={cx('relative flex overflow-hidden rounded-[4px] border border-line-strong', vertical ? 'w-8 flex-col' : 'h-6 w-full', className)}
-      style={{ background: 'var(--eval-black)' }}
+      className={cx('relative flex shrink-0 overflow-hidden rounded-xl border border-line-strong shadow-[inset_0_2px_6px_rgb(0_0_0/0.45),0_1px_0_rgb(255_255_255/0.05)]', track, className)}
+      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--eval-black) 88%, black), var(--eval-black))' }}
     >
       <div
         className={cx('absolute inset-0 transition-transform duration-500 ease-out', vertical ? (whiteFirst ? 'origin-top' : 'origin-bottom') : whiteFirst ? 'origin-left' : 'origin-right')}
-        style={{ background: 'var(--eval-white)', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
+        style={{ background: 'linear-gradient(90deg, var(--eval-white), color-mix(in srgb, var(--eval-white) 86%, #b89a78))', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
       />
-      <span aria-hidden className={cx('absolute bg-line-strong', vertical ? 'inset-x-0 top-1/2 h-px' : 'inset-y-0 left-1/2 w-px')} />
+      {[25, 75].map((at) => (
+        <span key={at} aria-hidden className={cx('absolute bg-[#8b93a1]/55', vertical ? 'right-0 h-px w-2' : 'bottom-0 h-2 w-px')} style={vertical ? { top: `${at}%` } : { left: `${at}%` }} />
+      ))}
+      <span aria-hidden className={cx('absolute bg-accent/80', vertical ? 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2' : 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2')} />
       <span
         className={cx(
           'absolute z-10 font-mono text-[0.6875rem] font-bold transition-opacity',
           pending && 'opacity-70',
-          vertical ? 'inset-x-0 text-center' : 'inset-y-0 flex items-center px-1.5',
-          vertical ? (atStart ? 'top-1' : 'bottom-1') : atStart ? 'left-0' : 'right-0',
+          vertical ? 'inset-x-0 text-center' : 'inset-y-0 flex items-center px-2',
+          vertical ? (atStart ? 'top-1.5' : 'bottom-1.5') : atStart ? 'left-0' : 'right-0',
           mate && 'underline decoration-accent decoration-2 underline-offset-2',
         )}
         style={{ color: whiteAhead ? '#16191f' : '#f8fafc' }}

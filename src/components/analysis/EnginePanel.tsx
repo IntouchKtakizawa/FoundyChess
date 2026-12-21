@@ -1,6 +1,6 @@
 import { Cpu, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
-import { Button, IconButton, Notice, Segmented, Skeleton } from '@/components/ui'
+import { Button, IconButton, IconTile, Notice, Segmented, Skeleton } from '@/components/ui'
 import { useSettings } from '@/contexts/SettingsContext'
 import { lineToSan, numberedLine, playMove } from '@/features/chess/position'
 import { formatScore } from '@/features/engine/score'
@@ -27,11 +27,14 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
   const { error } = analysis
   const running = analysis.status === 'searching' || analysis.status === 'refining'
   return (
-    <section aria-label="Engine" className="border-b border-line">
-      <div className="flex min-h-12 items-center gap-2 pr-1.5 pl-3">
-        <Cpu size={17} aria-hidden className="text-muted" />
+    <section aria-label="Engine" className="border-b border-line bg-[linear-gradient(180deg,color-mix(in_srgb,var(--hue-analysis)_7%,transparent),transparent)]">
+      <div className="flex min-h-14 items-center gap-3 pr-2 pl-3">
+        <span className="relative">
+          <IconTile icon={Cpu} hue="analysis" solid />
+          {enabled && running && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-pos [animation:pulse-soft_1.1s_ease-in-out_infinite]" />}
+        </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-semibold">Stockfish 19 lite</p>
+          <p className="truncate text-[0.9375rem] font-semibold">Stockfish 19 lite</p>
           <p className="text-[0.75rem] text-muted" aria-live="off">
             {!enabled
               ? 'Off'
@@ -91,7 +94,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
         </div>
       )}
       {enabled && !blocked && !error && (
-        <ol className="border-t border-line" aria-label="Engine lines" data-testid="engine-lines">
+        <ol className="divide-y divide-line/60 border-t border-line" aria-label="Engine lines" data-testid="engine-lines">
           {Array.from({ length: settings.engineLines }, (_, index) => {
             const line = analysis.lines[index]
             if (!line) {
@@ -109,10 +112,10 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
                   type="button"
                   onClick={() => line.pv[0] && playMove(fen, line.pv[0]) && onPlay(line.pv[0])}
                   title={`Play ${sans[0] ?? ''}`}
-                  className="flex h-9 w-full items-center gap-2.5 px-3 text-left hover:bg-raised"
+                  className="flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-raised"
                 >
                   <span
-                    className={cx('w-13 shrink-0 rounded px-1 py-0.5 text-center font-mono text-[0.8125rem] font-bold')}
+                    className={cx('w-14 shrink-0 rounded-md px-1 py-0.5 text-center font-mono text-[0.8125rem] font-bold')}
                     style={
                       (line.score.kind === 'cp' ? line.score.cp >= 0 : line.score.winner === 'w')
                         ? { background: 'var(--eval-white)', color: '#16191f', boxShadow: 'inset 0 0 0 1px var(--line-strong)' }

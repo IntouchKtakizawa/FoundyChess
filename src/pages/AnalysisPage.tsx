@@ -1,4 +1,4 @@
-import { Copy, FolderOpen, Grid3x3, Save, Trash2 } from 'lucide-react'
+import { Copy, FolderOpen, Grid3x3, ListOrdered, Save, ScanSearch, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { EnginePanel } from '@/components/analysis/EnginePanel'
@@ -8,11 +8,14 @@ import { MoveCommentary } from '@/components/analysis/MoveCommentary'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { OpenDialog } from '@/components/analysis/OpenDialog'
 import { ReviewPanel } from '@/components/analysis/ReviewPanel'
+import { AnalysisWelcome } from '@/components/analysis/Welcome'
 import { BoardControls } from '@/components/board/BoardControls'
 import { ChessBoard, type BoardArrow } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
+import { PlayerStrip } from '@/components/board/PlayerStrip'
+import { SlimHeader } from '@/components/board/SlimHeader'
 import { PositionEditor } from '@/components/board/PositionEditor'
-import { Button, ConfirmModal, IconButton, Notice, PageHeader, Select } from '@/components/ui'
+import { Badge, Button, ConfirmModal, IconButton, Notice, PageHeader, Select } from '@/components/ui'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -286,14 +289,34 @@ export default function AnalysisPage() {
     )
   }
 
+  const turn = sideToMove(game.node.fen)
+  const outcome = stored?.result
+  const strip = (side: Side) => {
+    const ratings = { w: stored?.whiteRating, b: stored?.blackRating }
+    const clock = clockFor(game.path, side)
+    const won = outcome === (side === 'w' ? '1-0' : '0-1')
+    return (
+      <PlayerStrip name={side === 'w' ? white : black} side={side} rating={ratings[side]} active={!ended && !status.over && turn === side} sub={stored?.userSide === side ? 'You' : undefined}>
+        {outcome === '1/2-1/2' && <Badge>Draw</Badge>}
+        {won && <Badge tone="pos">Winner</Badge>}
+        {clock !== null && (
+          <span className="rounded-lg bg-well px-2.5 py-1 font-mono text-sm font-semibold shadow-[inset_0_1px_3px_rgb(0_0_0/0.4)]">
+            {Math.floor(clock / 60)}:{String(Math.floor(clock % 60)).padStart(2, '0')}
+          </span>
+        )}
+      </PlayerStrip>
+    )
+  }
   const last = game.node.uci
   const badge = judged ? { square: judged.uci.slice(2, 4), kind: judged.classification, moveKey: `${game.current}:${judged.uci}`, burst: burst.run } : null
 
   return (
     <>
-      <PageHeader
+      <SlimHeader
         title="Analysis"
-        intro={stored ? `${white} vs ${black}, ${formatDate(stored.playedAt)}${stored.timeControl ? `, ${formatTimeControl(stored.timeControl)}` : ''}` : undefined}
+        icon={ScanSearch}
+        hue="analysis"
+        subtitle={stored ? `${white} vs ${black}, ${formatDate(stored.playedAt)}${stored.timeControl ? `, ${formatTimeControl(stored.timeControl)}` : ''}` : undefined}
         actions={
           <>
             {stored && (
@@ -309,13 +332,13 @@ export default function AnalysisPage() {
               </Select>
             )}
             <Button icon={FolderOpen} onClick={() => setOpening(true)}>
-              Open
+              <span className="max-sm:sr-only">Open</span>
             </Button>
             <Button icon={Grid3x3} onClick={() => setEditing(true)}>
-              Set up
+              <span className="max-sm:sr-only">Set up</span>
             </Button>
             <Button icon={Save} disabled={line.length < 2} onClick={() => void saveGame('save')}>
-              Save
+              <span className="max-sm:sr-only">Save</span>
             </Button>
           </>
         }
@@ -329,11 +352,11 @@ export default function AnalysisPage() {
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
-        <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-13rem)]">
-          <PlayerRow name={orientation === 'w' ? black : white} clock={clockFor(game.path, orientation === 'w' ? 'b' : 'w')} />
-          <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-16rem)]">
+          {strip(orientation === 'w' ? 'b' : 'w')}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch sm:gap-3">
+            <EvalBar {...analysis.bar} orientation="w" vertical={false} className="sm:hidden" />
             <EvalBar {...analysis.bar} orientation={orientation} className="hidden sm:flex" />
-            <EvalBar {...analysis.bar} orientation="w" vertical={false} className="order-last sm:hidden" />
             <div className="min-w-0 flex-1">
               <ChessBoard
                 fen={game.node.fen}
@@ -346,16 +369,11 @@ export default function AnalysisPage() {
               />
             </div>
           </div>
-          <PlayerRow name={orientation === 'w' ? white : black} clock={clockFor(game.path, orientation)} />
+          {strip(orientation)}
           <BoardControls game={game} onFlip={flip}>
             <IconButton label="Copy PGN" icon={Copy} onClick={() => void copy(toPgn(game.tree), 'PGN')} />
             <IconButton label="Clear board" icon={Trash2} onClick={reset} />
           </BoardControls>
-          {activeReview && activeReview.moves.length > 1 && (
-            <div className="mt-3">
-              <GameTrace review={activeReview} ply={Math.max(0, ply)} onSelect={(index) => game.go(line[index]?.id ?? ROOT)} />
-            </div>
-          )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <MoveInput onMove={game.play} disabled={ended} />
             <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className="rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
@@ -364,7 +382,7 @@ export default function AnalysisPage() {
           </div>
         </div>
 
-        <div className="panel flex min-h-96 min-w-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-8.5rem)]">
+        <div className="panel flex min-h-96 min-w-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)]">
           <EnginePanel
             fen={game.node.fen}
             enabled={engineOn}
@@ -374,7 +392,7 @@ export default function AnalysisPage() {
             onPlay={game.play}
             blocked={ended && status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
           />
-          <div role="tablist" aria-label="Analysis views" className="grid shrink-0 grid-cols-2 border-b border-line">
+          <div role="tablist" aria-label="Analysis views" className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-line p-1.5">
             {(['moves', 'review'] as const).map((value) => (
               <button
                 key={value}
@@ -391,8 +409,12 @@ export default function AnalysisPage() {
                   document.getElementById(`tab-${other}`)?.focus()
                 }}
                 onClick={() => setTab(value)}
-                className={cx('h-10 border-b-2 text-sm', tab === value ? 'border-accent font-semibold' : 'border-transparent text-muted hover:text-text')}
+                className={cx(
+                  'flex h-10 items-center justify-center gap-2 rounded-xl text-sm transition-colors',
+                  tab === value ? 'bg-raised font-semibold shadow-[inset_0_-3px_0_var(--accent),0_1px_0_rgb(0_0_0/0.3)]' : 'text-muted hover:bg-raised/60 hover:text-text',
+                )}
               >
+                {value === 'moves' ? <ListOrdered size={16} aria-hidden /> : <ScanSearch size={16} aria-hidden />}
                 {value === 'moves' ? 'Moves' : 'Game review'}
               </button>
             ))}
@@ -406,7 +428,7 @@ export default function AnalysisPage() {
                     {openingName.name}
                   </p>
                 )}
-                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} />
+                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} emptyText={<AnalysisWelcome onOpen={() => setOpening(true)} onSetup={() => setEditing(true)} />} />
                 {!onMainline && (
                   <div className="flex gap-2 border-t border-line p-2">
                     <Button size="sm" onClick={() => game.promote(game.current)}>
@@ -430,6 +452,13 @@ export default function AnalysisPage() {
                 onCancel={review.cancel}
                 onSelect={(index) => game.go(line[index]?.id ?? ROOT)}
                 currentPly={ply}
+                trace={
+                  activeReview && activeReview.moves.length > 1 ? (
+                    <div className="rounded-2xl border border-line bg-raised/40 p-2.5">
+                      <GameTrace review={activeReview} ply={Math.max(0, ply)} onSelect={(index) => game.go(line[index]?.id ?? ROOT)} />
+                    </div>
+                  ) : undefined
+                }
               />
             )}
           </div>
@@ -470,19 +499,6 @@ export default function AnalysisPage() {
         }}
       />
     </>
-  )
-}
-
-function PlayerRow({ name, clock }: { name: string; clock: number | null }) {
-  return (
-    <div className="flex h-8 items-center justify-between text-sm">
-      <span className="truncate font-medium">{name}</span>
-      {clock !== null && (
-        <span className="font-mono text-muted">
-          {Math.floor(clock / 60)}:{String(Math.floor(clock % 60)).padStart(2, '0')}
-        </span>
-      )}
-    </div>
   )
 }
 

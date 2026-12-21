@@ -1,4 +1,4 @@
-import { Check, Minus, X } from 'lucide-react'
+import { Brain, Check, Minus, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EnginePanel } from '@/components/analysis/EnginePanel'
 import { ChessBoard } from '@/components/board/ChessBoard'
@@ -14,7 +14,7 @@ import { useSettings } from '@/contexts/SettingsContext'
 import { useAnalysis } from '@/hooks/useAnalysis'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import { clamp, errorMessage } from '@/utils'
-import { ExerciseLayout, Verdict } from './Layout'
+import { Actions, ExerciseLayout, StatusPanel, TaskHeader, Verdict } from './Layout'
 
 const MIN_OWN_MOVES = 2
 
@@ -90,17 +90,20 @@ function Exercise({ puzzle, onNext }: { puzzle: PuzzleData; onNext: () => void }
         />
       }
     >
-      <div className="panel p-4" data-testid="calculation">
+      <TaskHeader icon={Brain} hue="analysis" eyebrow="Calculation" title={`${start.side === 'w' ? 'White' : 'Black'} to move`} side={start.side}>
+        <p className="text-sm text-muted">Work out the line in your head. The board stays still. Type every move, yours and the replies, then reveal the solution.</p>
+      </TaskHeader>
+      <StatusPanel testId="calculation" hue="analysis" live={false} tone={revealed ? (check.success ? 'pos' : 'neg') : 'neutral'} stage={revealed ? 'revealed' : 'open'}>
         {!revealed ? (
           <>
-            <p className="display text-xl">{start.side === 'w' ? 'White' : 'Black'} to move</p>
-            <p className="mt-1 text-sm text-muted">Work out the line in your head. The board stays still. Type every move, yours and the replies, then reveal the solution.</p>
-            <p className="mt-4 min-h-12 rounded-md border border-line bg-bg px-3 py-2 font-mono text-sm leading-relaxed" aria-live="polite" data-testid="calculated-line">
+            <p className="sr-only">{start.side === 'w' ? 'White' : 'Black'} to move</p>
+            <p className="eyebrow mb-1.5">Your line</p>
+            <p className="min-h-12 rounded-xl border border-line bg-well px-3 py-2 font-mono text-sm leading-relaxed shadow-[inset_0_2px_6px_rgb(0_0_0/0.25)]" aria-live="polite" data-testid="calculated-line">
               {line.length ? numberedLine(start.fen, line) : <span className="text-faint">Your line appears here</span>}
             </p>
             <MoveInput onMove={add} className="mt-3" />
             <p className="mt-2 text-[0.8125rem] text-muted">Next: {turn === start.side ? 'your move' : 'the reply'}.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <Actions>
               <Button
                 variant="primary"
                 disabled={!line.length}
@@ -117,13 +120,13 @@ function Exercise({ puzzle, onNext }: { puzzle: PuzzleData; onNext: () => void }
               <Button variant="ghost" onClick={onNext}>
                 Skip
               </Button>
-            </div>
+            </Actions>
           </>
         ) : (
           <>
             <Verdict success={check.success}>{check.success ? 'Calculated to the end' : `${check.matched} of ${check.own} moves found`}</Verdict>
             <p className="mt-1 text-sm text-muted">Select a move to see the position. The engine evaluates it below.</p>
-            <ol className="mt-3 divide-y divide-line rounded-md border border-line text-sm">
+            <ol className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-well/60 text-sm">
               {check.steps.map((item, index) => (
                 <li key={index}>
                   <button
@@ -150,7 +153,7 @@ function Exercise({ puzzle, onNext }: { puzzle: PuzzleData; onNext: () => void }
             </Button>
           </>
         )}
-      </div>
+      </StatusPanel>
       {revealed && <EngineAfter fen={shown?.fen ?? start.fen} />}
     </ExerciseLayout>
   )

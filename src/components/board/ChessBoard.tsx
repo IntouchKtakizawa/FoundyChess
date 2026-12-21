@@ -8,6 +8,7 @@ import { DISPLAY_INFO, type DisplayKind } from '@/features/analysis/display'
 import { checkedKing, legalTargets, sideToMove } from '@/features/chess/position'
 import type { Side } from '@/types'
 import { clamp, cx } from '@/utils'
+import { BoardFrame } from './BoardFrame'
 import { BrilliantBurst, SquareEffect } from './MoveEffects'
 import { PIECE_NAMES, PIECES } from './pieces'
 
@@ -40,6 +41,8 @@ export interface ChessBoardProps {
   highlights?: readonly string[]
   badge?: SquareBadge | null
   label?: string
+  /** Plain board with no frame, for places that draw their own. */
+  bare?: boolean
   /** Position editor: plain clicks on squares instead of moves. */
   onSquare?: (square: string) => void
   className?: string
@@ -85,6 +88,7 @@ export function ChessBoard({
   highlights,
   badge,
   label = 'Chessboard',
+  bare = false,
   onSquare,
   className,
 }: ChessBoardProps) {
@@ -210,7 +214,7 @@ export function ChessBoard({
   const notation = (color: string): CSSProperties => ({ color, fontWeight: 650, fontSize: 'clamp(8px, 1.9cqw, 12px)' })
 
   return (
-    <div className={cx('relative aspect-square w-full select-none', className)} style={{ containerType: 'inline-size' }}>
+    <BoardFrame bare={bare} className={className}>
       <div
         role="application"
         aria-label={`${label}. ${turn === 'w' ? 'White' : 'Black'} to move. Use the arrow keys to choose a square and Enter to select or move.`}
@@ -271,7 +275,7 @@ export function ChessBoard({
       <span className="sr-only" aria-live="assertive">
         {spoken}
       </span>
-    </div>
+    </BoardFrame>
   )
 }
 

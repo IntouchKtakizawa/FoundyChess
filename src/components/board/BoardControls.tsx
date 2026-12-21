@@ -2,11 +2,12 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, FlipVertical2, Re
 import { IconButton } from '@/components/ui'
 import type { GameTreeState } from '@/hooks/useGameTree'
 
+/** A docked control bar: stepping on the left, history and extras on the right. */
 export function BoardControls({ game, onFlip, children }: { game: GameTreeState; onFlip: () => void; children?: React.ReactNode }) {
   const atStart = game.node.parent === null
   const atEnd = game.node.children.length === 0
   return (
-    <div className="flex items-center justify-between gap-1">
+    <div className="panel-well flex items-center justify-between gap-1 px-1 py-0.5">
       <div className="flex">
         <IconButton label="First position" icon={ChevronFirst} disabled={atStart} onClick={game.toStart} />
         <IconButton label="Previous move" icon={ChevronLeft} disabled={atStart} onClick={game.back} />

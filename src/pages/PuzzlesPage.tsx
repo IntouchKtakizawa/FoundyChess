@@ -1,8 +1,9 @@
-import { CalendarDays, CircleCheck, CircleX, RotateCcw, Shuffle } from 'lucide-react'
+import { CalendarDays, CircleCheck, CircleX, Flame, Puzzle, RotateCcw, Shuffle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PuzzleBoard } from '@/components/board/PuzzleBoard'
-import { Button, Loading, Notice, PageHeader, Section, Select, Skeleton } from '@/components/ui'
+import { Badge, Button, EmptyState, hueStyle, Loading, Notice, PageHeader, Ring, Section, Select, Skeleton } from '@/components/ui'
+import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
 import { PUZZLE_THEMES, puzzleLibrary, themeLabel, type PuzzleData } from '@/features/puzzles/data'
 import { puzzleProgress, puzzlesToRetry } from '@/features/puzzles/level'
@@ -76,40 +77,47 @@ export default function PuzzlesPage() {
   const choose = (next: Record<string, string>) => setParams(next)
   const dailyDone = attempts.some((attempt) => attempt.mode === 'daily' && dayKey(attempt.attemptedAt) === dayKey())
 
+  const modeButton = (active: boolean) => (active ? 'border-accent! text-accent-text' : '')
+
   return (
     <>
       <PageHeader
         title={mode === 'daily' ? 'Daily puzzle' : mode === 'retry' ? 'Retry failed puzzles' : theme ? themeLabel(theme) : 'Puzzles'}
         intro={theme ? PUZZLE_THEMES.find((item) => item.id === theme)!.description : undefined}
+        icon={Puzzle}
+        hue="puzzle"
+        eyebrow="Tactics"
+        actions={
+          <>
+            <Button icon={Shuffle} aria-pressed={mode === 'random' || mode === 'theme'} className={modeButton(mode === 'random')} onClick={() => choose({})}>
+              Random
+            </Button>
+            <Button icon={CalendarDays} aria-pressed={mode === 'daily'} className={modeButton(mode === 'daily')} onClick={() => choose({ mode: 'daily' })}>
+              Daily{dailyDone ? ', done' : ''}
+            </Button>
+            <Button icon={RotateCcw} aria-pressed={mode === 'retry'} className={modeButton(mode === 'retry')} disabled={!retry.length && mode !== 'retry'} onClick={() => choose({ mode: 'retry' })}>
+              Retry failed{retry.length ? ` (${retry.length})` : ''}
+            </Button>
+            <Select label="Theme" hideLabel value={theme ?? ''} onChange={(event) => choose(event.target.value ? { theme: event.target.value } : {})}>
+              <option value="">All themes</option>
+              {PUZZLE_THEMES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            {(mode === 'random' || mode === 'theme') && (
+              <Select label="Difficulty" hideLabel value={offset} onChange={(event) => setOffset(Number(event.target.value))}>
+                {DIFFICULTY.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </>
+        }
       />
-      <div className="mb-5 flex flex-wrap items-end gap-2">
-        <Button icon={Shuffle} aria-pressed={mode === 'random'} className={mode === 'random' ? 'border-accent!' : ''} onClick={() => choose({})}>
-          Random
-        </Button>
-        <Button icon={CalendarDays} aria-pressed={mode === 'daily'} className={mode === 'daily' ? 'border-accent!' : ''} onClick={() => choose({ mode: 'daily' })}>
-          Daily{dailyDone ? ', done' : ''}
-        </Button>
-        <Button icon={RotateCcw} aria-pressed={mode === 'retry'} className={mode === 'retry' ? 'border-accent!' : ''} disabled={!retry.length && mode !== 'retry'} onClick={() => choose({ mode: 'retry' })}>
-          Retry failed{retry.length ? ` (${retry.length})` : ''}
-        </Button>
-        <Select label="Theme" hideLabel value={theme ?? ''} onChange={(event) => choose(event.target.value ? { theme: event.target.value } : {})}>
-          <option value="">All themes</option>
-          {PUZZLE_THEMES.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </Select>
-        {(mode === 'random' || mode === 'theme') && (
-          <Select label="Difficulty" hideLabel value={offset} onChange={(event) => setOffset(Number(event.target.value))}>
-            {DIFFICULTY.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </div>
 
       {error && (
         <Notice tone="error" action={<Button size="sm" onClick={() => setRound((value) => value + 1)}>Retry</Button>}>
@@ -117,13 +125,27 @@ export default function PuzzlesPage() {
         </Notice>
       )}
       {empty && (
-        <Notice>{mode === 'retry' ? 'You have no failed puzzles left to retry.' : 'You have seen every puzzle with this theme. Choose another theme or retry failed puzzles.'}</Notice>
+        <EmptyState
+          icon={Puzzle}
+          art={<EmptyArt kind="puzzles" />}
+          title={mode === 'retry' ? 'Nothing to retry' : 'Every puzzle here is solved'}
+          action={
+            <Button variant="primary" onClick={() => choose({})}>
+              Random puzzles
+            </Button>
+          }
+        >
+          {mode === 'retry' ? 'You have no failed puzzles left to retry.' : 'You have seen every puzzle with this theme. Choose another theme or retry failed puzzles.'}
+        </EmptyState>
       )}
       {!puzzle && !error && !empty && (
-        <div role="status" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)]">
+        <div role="status" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
           <span className="sr-only">Loading puzzle</span>
-          <Skeleton className="mx-auto aspect-square w-full lg:max-w-[calc(100dvh-11rem)]" />
-          <Skeleton className="h-36" />
+          <Skeleton className="mx-auto aspect-square w-full rounded-[20px] lg:max-w-[calc(100dvh-11rem)]" />
+          <div className="space-y-4">
+            <Skeleton className="h-44 rounded-2xl" />
+            <Skeleton className="h-36 rounded-2xl" />
+          </div>
         </div>
       )}
       {puzzle && (
@@ -133,16 +155,10 @@ export default function PuzzlesPage() {
           onResult={onResult}
           onNext={() => (mode === 'daily' ? choose({}) : setRound((value) => value + 1))}
           nextLabel={mode === 'daily' ? 'More puzzles' : 'Next puzzle'}
+          canSkip={mode !== 'daily'}
           aside={
             <>
-              <div className="panel grid grid-cols-3 divide-x divide-line text-center" data-testid="puzzle-progress">
-                <Figure label="Puzzle level" value={String(progress.level)} note={change?.rated ? signed(change.after - change.before) : undefined} />
-                <Figure label="Streak" value={String(progress.streak)} note={progress.bestStreak ? `best ${progress.bestStreak}` : undefined} />
-                <Figure label="Daily streak" value={String(progress.dailyStreak)} />
-              </div>
-              <p className="text-[0.8125rem] text-faint">
-                Puzzle level is a FoundyChess practice number, not an official rating. It moves on the first try at each puzzle, and a hint halves the credit.
-              </p>
+              <LevelCard progress={progress} change={change} />
               <History attempts={attempts} />
             </>
           }
@@ -154,12 +170,47 @@ export default function PuzzlesPage() {
 
 const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : 'no change')
 
-function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
+function LevelCard({ progress, change }: { progress: ReturnType<typeof puzzleProgress>; change: { before: number; after: number; rated: boolean } | null }) {
+  const delta = change?.rated ? change.after - change.before : null
+  const rate = progress.rated ? progress.solved / progress.rated : 0
   return (
-    <div className="px-2 py-3">
-      <p className="display text-xl">{value}</p>
-      <p className="text-[0.75rem] text-muted">{label}</p>
-      {note && <p className="text-[0.75rem] font-medium text-accent-text">{note}</p>}
+    <div className="panel p-4" data-testid="puzzle-progress" style={hueStyle('puzzle')}>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Puzzle level</p>
+          <p className="stat-num mt-1.5 text-[2.75rem] text-(--hue)">{progress.level}</p>
+        </div>
+        <div className="flex items-center gap-2.5 pb-1">
+          {delta !== null && (
+            <Badge tone={delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'neutral'} className="animate-[rise_0.34s_cubic-bezier(0.2,0.7,0.3,1)]">
+              {signed(delta)}
+            </Badge>
+          )}
+          <Ring value={rate} size={52} stroke={6} tone="pos" label="First-try solve rate">
+            <span className="text-[0.6875rem]">{progress.rated ? `${Math.round(rate * 100)}%` : '–'}</span>
+          </Ring>
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 divide-x divide-line border-t border-line pt-3 text-sm">
+        <div className="pr-3">
+          <dt className="flex items-center gap-1.5 text-muted">
+            <Flame size={15} aria-hidden className="text-accent-text" />
+            Streak
+          </dt>
+          <dd className="stat-num mt-1 text-xl">
+            {progress.streak}
+            {progress.bestStreak > 0 && <span className="ml-1.5 text-[0.75rem] font-medium text-faint">best {progress.bestStreak}</span>}
+          </dd>
+        </div>
+        <div className="pl-3">
+          <dt className="flex items-center gap-1.5 text-muted">
+            <CalendarDays size={15} aria-hidden className="text-(--hue)" />
+            Daily streak
+          </dt>
+          <dd className="stat-num mt-1 text-xl">{progress.dailyStreak}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-[0.75rem] leading-relaxed text-faint">Puzzle level is a FoundyChess practice number, not an official rating. It moves on the first try at each puzzle, and a hint halves the credit.</p>
     </div>
   )
 }

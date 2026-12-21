@@ -1,17 +1,27 @@
-import { Download, Upload } from 'lucide-react'
+import { Cpu, Database, Download, Info, Palette, SlidersHorizontal, ToggleRight, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ChessBoard } from '@/components/board/ChessBoard'
-import { PIECES } from '@/components/board/pieces'
-import { Button, ConfirmModal, PageHeader, Section, Segmented, Switch } from '@/components/ui'
+import { BoardPicker, PiecePicker, ThemePicker } from '@/components/settings/Pickers'
+import { SettingsSection, type SectionDef } from '@/components/settings/SettingsSection'
+import { SideIndex } from '@/components/settings/SideIndex'
+import { Button, ConfirmModal, PageHeader, Segmented, Switch } from '@/components/ui'
 import { useStore } from '@/contexts/AccountContext'
-import { BOARD_THEMES, PIECE_SETS, type BoardTheme, type PieceSet, type ThemeChoice } from '@/contexts/settings'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
 import { REVIEW_PRESETS } from '@/features/analysis/review'
 import { deviceProfile } from '@/features/engine/device'
 import type { ReviewDepth } from '@/types'
 import { exportBackup, importBackup } from '@/services/backup'
-import { assetUrl, cx, dayKey, errorMessage, plural } from '@/utils'
+import { assetUrl, dayKey, errorMessage, plural } from '@/utils'
+
+const SECTIONS = [
+  { id: 'appearance', title: 'Appearance', note: 'Theme, board and pieces', icon: Palette, hue: 'play' },
+  { id: 'behavior', title: 'Board behavior', note: 'How moves are shown and entered', icon: ToggleRight, hue: 'analysis' },
+  { id: 'engine', title: 'Engine', note: 'Stockfish on this device', icon: Cpu, hue: 'train' },
+  { id: 'data', title: 'Data', note: 'Backup, reset and delete', icon: Database, hue: 'open' },
+  { id: 'about', title: 'About', note: 'Version and licences', icon: Info, hue: 'report' },
+] as const satisfies readonly SectionDef[]
+const [APPEARANCE, BEHAVIOR, ENGINE, DATA, ABOUT] = SECTIONS
 
 const PREVIEW = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'
 
@@ -43,78 +53,27 @@ export default function SettingsPage() {
   }
   return (
     <>
-      <PageHeader title="Settings" intro="Changes are saved at once." />
-      <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <div className="space-y-8">
-          <Section title="Appearance">
-            <div className="panel divide-y divide-line px-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span className="text-sm font-medium">Theme</span>
-                <Segmented<ThemeChoice>
-                  label="Theme"
-                  value={settings.theme}
-                  onChange={(theme) => update({ theme })}
-                  options={[
-                    { value: 'dark', label: 'Dark' },
-                    { value: 'light', label: 'Light' },
-                    { value: 'system', label: 'System' },
-                  ]}
-                />
+      <PageHeader title="Settings" intro="Changes are saved at once." eyebrow="Make it yours" icon={SlidersHorizontal} hue="play" />
+      <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+        <SideIndex sections={SECTIONS} />
+        <div className="min-w-0 max-w-4xl space-y-9">
+          <SettingsSection def={APPEARANCE}>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
+              <div className="panel space-y-6 p-4 sm:p-5">
+                <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
+                <BoardPicker value={settings.board} onChange={(board) => update({ board })} />
+                <PiecePicker value={settings.pieces} board={settings.board} onChange={(pieces) => update({ pieces })} />
               </div>
-              <fieldset className="py-3">
-                <legend className="sr-only">Board</legend>
-                <p aria-hidden className="mb-2 text-sm font-medium">Board</p>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(BOARD_THEMES) as BoardTheme[]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={settings.board === key}
-                      onClick={() => update({ board: key })}
-                      className={cx('rounded-md border p-1.5 text-center text-[0.8125rem]', settings.board === key ? 'border-accent font-semibold' : 'border-line hover:border-line-strong')}
-                    >
-                      <span aria-hidden className="mx-auto grid size-14 grid-cols-2 overflow-hidden rounded-sm">
-                        {[0, 1, 1, 0].map((dark, index) => (
-                          <span key={index} style={{ background: dark ? BOARD_THEMES[key].dark : BOARD_THEMES[key].light }} />
-                        ))}
-                      </span>
-                      <span className="mt-1 block">{BOARD_THEMES[key].label}</span>
-                    </button>
-                  ))}
+              <div className="panel self-start p-3 xl:sticky xl:top-7">
+                <p className="eyebrow mb-2 px-1">Preview</p>
+                <div className="mx-auto max-w-80">
+                  <ChessBoard fen={PREVIEW} lastMove={{ from: 'f8', to: 'c5' }} label="Preview board" />
                 </div>
-              </fieldset>
-              <fieldset className="py-3">
-                <legend className="sr-only">Pieces</legend>
-                <p aria-hidden className="mb-2 text-sm font-medium">Pieces</p>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(PIECE_SETS) as PieceSet[]).map((key) => {
-                    const [King, Knight] = [PIECES[key].wK!, PIECES[key].bN!]
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={settings.pieces === key}
-                        onClick={() => update({ pieces: key })}
-                        className={cx('rounded-md border p-1.5 text-[0.8125rem]', settings.pieces === key ? 'border-accent font-semibold' : 'border-line hover:border-line-strong')}
-                      >
-                        <span aria-hidden className="flex rounded-sm bg-[#aab2be]">
-                          <span className="size-11">
-                            <King />
-                          </span>
-                          <span className="size-11">
-                            <Knight />
-                          </span>
-                        </span>
-                        <span className="mt-1 block">{PIECE_SETS[key]}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </fieldset>
+              </div>
             </div>
-          </Section>
+          </SettingsSection>
 
-          <Section title="Board behavior">
+          <SettingsSection def={BEHAVIOR}>
             <div className="panel divide-y divide-line px-4">
               <Switch label="Show legal moves" checked={settings.showLegalMoves} onChange={(showLegalMoves) => update({ showLegalMoves })} />
               <Switch label="Show coordinates" checked={settings.showCoordinates} onChange={(showCoordinates) => update({ showCoordinates })} />
@@ -122,13 +81,11 @@ export default function SettingsPage() {
               <Switch label="Celebration effects" hint="The Shiba burst for brilliant moves." checked={settings.celebrationEffects} onChange={(celebrationEffects) => update({ celebrationEffects })} />
               <Switch label="Always promote to a queen" hint="Skips the piece choice. You can still type e8=N." checked={settings.autoQueen} onChange={(autoQueen) => update({ autoQueen })} />
             </div>
-          </Section>
+          </SettingsSection>
 
-          <Section title="Engine on this device">
+          <SettingsSection def={ENGINE}>
             <div className="panel divide-y divide-line px-4">
-              {device.lowPower && (
-                <p className="py-3 text-sm text-muted">This device reports limited memory or few processor cores, so lighter defaults were chosen.</p>
-              )}
+              {device.lowPower && <p className="py-3 text-sm text-muted">This device reports limited memory or few processor cores, so lighter defaults were chosen.</p>}
               <label className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span>
                   <span className="block text-sm font-medium">Live analysis depth</span>
@@ -136,7 +93,7 @@ export default function SettingsPage() {
                 </span>
                 <span className="flex items-center gap-3">
                   <input type="range" min={6} max={30} value={settings.engineDepth} onChange={(event) => update({ engineDepth: Number(event.target.value) })} className="w-40 accent-accent" />
-                  <span className="w-6 text-right font-mono text-sm">{settings.engineDepth}</span>
+                  <span className="stat-num w-8 text-right text-lg">{settings.engineDepth}</span>
                 </span>
               </label>
               <div className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -144,12 +101,7 @@ export default function SettingsPage() {
                   <span className="block text-sm font-medium">Memory</span>
                   <span className="block text-[0.8125rem] text-muted">Hash table for live analysis. Reviews always use 16 MB.</span>
                 </span>
-                <Segmented
-                  label="Engine memory"
-                  value={settings.engineHash}
-                  onChange={(engineHash) => update({ engineHash })}
-                  options={[16, 32, 64, 128].map((value) => ({ value, label: `${value} MB` }))}
-                />
+                <Segmented label="Engine memory" value={settings.engineHash} onChange={(engineHash) => update({ engineHash })} options={[16, 32, 64, 128].map((value) => ({ value, label: `${value} MB` }))} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span>
@@ -164,9 +116,9 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-          </Section>
+          </SettingsSection>
 
-          <Section title="Data">
+          <SettingsSection def={DATA}>
             <div className="panel mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
               <p className="max-w-md text-sm text-muted">A backup file holds your games, reviews, puzzle history and repertoire. Restoring adds what is missing and never removes anything.</p>
               <div className="flex flex-wrap gap-2">
@@ -188,9 +140,9 @@ export default function SettingsPage() {
                 </Button>
               </div>
             </div>
-          </Section>
+          </SettingsSection>
 
-          <Section title="About">
+          <SettingsSection def={ABOUT}>
             <div className="panel space-y-2 p-4 text-sm text-muted">
               <p>FoundyChess {import.meta.env.APP_VERSION} by DevFoundy. Developed by Intouch Kenta Takizawa.</p>
               <p>
@@ -200,11 +152,7 @@ export default function SettingsPage() {
                 Analysis by <a className="link" href={assetUrl('engine/NOTICE.txt')}>Stockfish 19</a>, also GPL-3.0. Opening names and puzzles come from the public-domain Lichess data sets. FoundyChess is not affiliated with Lichess or Chess.com.
               </p>
             </div>
-          </Section>
-        </div>
-        <div className="lg:sticky lg:top-7">
-          <p className="mb-2.5 flex min-h-8 items-center font-semibold">Preview</p>
-          <ChessBoard fen={PREVIEW} lastMove={{ from: 'f8', to: 'c5' }} label="Preview board" />
+          </SettingsSection>
         </div>
       </div>
       <ConfirmModal

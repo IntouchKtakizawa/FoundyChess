@@ -1,16 +1,18 @@
-import { BookMarked } from 'lucide-react'
+import { BookMarked, BookOpen, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
-import { Button, buttonClass, EmptyState, Loading } from '@/components/ui'
+import { MiniBoard } from '@/components/board/MiniBoard'
+import { Badge, Button, buttonClass, EmptyState, Loading, ProgressBar } from '@/components/ui'
+import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { numberedLine, playMove, START_FEN } from '@/features/chess/position'
 import { BOX_DAYS, isDue, linePositions, scheduleLine } from '@/features/openings/repertoire'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import type { RepertoireLine } from '@/types'
-import { formatDate, plural } from '@/utils'
-import { ExerciseLayout, Verdict } from './Layout'
+import { cx, formatDate, plural } from '@/utils'
+import { Actions, ExerciseLayout, SideSwatch, StatusPanel, TaskHeader, Verdict } from './Layout'
 
 export function OpeningDrill() {
   const lines = useCollection('repertoire')
@@ -22,6 +24,7 @@ export function OpeningDrill() {
     return (
       <EmptyState
         icon={BookMarked}
+        art={<EmptyArt kind="openings" />}
         title="No lines to practice yet"
         action={
           <Link to="/openings" className={buttonClass('primary')}>
@@ -47,28 +50,52 @@ export function OpeningDrill() {
     )
   }
   return (
-    <div className="max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{due.length ? `${plural(due.length, 'line')} due today.` : `Nothing due. The next line comes up on ${formatDate(sorted[0]!.dueAt)}.`}</p>
-        <Button variant="primary" onClick={() => setCurrent(due[0] ?? sorted[0]!)}>
+    <div className="space-y-5">
+      <div className="panel-hero flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
+        <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
+        <div className="flex items-center gap-5">
+          <p className="stat-num text-[3rem] text-accent-text">{due.length}</p>
+          <div>
+            <p className="display text-lg">{due.length === 1 ? 'line due today' : 'lines due today'}</p>
+            <p className="text-sm text-muted">{due.length ? `${plural(due.length, 'line')} due today.` : `Nothing due. The next line comes up on ${formatDate(sorted[0]!.dueAt)}.`}</p>
+          </div>
+        </div>
+        <Button variant="primary" size="lg" icon={Play} onClick={() => setCurrent(due[0] ?? sorted[0]!)}>
           {due.length ? 'Start drill' : 'Practice early'}
         </Button>
       </div>
-      <ul className="panel divide-y divide-line">
-        {sorted.map((line) => (
-          <li key={line.id}>
-            <button type="button" onClick={() => setCurrent(line)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-4 py-2.5 text-left hover:bg-raised">
-              <span className="truncate text-sm">{line.name}</span>
-              <span className={`text-[0.8125rem] ${isDue(line) ? 'font-medium text-accent-text' : 'text-muted'}`}>{isDue(line) ? 'Due' : formatDate(line.dueAt)}</span>
-              <span className="truncate font-mono text-[0.75rem] text-faint">
-                {line.side === 'w' ? 'White' : 'Black'}, {numberedLine(START_FEN, line.moves)}
-              </span>
-              <span className="text-[0.75rem] text-faint">
-                Step {line.box + 1} of {BOX_DAYS.length}
-              </span>
-            </button>
-          </li>
-        ))}
+      <ul className="grid gap-3 md:grid-cols-2" data-testid="drill-lines">
+        {sorted.map((line) => {
+          const fens = linePositions(line.moves)
+          const ready = isDue(line)
+          return (
+            <li key={line.id}>
+              <button type="button" onClick={() => setCurrent(line)} className="panel card-link flex w-full items-center gap-4 p-3 text-left">
+                <MiniBoard fen={fens[fens.length - 1]!} orientation={line.side} className="w-20 shrink-0 sm:w-24" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{line.name}</span>
+                    {ready && <Badge tone="accent">Due</Badge>}
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-muted">
+                    <SideSwatch side={line.side} />
+                    {line.side === 'w' ? 'White' : 'Black'}
+                    {!ready && <span>, next {formatDate(line.dueAt)}</span>}
+                  </span>
+                  <span className="mt-1 block truncate font-mono text-[0.75rem] text-faint">{numberedLine(START_FEN, line.moves)}</span>
+                  <span className="mt-2 flex items-center gap-2 text-[0.75rem] text-faint">
+                    <span aria-hidden className="flex gap-1">
+                      {BOX_DAYS.map((_, index) => (
+                        <span key={index} className={cx('h-1.5 w-4 rounded-full', index <= line.box ? 'bg-accent' : 'bg-well')} />
+                      ))}
+                    </span>
+                    Step {line.box + 1} of {BOX_DAYS.length}
+                  </span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -135,23 +162,30 @@ function Drill({ line: latest, onClose, onAgain, onNext }: { line: RepertoireLin
         </>
       }
     >
-      <div className="panel p-4" aria-live="polite" data-testid="drill-status">
-        <p className="text-sm text-muted">
-          {line.name}, {line.side === 'w' ? 'White' : 'Black'}
-        </p>
+      <TaskHeader icon={BookOpen} hue="open" eyebrow="Opening drill" title={line.name} side={line.side}>
+        <div className="flex items-center gap-2.5">
+          <div className="min-w-0 flex-1">
+            <ProgressBar value={Math.min(1, at / line.moves.length)} label="Line progress" />
+          </div>
+          <span className="text-[0.75rem] text-muted tabular-nums">
+            {Math.min(at, line.moves.length)} / {line.moves.length}
+          </span>
+        </div>
+      </TaskHeader>
+      <StatusPanel testId="drill-status" hue="open" tone={finished ? (errors === 0 ? 'pos' : 'neg') : wrong ? 'neg' : 'neutral'} stage={finished ? 'done' : wrong ? `wrong-${at}-${errors}` : own ? 'own' : 'reply'}>
         {finished ? (
           <>
-            <div className="mt-1">
+            <div>
               <Verdict success={errors === 0}>{errors === 0 ? 'No mistakes' : plural(errors, 'mistake')}</Verdict>
             </div>
             <p className="mt-1 text-sm text-muted">{errors ? 'This line goes back to the first step.' : counts ? 'This line moves one step up and comes back later.' : 'This line was not due yet, so its next date stays the same.'}</p>
           </>
         ) : (
-          <p className="mt-1 display text-xl">{wrong ? `${line.moves[at]} is your line` : own ? 'Your move' : 'Reply…'}</p>
+          <p className="display text-xl">{wrong ? `${line.moves[at]} is your line` : own ? 'Your move' : 'Reply…'}</p>
         )}
         {wrong && !finished && <p className="mt-1 text-sm text-muted">You played {wrong}. Play the saved move to go on.</p>}
         {at > 0 && <p className="mt-3 font-mono text-[0.8125rem] leading-relaxed text-muted">{numberedLine(START_FEN, line.moves.slice(0, at))}</p>}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <Actions>
           {finished && onNext && (
             <Button variant="primary" onClick={onNext}>
               Next line
@@ -161,8 +195,8 @@ function Drill({ line: latest, onClose, onAgain, onNext }: { line: RepertoireLin
           <Button variant="ghost" onClick={onClose}>
             All lines
           </Button>
-        </div>
-      </div>
+        </Actions>
+      </StatusPanel>
     </ExerciseLayout>
   )
 }

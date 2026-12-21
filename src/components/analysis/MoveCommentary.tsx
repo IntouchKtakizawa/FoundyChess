@@ -23,7 +23,7 @@ interface Props {
 /** Fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
 export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay }: Props) {
   return (
-    <div className="scroll-thin h-64 shrink-0 overflow-y-auto border-t border-line" data-testid="commentary">
+    <div className="scroll-thin h-44 shrink-0 overflow-y-auto border-t border-line bg-[linear-gradient(180deg,color-mix(in_srgb,var(--raised)_55%,transparent),transparent)] xl:h-48" data-testid="commentary">
       {move ? (
         <div className="animate-rise">
           <MoveHeader move={move} onReplay={onReplay} />
