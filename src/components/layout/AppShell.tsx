@@ -129,7 +129,7 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
       className={cx(
         'relative flex h-9 items-center gap-3 rounded-lg px-3 text-[0.8125rem] transition-colors duration-150',
         collapsed && 'justify-center px-0',
-        current ? 'bg-accent-soft font-semibold text-text' : 'text-muted hover:bg-raised hover:text-text',
+        current ? 'bg-accent-soft font-semibold text-text shadow-[inset_0_0_0_1px_rgb(255_140_50/0.45)]' : 'text-muted hover:bg-raised hover:text-text',
       )}
     >
       {current && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" />}

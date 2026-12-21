@@ -4,7 +4,11 @@ import { Link } from 'react-router'
 import { BoardControls } from '@/components/board/BoardControls'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { GameCard } from '@/components/games/GameCard'
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { OpeningCards } from '@/components/reports/OpeningCards'
 import { buttonClass, Card, Loading, OutcomeBar, ResultStrip, Stat } from '@/components/ui'
+import { Avatar, PlatformBadge } from '@/components/ui/Avatar'
+import { BoardStrip, PieceDuo } from '@/components/ui/ChessArt'
 import { useAccount, useCollection } from '@/contexts/AccountContext'
 import { SOURCE_LABELS, SPEED_LABELS } from '@/features/chess/library'
 import { parsePgn } from '@/features/chess/pgn'
@@ -14,7 +18,9 @@ import { recentResults, summarisePlayer } from '@/features/games/view'
 import { savedAccounts } from '@/features/imports/accounts'
 import { isDue } from '@/features/openings/repertoire'
 import { puzzleProgress } from '@/features/puzzles/level'
-import { accuracyTrend, ownGames, results, reviewByGame } from '@/features/stats/aggregate'
+import { accuracyTrend, classCounts, ownGames, results, reviewByGame } from '@/features/stats/aggregate'
+import { weaknesses } from '@/features/stats/insights'
+import { ratingSeries } from '@/features/stats/reports'
 import { ENDGAMES } from '@/features/training/endgames'
 import { mistakeExercises } from '@/features/training/mistakes'
 import { useBook } from '@/hooks/useBook'
@@ -61,10 +67,15 @@ export default function OverviewPage() {
       sessionsThisWeek: sessions.filter((item) => item.at > Date.now() - 7 * DAY).length,
       practice,
       player: summarisePlayer(games),
+      own,
+      series: ratingSeries(own, 'all'),
+      brilliants: classCounts(own, map).brilliant ?? 0,
+      insights: weaknesses(games, reviews, attempts).slice(0, 3),
       strip: recentResults(own, 12),
       started: games.length + attempts.length + lines.length + sessions.length > 0,
     }
   }, [attempts, games, lines, reviews, sessions])
+  const { book } = useBook()
   if (!data) return <Loading />
 
   // Estimates are rough and say so. They come from how many items are waiting, not from a model.
@@ -83,26 +94,38 @@ export default function OverviewPage() {
 
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="max-w-2xl">
-          <h1 className="display text-2xl sm:text-[1.75rem]">{data.started ? `Welcome back${firstName ? `, ${firstName}` : ''}` : 'Find out where your games are decided'}</h1>
-          <p className="mt-1.5 text-muted">
-            {data.started
-              ? unreviewed
-                ? `${plural(unreviewed, 'game')} of yours ${unreviewed === 1 ? 'is' : 'are'} waiting for a review.`
-                : 'Your reviews are up to date.'
-              : 'Import a game and Stockfish reviews every move on your device. You see what each one cost, what was better, and what to practice next.'}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/analysis" className={buttonClass('secondary')}>
-            <ScanSearch size={16} aria-hidden />
-            Quick analysis
-          </Link>
-          <Link to="/import" className={buttonClass('primary')}>
-            <Import size={16} aria-hidden />
-            Import games
-          </Link>
+      <header className="panel relative mb-4 overflow-hidden p-5 sm:p-6">
+        <BoardStrip className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/2 opacity-25 [mask-image:linear-gradient(90deg,transparent,black_70%)] md:block" cols={14} rows={5} />
+        <PieceDuo className="pointer-events-none absolute right-6 bottom-0 hidden h-28 w-36 opacity-90 lg:block" />
+        <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4">
+          {data.started && data.player.name ? <Avatar name={data.player.name} size={64} /> : null}
+          <div className="min-w-0 flex-1">
+            <h1 className="display text-2xl sm:text-3xl">{data.started ? `Welcome back${firstName ? `, ${firstName}` : ''}` : 'Find out where your games are decided'}</h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-muted">
+              {data.started && data.player.name && (
+                <>
+                  <span className="font-semibold text-text">{data.player.name}</span>
+                  {data.player.source && <PlatformBadge source={data.player.source} />}
+                  <span aria-hidden>·</span>
+                </>
+              )}
+              {data.started
+                ? unreviewed
+                  ? `${plural(unreviewed, 'game')} of yours ${unreviewed === 1 ? 'is' : 'are'} waiting for a review.`
+                  : 'Your reviews are up to date.'
+                : 'Import a game and Stockfish reviews every move on your device. You see what each one cost, what was better, and what to practice next.'}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link to="/import" className={buttonClass('primary')}>
+                <Import size={16} aria-hidden />
+                Import games
+              </Link>
+              <Link to="/analysis" className={buttonClass('secondary')}>
+                <ScanSearch size={16} aria-hidden />
+                Quick analysis
+              </Link>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -111,11 +134,12 @@ export default function OverviewPage() {
           {data.started && (
             <Card>
               <section aria-label="Performance" data-testid="performance">
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">
                   <Stat label={data.overall.games ? `points, ${plural(data.overall.games, 'game')}` : 'no finished games'} value={data.overall.score === null ? '–' : `${Math.round(data.overall.score * 100)}%`} />
                   <Stat label="recent accuracy" value={data.accuracy === null ? '–' : data.accuracy.toFixed(1)} />
                   <Stat label="puzzle level" value={data.attempts ? String(data.puzzles.level) : '–'} />
                   <Stat label="sessions this week" value={String(data.sessionsThisWeek)} />
+                  <Stat label="brilliant moves" value={data.map.size ? String(data.brilliants) : '–'} note={data.map.size ? undefined : 'Review a game'} />
                 </dl>
                 {data.strip.length > 0 && (
                   <div className="mt-4">
@@ -128,6 +152,41 @@ export default function OverviewPage() {
                 </Link>
               </section>
             </Card>
+          )}
+
+          {data.series.points.length >= 2 && (
+            <Card title={`Rating, ${data.series.speed ? SPEED_LABELS[data.series.speed].toLowerCase() : ''}`} action={<Link to="/statistics" className="text-sm font-medium text-accent-text underline underline-offset-4">Reports</Link>}>
+              <div role="img" aria-label="Line chart of your rating over your imported games" className="h-40">
+                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 160 }}>
+                  <LineChart data={data.series.points.map((point, index) => ({ ...point, index: index + 1 }))} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
+                    <XAxis dataKey="index" hide />
+                    <YAxis stroke="var(--line-strong)" tick={{ fill: 'var(--muted)', fontSize: 11 }} tickLine={false} axisLine={false} domain={['dataMin - 20', 'dataMax + 20']} />
+                    <Tooltip contentStyle={{ background: 'var(--raised)', border: '1px solid var(--line-strong)', borderRadius: 8, fontSize: 13, color: 'var(--text)' }} labelFormatter={() => ''} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="rating" name="Rating" stroke="var(--accent)" strokeWidth={3} dot={false} activeDot={{ r: 5 }} animationDuration={250} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
+          {data.insights.length > 0 && (
+            <Card title="Insights from your games">
+              <ul className="grid gap-2" data-testid="insights">
+                {data.insights.map((item) => (
+                  <li key={item.id} className="rounded-xl border bg-bg p-3">
+                    <p className="text-sm font-semibold">{item.title}</p>
+                    <p className="mt-0.5 text-[0.8125rem] text-muted">{item.detail}</p>
+                    <Link to={item.action.to} className={buttonClass('primary', 'sm', 'mt-2.5')}>
+                      {item.action.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {data.own.some((game) => game.opening) && (
+          <Card title="Opening performance" action={<Link to="/statistics?tab=openings" className="text-sm font-medium text-accent-text underline underline-offset-4">All openings</Link>}>
+            <OpeningCards games={data.own} book={book} limit={2} dense />
+          </Card>
           )}
 
           <Card title="Accounts and ratings" action={<Link to="/library" className="text-sm font-medium text-accent-text underline underline-offset-4">Games</Link>}>

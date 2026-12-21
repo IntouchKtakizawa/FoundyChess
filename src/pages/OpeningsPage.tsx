@@ -5,6 +5,7 @@ import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { BoardControls } from '@/components/board/BoardControls'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
+import { OpeningCards } from '@/components/reports/OpeningCards'
 import { Button, buttonClass, IconButton, Notice, PageHeader, Section, Segmented, Skeleton } from '@/components/ui'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -52,6 +53,7 @@ export default function OpeningsPage() {
   }
   const name = useMemo(() => book?.classify(game.fens) ?? null, [book, game.fens])
   const continuations = useMemo(() => book?.continuations(game.node.fen) ?? [], [book, game.node.fen])
+  const yours = useCollection('games') ?? []
   const sans = game.path.slice(1).map((node) => node.san)
   const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
   useShortcuts({ ArrowLeft: game.back, ArrowRight: game.forward, ArrowUp: game.toStart, ArrowDown: game.toEnd, f: flip })
@@ -65,6 +67,12 @@ export default function OpeningsPage() {
             {error}
           </Notice>
         </div>
+      )}
+      {yours.some((game) => game.opening) && (
+        <section aria-label="Your openings" className="mb-5">
+          <h2 className="mb-2.5 text-base font-semibold">Your openings</h2>
+          <OpeningCards games={yours} book={book} limit={3} />
+        </section>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,27rem)]">
         <div className="mx-auto w-full min-w-0 lg:max-w-[calc(100dvh-13rem)]">

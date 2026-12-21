@@ -1,12 +1,18 @@
-import { Check, ClipboardPaste, ExternalLink, FileUp, Link2, Search, Unplug, Zap, Crown, Grid3x3 } from 'lucide-react'
+import { Check, ClipboardPaste, Download, ExternalLink, FileUp, Link2, Search, Unplug, Zap, Crown, Grid3x3 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Button, buttonClass, Notice, ProgressBar, Select, Skeleton } from '@/components/ui'
+import { Button, buttonClass, Notice, OutcomeBar, ProgressBar, ResultStrip, Select, Skeleton } from '@/components/ui'
+import { Avatar, PlatformBadge } from '@/components/ui/Avatar'
+import { BoardStrip } from '@/components/ui/ChessArt'
+import { opponentOf, userRating } from '@/features/games/view'
+import { results } from '@/features/stats/aggregate'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useToast } from '@/contexts/ToastContext'
 import { formatTimeControl, playedAt, toStoredGame, userResult } from '@/features/chess/library'
 import { parsePgnBatch } from '@/features/chess/pgn'
-import { checkFen } from '@/features/chess/position'
+import { checkFen, START_FEN } from '@/features/chess/position'
+import { mainline } from '@/features/chess/tree'
+import { useBook } from '@/hooks/useBook'
 import { fetchArchive, fetchArchives, type ArchiveMonth } from '@/features/imports/chesscom'
 import { ImportError } from '@/features/imports/http'
 import { saveAccount, savedAccounts } from '@/features/imports/accounts'
@@ -53,10 +59,10 @@ export function ImportPanel({ compact = false, onImported }: { compact?: boolean
               onClick={() => setTab(item.value)}
               className={cx(
                 'tactile flex min-h-16 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left',
-                active ? 'border-accent bg-raised' : 'border-line bg-surface hover:border-line-strong',
+                active ? 'ring-accent bg-raised' : 'border-line bg-surface hover:border-line-strong',
               )}
             >
-              <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-lg', active ? 'bg-accent text-on-accent' : 'bg-raised text-muted')}>
+              <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-lg', active ? 'cta' : 'bg-raised text-muted')}>
                 <item.icon size={18} aria-hidden />
               </span>
               <span className="min-w-0 leading-tight">
@@ -277,8 +283,8 @@ function GamesSkeleton() {
   return (
     <div role="status" className="space-y-2">
       <span className="sr-only">Loading games</span>
-      {[0, 1, 2, 3].map((item) => (
-        <Skeleton key={item} className="h-13" />
+      {[0, 1, 2, 3, 4].map((item) => (
+        <Skeleton key={item} className="h-14 rounded-xl" />
       ))}
     </div>
   )
@@ -291,6 +297,7 @@ type ResultFilter = 'all' | 'win' | 'draw' | 'loss'
 function GamePicker({ games, skipped, player, compact, onImported }: { games: RemoteGame[]; skipped: number; player: string; compact: boolean; onImported?: () => void }) {
   const store = useStore()
   const library = useCollection('games')
+  const { book } = useBook()
   const notify = useToast()
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -301,10 +308,11 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
   const rows = useMemo(() => {
     const ids = new Set(library?.map((game) => game.id))
     return games.map((game, index) => {
-      const stored = toStoredGame(game.tree, { ...game, userSide: game.userSide ?? sideOf(player, game.tree.headers.White ?? '', game.tree.headers.Black ?? '') })
+      const fens = book ? mainline(game.tree).map((node) => node.fen) : []
+      const stored = toStoredGame(game.tree, { ...game, opening: fens[0] === START_FEN ? book?.classify(fens) : null, userSide: game.userSide ?? sideOf(player, game.tree.headers.White ?? '', game.tree.headers.Black ?? '') })
       return { index, game, stored, known: ids.has(stored.id), result: userResult(stored) }
     })
-  }, [games, library, player])
+  }, [book, games, library, player])
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase()
     return rows.filter(
@@ -347,8 +355,46 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
     { value: 'loss', label: 'Lost' },
   ]
   const canFilter = rows.some((row) => row.result)
+  const mine = rows.filter((row) => row.stored.userSide)
+  const tally = results(mine.map((row) => row.stored))
+  const strip = mine.flatMap((row) => row.result ?? []).slice(0, 20).reverse()
+  const latestRating = mine[0] ? userRating(mine[0].stored) : null
+  const source = rows[0]?.stored.source
   return (
     <section aria-label="Found games" data-testid="game-picker" className="space-y-3">
+      {mine.length > 0 && (
+        <div className="panel relative overflow-hidden p-4">
+          <BoardStrip className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-1/3 opacity-30 [mask-image:linear-gradient(90deg,transparent,black)] sm:block" cols={10} rows={4} />
+          <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3">
+            <Avatar name={player || 'Player'} size={52} />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-lg leading-tight font-bold">
+                <span className="truncate">{player}</span>
+                {source && <PlatformBadge source={source} />}
+              </p>
+              <p className="text-[0.8125rem] text-muted">{tally.games ? `${tally.win}W ${tally.draw}D ${tally.loss}L in these games` : 'No finished games'}</p>
+            </div>
+            <dl className="flex gap-6">
+              {latestRating !== null && (
+                <div>
+                  <dt className="text-[0.6875rem] tracking-wide text-muted uppercase">Rating</dt>
+                  <dd className="stat-num text-2xl">{latestRating}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-[0.6875rem] tracking-wide text-muted uppercase">Win rate</dt>
+                <dd className="stat-num text-2xl text-pos">{tally.games ? `${Math.round((tally.win / tally.games) * 100)}%` : '–'}</dd>
+              </div>
+            </dl>
+          </div>
+          {strip.length > 0 && (
+            <div className="relative mt-3">
+              <ResultStrip results={strip} />
+              <OutcomeBar win={tally.win} draw={tally.draw} loss={tally.loss} className="mt-2" />
+            </div>
+          )}
+        </div>
+      )}
       <p className="text-sm text-muted" data-testid="picker-summary">
         <span className="font-semibold text-text">{plural(games.length, 'game')}</span> found, {knownCount} already in your library, {games.length - knownCount} new
         {skipped > 0 && `. ${plural(skipped, 'game')} left out: variants or unreadable.`}
@@ -357,50 +403,34 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
         <label className="relative min-w-40 flex-1">
           <span className="sr-only">Search these games</span>
           <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PICKER_PAGE) }} placeholder="Search player or opening" className="field min-h-9 pl-9 text-sm" />
+          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PICKER_PAGE) }} placeholder="Search player or opening" className="field min-h-10 pl-9 text-sm" />
         </label>
         {canFilter && (
-          <div role="group" aria-label="Result" className="flex gap-1">
+          <div role="group" aria-label="Result" className="flex gap-1.5">
             {filters.map((item) => (
               <button
                 key={item.value}
                 type="button"
                 aria-pressed={filter === item.value}
                 onClick={() => { setFilter(item.value); setLimit(PICKER_PAGE) }}
-                className={cx('min-h-9 rounded-lg border px-3 text-[0.8125rem]', filter === item.value ? 'border-accent bg-raised font-semibold' : 'border-line text-muted hover:text-text')}
+                className={cx('tactile min-h-10 rounded-lg border px-3 text-[0.8125rem]', filter === item.value ? 'ring-accent bg-raised font-semibold' : 'border-line bg-surface text-muted hover:text-text')}
               >
                 {item.label}
               </button>
             ))}
           </div>
         )}
-        <Button variant="primary" busy={busy} disabled={!selected.length} onClick={() => void save()}>
-          Import {selected.length || ''}
-        </Button>
       </div>
-      <label className="flex min-h-8 items-center gap-2.5 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-accent"
-          checked={open.length > 0 && open.every((index) => chosen.has(index))}
-          disabled={!open.length}
-          onChange={(event) => setChosen(new Set(event.target.checked ? [...chosen, ...open] : [...chosen].filter((index) => !open.includes(index))))}
-        />
-        Select all {open.length} new
-      </label>
-      {busy && (
-        <div className="space-y-1">
-          <ProgressBar value={progress} label="Import progress" />
-          <p className="text-[0.8125rem] text-muted" role="status">Importing {selected.length} games</p>
-        </div>
-      )}
       {shown.length ? (
-        <ul className={cx('panel scroll-thin divide-y divide-line overflow-y-auto', compact ? 'max-h-[24rem]' : 'max-h-[36rem]')}>
+        <ul className={cx('scroll-thin grid content-start gap-1.5 overflow-y-auto pr-1', compact ? 'max-h-[26rem]' : 'max-h-[36rem]')}>
           {shown.slice(0, limit).map(({ index, game, stored, known, result }) => {
             const { headers } = game.tree
+            const opponent = opponentOf(stored)
+            const checked = chosen.has(index)
             return (
               <li key={game.externalId ?? index}>
-                <label className={cx('flex items-center gap-3 px-3 py-2', known ? 'opacity-70' : 'cursor-pointer hover:bg-raised')}>
+                <label className={cx('flex items-center gap-3 overflow-hidden rounded-xl border bg-surface pr-3 transition-[border-color,transform,background-color] duration-150', known ? 'opacity-70' : 'cursor-pointer hover:-translate-y-px hover:bg-raised', checked && 'ring-accent')}>
+                  <span aria-hidden className={cx('w-1.5 self-stretch', result === 'win' ? 'bg-pos' : result === 'loss' ? 'bg-neg' : 'bg-line-strong')} />
                   {known ? (
                     <Check size={16} className="text-pos" aria-label="Already in your library" />
                   ) : (
@@ -408,7 +438,7 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
                       type="checkbox"
                       className="size-4 accent-accent"
                       aria-label={`${headers.White} vs ${headers.Black}`}
-                      checked={chosen.has(index)}
+                      checked={checked}
                       onChange={(event) =>
                         setChosen((current) => {
                           const next = new Set(current)
@@ -419,18 +449,20 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
                       }
                     />
                   )}
-                  <span aria-hidden className={cx('h-9 w-1 shrink-0 rounded-full', result === 'win' ? 'bg-pos' : result === 'loss' ? 'bg-neg' : 'bg-line-strong')} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
+                  {opponent && <Avatar name={opponent.name} size={32} />}
+                  <span className="min-w-0 flex-1 py-2">
+                    <span className="block truncate text-sm font-semibold">
                       {headers.White} <span className="font-normal text-faint">{headers.WhiteElo}</span> vs {headers.Black} <span className="font-normal text-faint">{headers.BlackElo}</span>
                     </span>
                     <span className="block truncate text-[0.8125rem] text-muted">
-                      {formatDate(playedAt(headers))}, {formatTimeControl(headers.TimeControl)}, {plural(Math.ceil(stored.plies / 2), 'move')}
-                      {stored.opening && `, ${stored.opening.name}`}
+                      {formatDate(playedAt(headers))} · {formatTimeControl(headers.TimeControl)} · {plural(Math.ceil(stored.plies / 2), 'move')}
+                      {stored.opening && <> · <span className="text-accent-text">{stored.opening.eco}</span> {stored.opening.name}</>}
                     </span>
                   </span>
                   {known && <span className="rounded-md bg-raised px-1.5 py-0.5 text-[0.6875rem] text-muted">Imported</span>}
-                  <span className={cx('w-12 text-right font-mono text-sm', result === 'win' ? 'text-pos' : result === 'loss' ? 'text-neg' : 'text-muted')}>{headers.Result}</span>
+                  <span className={cx('w-14 rounded-md py-0.5 text-center text-[0.75rem] font-bold uppercase', result === 'win' ? 'bg-pos/15 text-pos' : result === 'loss' ? 'bg-neg/15 text-neg' : 'bg-raised text-muted')}>
+                    {result === 'win' ? 'Win' : result === 'loss' ? 'Loss' : result === 'draw' ? 'Draw' : headers.Result}
+                  </span>
                 </label>
               </li>
             )
@@ -444,6 +476,29 @@ function GamePicker({ games, skipped, player, compact, onImported }: { games: Re
           Show more ({shown.length - limit} left)
         </Button>
       )}
+      <div className="panel sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 border-line-strong bg-raised p-3 shadow-(--shadow)">
+        <label className="flex min-h-9 items-center gap-2.5 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={open.length > 0 && open.every((index) => chosen.has(index))}
+            disabled={!open.length}
+            onChange={(event) => setChosen(new Set(event.target.checked ? [...chosen, ...open] : [...chosen].filter((index) => !open.includes(index))))}
+          />
+          Select all {open.length} new
+        </label>
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+          {busy && (
+            <div className="min-w-24 flex-1 space-y-1" role="status">
+              <ProgressBar value={progress} label="Import progress" />
+              <p className="text-[0.75rem] text-muted">Importing {selected.length} games</p>
+            </div>
+          )}
+          <Button variant="primary" icon={Download} busy={busy} disabled={!selected.length} onClick={() => void save()}>
+            Import {selected.length || ''}
+          </Button>
+        </div>
+      </div>
     </section>
   )
 }

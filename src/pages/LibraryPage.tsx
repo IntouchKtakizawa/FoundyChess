@@ -1,5 +1,6 @@
 import { Download, Filter, Import, LayoutList, Library, Rows3, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Avatar, PlatformBadge } from '@/components/ui/Avatar'
 import { Button, Card, EmptyState, IconButton, Loading, OutcomeBar, PageHeader, ResultStrip, Select } from '@/components/ui'
 import { DayHeading, GameCard } from '@/components/games/GameCard'
 import { ImportDrawer } from '@/components/imports/ImportDrawer'
@@ -27,6 +28,11 @@ function readView(): View {
   } catch {
     return 'detailed'
   }
+}
+
+function dayTally(items: StoredGame[]) {
+  const { win, draw, loss } = results(items.filter((game) => game.userSide))
+  return { wins: win, draws: draw, losses: loss }
 }
 
 export default function LibraryPage() {
@@ -146,14 +152,10 @@ export default function LibraryPage() {
           {summary.name && (
             <Card className="mb-4">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">
-                  {summary.name.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar name={summary.name} size={56} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-lg font-semibold">{summary.name}</p>
+                  <p className="flex items-center gap-2 text-xl leading-tight font-bold"><span className="truncate">{summary.name}</span>{summary.source && <PlatformBadge source={summary.source} />}</p>
                   <p className="text-[0.8125rem] text-muted">
-                    {summary.source ? SOURCE_LABELS[summary.source] : 'Imported games'}
-                    {' · '}
                     {record.games ? `${record.win}W ${record.draw}D ${record.loss}L${speed ? `, ${SPEED_LABELS[speed].toLowerCase()}` : ''}` : 'no finished games'}
                   </p>
                 </div>
@@ -164,10 +166,10 @@ export default function LibraryPage() {
                         type="button"
                         aria-pressed={speed === item.speed}
                         onClick={() => setSpeed(speed === item.speed ? '' : item.speed)}
-                        className={cx('tactile min-w-24 rounded-lg border px-3 py-1.5 text-left', speed === item.speed ? 'border-accent bg-raised' : 'border-line hover:border-line-strong')}
+                        className={cx('tactile min-w-24 rounded-lg border px-3 py-1.5 text-left', speed === item.speed ? 'ring-accent bg-raised' : 'border-line hover:border-line-strong')}
                       >
                         <span className="block text-[0.6875rem] tracking-wide text-muted uppercase">{SPEED_LABELS[item.speed]}</span>
-                        <span className="font-mono text-base font-semibold">{item.rating}</span>
+                        <span className="stat-num text-xl">{item.rating}</span>
                         {item.change !== 0 && <span className={cx('ml-1.5 font-mono text-[0.75rem]', item.change > 0 ? 'text-pos' : 'text-neg')}>{item.change > 0 ? '+' : ''}{item.change}</span>}
                       </button>
                     </li>
@@ -257,7 +259,7 @@ export default function LibraryPage() {
             <div data-testid="game-list">
               {groups.map((group) => (
                 <section key={group.heading} aria-label={group.heading} className="mt-4 first:mt-0">
-                  {grouped && <DayHeading count={group.items.length}>{group.heading}</DayHeading>}
+                  {grouped && <DayHeading count={group.items.length} {...dayTally(group.items)}>{group.heading}</DayHeading>}
                   <ul className={cx('grid gap-2', view === 'compact' && 'gap-1.5')}>
                     {group.items.map((game) => (
                       <GameCard

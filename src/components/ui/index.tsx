@@ -5,8 +5,8 @@ import { cx } from '@/utils'
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'tactile bg-accent text-on-accent hover:bg-accent-hover font-semibold shadow-(--lift-accent)',
-  secondary: 'tactile bg-raised border border-line-strong hover:border-muted font-medium',
+  primary: 'tactile cta font-bold',
+  secondary: 'tactile bg-raised border border-line-strong hover:border-accent/60 font-medium',
   ghost: 'text-muted hover:bg-raised hover:text-text font-medium',
   danger: 'border border-blunder/60 text-blunder hover:bg-blunder/10 font-medium',
 }
@@ -201,8 +201,8 @@ export function Notice({ tone = 'info', children, action }: { tone?: 'info' | 'e
 export function ProgressBar({ value, label }: { value: number; label: string }) {
   const percent = Math.round(value * 100)
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-raised">
-      <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${percent}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-bg shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]">
+      <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-deep),var(--accent),var(--accent-hover))] transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -286,7 +286,7 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
   return (
     <div className="min-w-0">
       <dt className="text-[0.75rem] tracking-wide text-muted uppercase">{label}</dt>
-      <dd className={cx('display mt-0.5 text-2xl', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</dd>
+      <dd className={cx('stat-num mt-1.5 text-[2rem]', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</dd>
       {note && <dd className="mt-0.5 text-[0.8125rem] text-muted">{note}</dd>}
     </div>
   )
@@ -296,7 +296,7 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
 export function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   const id = useId()
   return (
-    <section aria-labelledby={title ? id : undefined} className={cx('panel p-4', className)}>
+    <section aria-labelledby={title ? id : undefined} className={cx('panel p-4 sm:p-5', className)}>
       {(title || action) && (
         <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
           {title && (
@@ -361,7 +361,7 @@ export function Tabs<T extends string>({ label, value, options, onChange, classN
             }}
             className={cx(
               'tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-sm',
-              active ? 'border-accent bg-raised font-semibold text-text' : 'border-line bg-surface text-muted hover:text-text',
+              active ? 'ring-accent bg-raised font-semibold text-text' : 'border-line bg-surface text-muted hover:text-text',
             )}
           >
             {option.icon && <option.icon size={16} aria-hidden className={active ? 'text-accent-text' : undefined} />}

@@ -1,8 +1,10 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Dumbbell } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { MiniBoard } from '@/components/board/MiniBoard'
-import { OutcomeBar } from '@/components/ui'
+import { buttonClass, OutcomeBar } from '@/components/ui'
+import { useCollection } from '@/contexts/AccountContext'
+import { isDue } from '@/features/openings/repertoire'
 import { parsePgn } from '@/features/chess/pgn'
 import { mainline } from '@/features/chess/tree'
 import { START_FEN } from '@/features/chess/position'
@@ -35,7 +37,8 @@ function theoryFen(game: StoredGame, book: OpeningBook | null): string {
 const MIN_FOR_TREND = 8
 
 /** Cards for the openings you played most, with a still board, a segmented result bar and a trend. */
-export function OpeningCards({ games, book, limit = 6 }: { games: readonly StoredGame[]; book: OpeningBook | null; limit?: number }) {
+export function OpeningCards({ games, book, limit = 6, dense = false }: { games: readonly StoredGame[]; book: OpeningBook | null; limit?: number; dense?: boolean }) {
+  const lines = useCollection('repertoire')
   const cards = useMemo<Card[]>(() => {
     const groups = new Map<string, StoredGame[]>()
     for (const game of ownGames(games)) {
@@ -53,15 +56,17 @@ export function OpeningCards({ games, book, limit = 6 }: { games: readonly Store
   }, [book, games, limit])
   if (!cards.length) return <p className="text-sm text-muted">No games with a recognised opening in this selection.</p>
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="opening-cards">
+    <ul className={cx('grid gap-3', !dense && 'sm:grid-cols-2 xl:grid-cols-3')} data-testid="opening-cards">
       {cards.map((card) => {
         const total = results(card.games)
         const recent = results(card.games.slice(0, 5))
         const trend = total.games >= MIN_FOR_TREND && recent.score !== null && total.score !== null ? recent.score - total.score : null
+        const saved = (lines ?? []).filter((line) => line.side === card.side && openingFamily(line.name) === card.name)
+        const due = saved.filter((line) => isDue(line)).length
         const win = total.games ? Math.round((total.win / total.games) * 100) : null
         return (
-          <li key={card.key} className="panel flex gap-3 p-3 transition-[border-color,transform] duration-150 hover:-translate-y-px hover:border-line-strong">
-            <MiniBoard fen={card.fen} orientation={card.side} className="w-24 shrink-0 self-start sm:w-28" />
+          <li key={card.key} className="panel flex gap-3 p-3 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/60">
+            <MiniBoard fen={card.fen} orientation={card.side} className="w-24 shrink-0 self-start shadow-[0_4px_0_rgb(0_0_0/0.4)] sm:w-28" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold" title={card.name}>
@@ -87,13 +92,14 @@ export function OpeningCards({ games, book, limit = 6 }: { games: readonly Store
                   </span>
                 )}
               </p>
-              <div className="mt-auto flex flex-wrap gap-2 text-[0.8125rem] font-medium">
+              <p className="text-[0.75rem] text-muted">{saved.length ? `${plural(saved.length, 'saved line')}, ${due} due` : 'No line saved for training yet'}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-2 text-[0.8125rem] font-medium">
+                <Link to={due ? '/training?section=openings' : '/openings'} className={buttonClass('primary', 'sm')}>
+                  <Dumbbell size={14} aria-hidden />
+                  Train
+                </Link>
                 <Link to={`/analysis?game=${encodeURIComponent(card.games[0]!.id)}`} className="text-accent-text underline underline-offset-4">
                   Review latest
-                </Link>
-                <Link to="/openings" className="inline-flex items-center gap-1 text-accent-text underline underline-offset-4">
-                  <BookOpen size={13} aria-hidden />
-                  Study
                 </Link>
               </div>
             </div>
