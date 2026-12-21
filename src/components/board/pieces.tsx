@@ -6,7 +6,7 @@ type PieceProps = { svgStyle?: CSSProperties }
 type PieceMap = Record<string, (props?: PieceProps) => JSX.Element>
 
 /** Original DevFoundy artwork: flat castings standing on a plinth. */
-const FOUNDRY: Record<string, JSX.Element> = {
+export const FOUNDRY: Record<string, JSX.Element> = {
   P: (
     <>
       <path d="M15.5 34 19.300 21.500h6.400L29.500 34z" />

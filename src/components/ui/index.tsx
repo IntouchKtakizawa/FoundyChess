@@ -1,28 +1,29 @@
 import { LoaderCircle, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { cx } from '@/utils'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'tactile cta font-bold',
-  secondary: 'tactile bg-raised border border-line-strong hover:border-accent/60 font-medium',
+  secondary: 'tactile border border-line-strong bg-[linear-gradient(180deg,var(--raised),color-mix(in_srgb,var(--raised)_82%,black))] font-medium hover:border-accent/60 hover:text-text',
   ghost: 'text-muted hover:bg-raised hover:text-text font-medium',
   danger: 'border border-blunder/60 text-blunder hover:bg-blunder/10 font-medium',
 }
+type Size = 'sm' | 'md' | 'lg'
+const SIZES: Record<Size, string> = {
+  sm: 'min-h-8 px-2.5 text-[0.8125rem] rounded-[10px]',
+  md: 'min-h-10 px-3.5 text-sm rounded-xl',
+  lg: 'min-h-12 px-5 text-[0.9375rem] rounded-xl',
+}
 
-export function buttonClass(variant: Variant = 'secondary', size: 'sm' | 'md' = 'md', extra?: string): string {
-  return cx(
-    'inline-flex items-center justify-center gap-2 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap select-none',
-    size === 'sm' ? 'min-h-8 px-2.5 text-[0.8125rem]' : 'min-h-10 px-3.5 text-sm',
-    VARIANTS[variant],
-    extra,
-  )
+export function buttonClass(variant: Variant = 'secondary', size: Size = 'md', extra?: string): string {
+  return cx('inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 whitespace-nowrap select-none', SIZES[size], VARIANTS[variant], extra)
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
-  size?: 'sm' | 'md'
+  size?: Size
   icon?: LucideIcon
   busy?: boolean
 }
@@ -30,7 +31,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({ variant, size, icon: Icon, busy, children, className, disabled, type = 'button', ...rest }: ButtonProps) {
   return (
     <button type={type} className={buttonClass(variant, size, className)} disabled={disabled || busy} {...rest}>
-      {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : Icon && <Icon size={16} aria-hidden />}
+      {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : Icon && <Icon size={size === 'lg' ? 18 : 16} aria-hidden />}
       {children}
     </button>
   )
@@ -50,7 +51,7 @@ export function IconButton({
       title={label}
       aria-pressed={active}
       className={cx(
-        'inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-35',
+        'inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-35',
         active ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-raised hover:text-text',
         className,
       )}
@@ -121,7 +122,133 @@ export function Switch({ label, hint, checked, onChange }: { label: string; hint
   )
 }
 
-export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
+export type Hue = 'play' | 'analysis' | 'train' | 'puzzle' | 'open' | 'report' | 'neutral'
+
+/** Sets --hue to a section colour. Class names built at run time would never reach the stylesheet. */
+export const hueStyle = (hue: Hue): CSSProperties => ({ '--hue': `var(--hue-${hue})` }) as CSSProperties
+
+/** A rounded tile that carries an icon in the colour of its section. */
+export function IconTile({ icon: Icon, hue = 'play', size = 'md', solid, className }: { icon: LucideIcon; hue?: Hue; size?: 'sm' | 'md' | 'lg'; solid?: boolean; className?: string }) {
+  const box = { sm: 'size-7 rounded-lg', md: 'size-9 rounded-[11px]', lg: 'size-12 rounded-2xl' }[size]
+  const glyph = { sm: 15, md: 18, lg: 24 }[size]
+  return (
+    <span
+      aria-hidden
+      style={hueStyle(hue)}
+      className={cx(
+        'flex shrink-0 items-center justify-center',
+        box,
+        solid
+          ? 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--hue)_92%,white),var(--hue))] text-on-accent shadow-[0_2px_0_color-mix(in_srgb,var(--hue)_55%,black)]'
+          : 'bg-[color-mix(in_srgb,var(--hue)_16%,transparent)] text-(--hue) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--hue)_28%,transparent)]',
+        className,
+      )}
+    >
+      <Icon size={glyph} strokeWidth={2.1} />
+    </span>
+  )
+}
+
+export type BadgeTone = 'neutral' | 'accent' | 'pos' | 'neg' | 'info' | 'gold'
+const BADGE: Record<BadgeTone, string> = {
+  neutral: 'bg-raised text-muted border-line-strong',
+  accent: 'bg-accent-soft text-accent-text border-accent/40',
+  pos: 'bg-pos/12 text-pos border-pos/35',
+  neg: 'bg-neg/12 text-neg border-neg/35',
+  info: 'bg-great/12 text-great border-great/35',
+  gold: 'bg-brilliant/12 text-brilliant border-brilliant/35',
+}
+export function Badge({ tone = 'neutral', icon: Icon, children, className }: { tone?: BadgeTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+  return (
+    <span className={cx('inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-[0.6875rem] font-semibold tracking-wide whitespace-nowrap', BADGE[tone], className)}>
+      {Icon && <Icon size={12} aria-hidden />}
+      {children}
+    </span>
+  )
+}
+
+/** Hover and keyboard-focus hint. The wrapped element must be focusable or hold a focusable child. */
+export function Tip({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <span data-tip={label} className={cx('inline-flex', className)}>
+      {children}
+    </span>
+  )
+}
+
+/** The big feature panel at the top of a page: ember light, lattice, artwork on the right. */
+export function Hero({ children, art, className }: { children: ReactNode; art?: ReactNode; className?: string }) {
+  return (
+    <section className={cx('panel-hero p-5 sm:p-7', className)}>
+      <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
+      <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0 flex-1 basis-80">{children}</div>
+        {art && (
+          <div aria-hidden className="hidden shrink-0 sm:block">
+            {art}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** Circular progress with the figure inside. */
+export function Ring({ value, size = 72, stroke = 8, label, children, tone = 'accent' }: { value: number; size?: number; stroke?: number; label: string; children?: ReactNode; tone?: 'accent' | 'pos' }) {
+  const clamped = Math.max(0, Math.min(1, value))
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const color = tone === 'pos' ? 'var(--pos)' : 'var(--accent)'
+  return (
+    <div role="img" aria-label={`${label}: ${Math.round(clamped * 100)}%`} className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--well)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - clamped)}
+          className="transition-[stroke-dashoffset] duration-500"
+          style={{ filter: `drop-shadow(0 0 4px color-mix(in srgb, ${color} 55%, transparent))` }}
+        />
+      </svg>
+      <span className="stat-num absolute text-[0.9375rem]">{children}</span>
+    </div>
+  )
+}
+
+/** A line with no axes, for a trend inside a card. Values are drawn as given. */
+export function Sparkline({ values, label, className, height = 40 }: { values: readonly number[]; label: string; className?: string; height?: number }) {
+  const id = useId()
+  if (values.length < 2) return null
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min || 1
+  const w = 160
+  const points = values.map((v, i) => [(i / (values.length - 1)) * w, 4 + (1 - (v - min) / span) * (height - 8)] as const)
+  const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
+  const [lx, ly] = points[points.length - 1]!
+  return (
+    <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className={cx('block w-full overflow-visible', className)} style={{ height }}>
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.35" />
+          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${w} ${height} L0 ${height} Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={lx} cy={ly} r="3" fill="var(--accent)" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+export function PageHeader({ title, intro, actions, eyebrow, icon, hue = 'play' }: { title: string; intro?: ReactNode; actions?: ReactNode; eyebrow?: string; icon?: LucideIcon; hue?: Hue }) {
   useEffect(() => {
     const before = document.title
     document.title = `${title} | FoundyChess`
@@ -130,10 +257,14 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: R
     }
   }, [title])
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="max-w-2xl">
-        <h1 className="display text-2xl sm:text-[1.75rem]">{title}</h1>
-        {intro && <p className="mt-1.5 text-muted">{intro}</p>}
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="flex max-w-2xl items-center gap-4">
+        {icon && <IconTile icon={icon} hue={hue} size="lg" className="hidden sm:flex" />}
+        <div>
+          {eyebrow && <p className="eyebrow mb-1 text-accent-text">{eyebrow}</p>}
+          <h1 className="display text-[1.75rem] sm:text-[2.125rem]">{title}</h1>
+          {intro && <p className="mt-1.5 text-muted">{intro}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -155,15 +286,15 @@ export function Section({ title, action, children, className }: { title: string;
   )
 }
 
-export function EmptyState({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ icon: Icon, title, children, action, art, className }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode; art?: ReactNode; className?: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong p-5">
-      <Icon size={22} className="text-muted" aria-hidden />
+    <div className={cx('relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-[radial-gradient(60%_90%_at_50%_0%,rgb(255_140_50/0.07),transparent_70%)] px-5 py-9 text-center sm:py-11', className)}>
+      {art ? <div aria-hidden>{art}</div> : <IconTile icon={Icon} hue="neutral" size="lg" />}
       <div>
-        <p className="font-semibold">{title}</p>
-        {children && <div className="mt-1 max-w-prose text-sm text-muted">{children}</div>}
+        <p className="display text-lg">{title}</p>
+        {children && <div className="mx-auto mt-1.5 max-w-prose text-sm text-muted">{children}</div>}
       </div>
-      {action && <div className="flex flex-wrap gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   )
 }
@@ -201,8 +332,8 @@ export function Notice({ tone = 'info', children, action }: { tone?: 'info' | 'e
 export function ProgressBar({ value, label }: { value: number; label: string }) {
   const percent = Math.round(value * 100)
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-bg shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]">
-      <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-deep),var(--accent),var(--accent-hover))] transition-[width] duration-300" style={{ width: `${percent}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-well shadow-[inset_0_1px_3px_rgb(0_0_0/0.5)]">
+      <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-deep),var(--accent),var(--accent-hover))] shadow-[0_0_10px_rgb(255_140_50/0.45)] transition-[width] duration-500" style={{ width: `${percent}%` }} />
     </div>
   )
 }
@@ -282,28 +413,31 @@ export function ConfirmModal({
 }
 
 /** A short label above a large figure. Shows a dash when the value cannot be computed. */
-export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'pos' | 'neg' }) {
+export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'pos' | 'neg' | 'accent' }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[0.75rem] tracking-wide text-muted uppercase">{label}</dt>
-      <dd className={cx('stat-num mt-1.5 text-[2rem]', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg')}>{value}</dd>
+      <dt className="eyebrow">{label}</dt>
+      <dd className={cx('stat-num mt-2 text-[2rem]', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg', tone === 'accent' && 'heat-text')}>{value}</dd>
       {note && <dd className="mt-0.5 text-[0.8125rem] text-muted">{note}</dd>}
     </div>
   )
 }
 
 /** Card with an optional heading row. */
-export function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, action, children, className, eyebrow }: { title?: string; action?: ReactNode; children: ReactNode; className?: string; eyebrow?: string }) {
   const id = useId()
   return (
     <section aria-labelledby={title ? id : undefined} className={cx('panel p-4 sm:p-5', className)}>
       {(title || action) && (
-        <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
-          {title && (
-            <h2 id={id} className="text-[0.9375rem] font-semibold">
-              {title}
-            </h2>
-          )}
+        <div className="mb-3.5 flex min-h-7 items-center justify-between gap-3">
+          <div>
+            {eyebrow && <p className="eyebrow mb-0.5">{eyebrow}</p>}
+            {title && (
+              <h2 id={id} className="display text-[1.0625rem]">
+                {title}
+              </h2>
+            )}
+          </div>
           {action}
         </div>
       )}

@@ -3,7 +3,7 @@ import type { ReviewDepth } from '@/types'
 import { clamp } from '@/utils'
 
 export type ThemeChoice = 'dark' | 'light' | 'system'
-export type BoardTheme = 'steel' | 'walnut' | 'moss' | 'harbor' | 'contrast'
+export type BoardTheme = 'ember' | 'steel' | 'walnut' | 'moss' | 'harbor' | 'contrast'
 export type PieceSet = 'foundry' | 'classic' | 'letters'
 
 export interface Settings {
@@ -29,6 +29,7 @@ export interface Settings {
 export const SYNCED_SETTINGS = ['theme', 'board', 'pieces', 'showLegalMoves', 'showCoordinates', 'animateMoves', 'celebrationEffects', 'autoQueen'] as const
 
 export const BOARD_THEMES: Record<BoardTheme, { label: string; light: string; dark: string }> = {
+  ember: { label: 'Ember', light: '#ecd9b8', dark: '#b8692f' },
   steel: { label: 'Steel', light: '#ced2d9', dark: '#737d8c' },
   walnut: { label: 'Walnut', light: '#e8d3b0', dark: '#a8744c' },
   moss: { label: 'Moss', light: '#dfe5d2', dark: '#738e66' },
@@ -42,7 +43,7 @@ export function defaultSettings(): Settings {
   const device = deviceProfile()
   return {
     theme: 'dark',
-    board: 'steel',
+    board: 'ember',
     pieces: 'foundry',
     showLegalMoves: true,
     showCoordinates: true,

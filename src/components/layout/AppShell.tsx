@@ -3,6 +3,7 @@ import {
   ChartNoAxesCombined,
   ChevronDown,
   CircleUser,
+  ListTree,
   Dumbbell,
   Home,
   Import,
@@ -24,6 +25,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAccount } from '@/contexts/AccountContext'
 import { cx } from '@/utils'
+import { hueStyle, IconTile, type Hue } from '@/components/ui'
 import { LogoMark, Wordmark } from './Logo'
 
 interface NavItem {
@@ -31,6 +33,7 @@ interface NavItem {
   to: string
   label: string
   icon: LucideIcon
+  hue: Hue
 }
 interface NavGroup {
   id: string
@@ -44,38 +47,38 @@ const GROUPS: NavGroup[] = [
     id: 'main',
     label: 'Main',
     items: [
-      { to: '/', label: 'Home', icon: Home },
-      { to: '/library', label: 'Games', icon: Library },
-      { to: '/statistics', label: 'Reports', icon: ChartNoAxesCombined },
-      { to: '/analysis', label: 'Analysis', icon: ScanSearch },
-      { to: '/play', label: 'Play', icon: Swords },
+      { to: '/', label: 'Home', icon: Home, hue: 'play' },
+      { to: '/library', label: 'Games', icon: Library, hue: 'analysis' },
+      { to: '/statistics', label: 'Reports', icon: ChartNoAxesCombined, hue: 'report' },
+      { to: '/analysis', label: 'Analysis', icon: ScanSearch, hue: 'analysis' },
+      { to: '/play', label: 'Play', icon: Swords, hue: 'play' },
     ],
   },
   {
     id: 'training',
     label: 'Training',
     items: [
-      { to: '/training', label: 'Training', icon: Dumbbell },
-      { to: '/puzzles', label: 'Puzzles', icon: Puzzle },
-      { to: '/training?section=mistakes', label: 'Mistake training', icon: Target },
-      { to: '/training?section=openings', label: 'Opening trainer', icon: BookOpen },
-      { to: '/training?section=endgames', label: 'Endgame trainer', icon: Trophy },
+      { to: '/training', label: 'Training', icon: Dumbbell, hue: 'train' },
+      { to: '/puzzles', label: 'Puzzles', icon: Puzzle, hue: 'puzzle' },
+      { to: '/training?section=mistakes', label: 'Mistake training', icon: Target, hue: 'play' },
+      { to: '/training?section=openings', label: 'Opening trainer', icon: BookOpen, hue: 'open' },
+      { to: '/training?section=endgames', label: 'Endgame trainer', icon: Trophy, hue: 'train' },
     ],
   },
   {
     id: 'tools',
     label: 'Tools',
     items: [
-      { to: '/import', label: 'Import games', icon: Import },
-      { to: '/openings', label: 'Opening explorer', icon: BookOpen },
+      { to: '/import', label: 'Import games', icon: Import, hue: 'neutral' },
+      { to: '/openings', label: 'Opening explorer', icon: ListTree, hue: 'open' },
     ],
   },
   {
     id: 'account',
     label: 'Account',
     items: [
-      { to: '/profile', label: 'Profile', icon: CircleUser },
-      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/profile', label: 'Profile', icon: CircleUser, hue: 'neutral' },
+      { to: '/settings', label: 'Settings', icon: Settings, hue: 'neutral' },
     ],
   },
 ]
@@ -126,14 +129,22 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       aria-current={current ? 'page' : undefined}
+      style={hueStyle(item.hue)}
       className={cx(
-        'relative flex h-9 items-center gap-3 rounded-lg px-3 text-[0.8125rem] transition-colors duration-150',
+        'group relative flex h-10 items-center gap-3 rounded-xl px-1.5 text-[0.8125rem] transition-[background-color,color,box-shadow] duration-150',
         collapsed && 'justify-center px-0',
-        current ? 'bg-accent-soft font-semibold text-text shadow-[inset_0_0_0_1px_rgb(255_140_50/0.45)]' : 'text-muted hover:bg-raised hover:text-text',
+        current
+          ? 'bg-[linear-gradient(180deg,var(--raised),color-mix(in_srgb,var(--raised)_80%,black))] font-semibold text-text shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--hue)_45%,transparent),0_2px_0_rgb(0_0_0/0.4)]'
+          : 'text-muted hover:bg-raised/70 hover:text-text',
       )}
     >
-      {current && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" />}
-      <item.icon size={17} aria-hidden className={cx('shrink-0', current && 'text-accent-text')} />
+      {current ? (
+        <IconTile icon={item.icon} hue={item.hue} size="sm" solid />
+      ) : (
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors group-hover:bg-[color-mix(in_srgb,var(--hue)_16%,transparent)] group-hover:text-(--hue)">
+          <item.icon size={17} strokeWidth={2} />
+        </span>
+      )}
       {!collapsed && item.label}
     </NavLink>
   )
@@ -148,7 +159,7 @@ function Groups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: ()
       return next
     })
   return (
-    <nav aria-label="Main" className="flex flex-1 flex-col gap-3">
+    <nav aria-label="Main" className="flex flex-1 flex-col gap-4">
       {GROUPS.map((group) => {
         const open = collapsed || !closed.includes(group.id)
         return (
@@ -160,7 +171,7 @@ function Groups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: ()
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(group.id)}
-                className="mb-1 flex h-7 w-full items-center justify-between rounded-md px-3 text-[0.6875rem] font-semibold tracking-wider text-faint uppercase hover:text-text"
+                className="eyebrow mb-1 flex h-7 w-full items-center justify-between rounded-md px-2 hover:text-text"
               >
                 {group.label}
                 <ChevronDown size={14} aria-hidden className={cx('transition-transform duration-150', !open && '-rotate-90')} />
@@ -189,22 +200,59 @@ function AccountFooter({ collapsed }: { collapsed: boolean }) {
       to="/profile"
       title={collapsed ? `${name}, ${status}` : undefined}
       aria-label={collapsed ? `Account: ${name}` : undefined}
-      className={cx('mt-3 flex items-center gap-2.5 rounded-lg border bg-surface p-2 hover:bg-raised', collapsed && 'justify-center border-transparent bg-transparent p-1')}
+      className={cx('panel mt-3 flex items-center gap-2.5 p-2 transition-colors hover:border-line-strong hover:bg-raised', collapsed && 'justify-center border-transparent bg-transparent p-1 shadow-none')}
     >
       {user?.photo ? (
-        <img src={user.photo} alt="" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-full" />
+        <img src={user.photo} alt="" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-full ring-2 ring-accent/50" />
       ) : (
-        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-[0.8125rem] font-semibold text-accent-text">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(180deg,#ffb464,#ff8c32)] text-[0.875rem] font-bold text-on-accent shadow-[0_2px_0_var(--accent-deep)]">
           {name.slice(0, 1).toUpperCase()}
         </span>
       )}
       {!collapsed && (
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[0.8125rem] font-medium">{name}</span>
-          <span className="block truncate text-[0.6875rem] text-muted">{status}</span>
+          <span className="block truncate text-[0.8125rem] font-semibold">{name}</span>
+          <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-muted">
+            <span aria-hidden className={cx('size-1.5 rounded-full', user ? 'bg-pos' : 'bg-faint')} />
+            {status}
+          </span>
         </span>
       )}
     </NavLink>
+  )
+}
+
+/** Phone navigation: the five places people go most, and the full menu. */
+const TABS: NavItem[] = [GROUPS[0]!.items[0]!, GROUPS[0]!.items[1]!, GROUPS[0]!.items[3]!, GROUPS[1]!.items[0]!]
+function TabBar({ onMenu }: { onMenu: () => void }) {
+  const { pathname, search } = useLocation()
+  return (
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-sidebar/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+      {TABS.map((item) => {
+        const current = isCurrent(item, pathname, search)
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end
+            aria-current={current ? 'page' : undefined}
+            style={hueStyle(item.hue)}
+            className={cx('flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.6875rem] font-medium', current ? 'text-text' : 'text-muted')}
+          >
+            <span className={cx('flex h-7 w-12 items-center justify-center rounded-full transition-colors', current && 'bg-[color-mix(in_srgb,var(--hue)_20%,transparent)] text-(--hue)')}>
+              <item.icon size={19} aria-hidden strokeWidth={2.1} />
+            </span>
+            {item.label === 'Training' ? 'Train' : item.label}
+          </NavLink>
+        )
+      })}
+      <button type="button" onClick={onMenu} aria-haspopup="dialog" className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.6875rem] font-medium text-muted">
+        <span className="flex h-7 w-12 items-center justify-center">
+          <Menu size={19} aria-hidden />
+        </span>
+        More
+      </button>
+    </nav>
   )
 }
 
@@ -271,8 +319,8 @@ export function AppShell() {
         </button>
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-sidebar px-3 lg:hidden">
+      <div className="min-w-0 flex-1 bg-(image:--stage) bg-no-repeat">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-sidebar/95 px-3 backdrop-blur lg:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -291,12 +339,14 @@ export function AppShell() {
             {here?.label.split(' ')[0]}
           </span>
         </header>
-        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 lg:pt-7" key={pathname}>
+        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12" key={pathname}>
           <ErrorBoundary key={pathname}>
             <Outlet />
           </ErrorBoundary>
         </main>
       </div>
+
+      <TabBar onMenu={() => setDrawer(true)} />
 
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
