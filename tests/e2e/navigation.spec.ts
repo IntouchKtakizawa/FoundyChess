@@ -1,19 +1,34 @@
 import { expect, test } from './fixtures'
 
-const SECTIONS = ['Play', 'Analysis', 'Puzzles', 'Openings', 'Training', 'Statistics', 'Game library', 'Import games', 'Profile', 'Settings']
+/** [sidebar label, page heading] */
+const SECTIONS: [string, string][] = [
+  ['Play', 'Play'],
+  ['Analysis', 'Analysis'],
+  ['Puzzles', 'Puzzles'],
+  ['Opening explorer', 'Openings'],
+  ['Training', 'Training'],
+  ['Mistake training', 'Your mistakes'],
+  ['Opening trainer', 'Opening drill'],
+  ['Endgame trainer', 'Endgames'],
+  ['Reports', 'Reports'],
+  ['Games', 'Games'],
+  ['Import games', 'Import games'],
+  ['Profile', 'Profile'],
+  ['Settings', 'Settings'],
+]
 
 test('every section opens from the sidebar', async ({ page }) => {
   await page.goto('')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Find out where your games are decided')
   const nav = page.getByRole('navigation').first()
-  for (const name of SECTIONS) {
-    await nav.getByRole('link', { name, exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
-    await expect(page).toHaveTitle(new RegExp(name))
-    await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+  for (const [label, heading] of SECTIONS) {
+    await nav.getByRole('link', { name: label, exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
+    await expect(page).toHaveTitle(new RegExp(heading))
+    await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page')
   }
-  await nav.getByRole('link', { name: 'Overview' }).click()
-  await expect(page).toHaveTitle(/Overview|^FoundyChess/)
+  await nav.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveTitle(/Home|^FoundyChess/)
 })
 
 test('the sidebar collapses, keeps its labels, and stays collapsed after a reload', async ({ page }) => {
@@ -26,6 +41,16 @@ test('the sidebar collapses, keeps its labels, and stays collapsed after a reloa
   await expect(nav.getByRole('link', { name: 'Puzzles' })).toBeVisible()
   await page.reload()
   expect(await width()).toBeLessThan(before / 2)
+})
+
+test('sidebar groups collapse and the choice is kept after a reload', async ({ page }) => {
+  await page.goto('')
+  const nav = page.getByRole('navigation').first()
+  await expect(nav.getByRole('link', { name: 'Puzzles', exact: true })).toBeVisible()
+  await nav.getByRole('button', { name: 'Training', exact: true }).click()
+  await expect(nav.getByRole('link', { name: 'Puzzles', exact: true })).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('navigation').first().getByRole('link', { name: 'Puzzles', exact: true })).toBeHidden()
 })
 
 test('deep links answer with 200, unknown addresses show a helpful page', async ({ page }) => {

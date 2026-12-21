@@ -10,17 +10,13 @@ test('no page scrolls sideways', async ({ page }) => {
   }
 })
 
-test('the bottom bar and its menu reach every section', async ({ page }) => {
+test('the menu drawer reaches every section and closes on choosing one', async ({ page }) => {
   await page.goto('')
-  for (const name of ['Play', 'Analysis', 'Puzzles']) {
-    await page.getByRole('link', { name, exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
-  }
-  for (const name of ['Openings', 'Training', 'Statistics', 'Game library', 'Import games', 'Profile', 'Settings']) {
-    await page.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('dialog').getByRole('link', { name, exact: true }).click()
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
+  for (const [label, heading] of [['Play', 'Play'], ['Analysis', 'Analysis'], ['Puzzles', 'Puzzles'], ['Opening explorer', 'Openings'], ['Training', 'Training'], ['Reports', 'Reports'], ['Games', 'Games'], ['Import games', 'Import games'], ['Profile', 'Profile'], ['Settings', 'Settings']]) {
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: label, exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden()
+    await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
   }
 })
 
