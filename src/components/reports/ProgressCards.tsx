@@ -1,3 +1,4 @@
+import { EmptyArt } from '@/components/ui/ChessArt'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { Card } from '@/components/ui'
 import { SPEED_LABELS } from '@/features/chess/library'
@@ -87,7 +88,10 @@ export function AccuracyCard({ data, onOpen }: { data: Data; onOpen: (id: string
   if (trend.length < 2) {
     return (
       <Card title="Accuracy by game" eyebrow="Review quality">
-        <NotEnough>Review at least two of your games to see a trend.</NotEnough>
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <EmptyArt kind="analysis" />
+          <NotEnough>Review at least two of your games to see a trend.</NotEnough>
+        </div>
       </Card>
     )
   }

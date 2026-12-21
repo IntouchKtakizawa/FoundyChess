@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Identity redesign ("Forge")
+- New design system documented in `docs/DESIGN.md`: ember-lit hero panels, recessed wells, section-coloured icon tiles, tactile buttons, shimmer skeletons, CSS tooltips. New primitives: `Hero`, `IconTile`, `Badge`, `Tip`, `Ring`, `Sparkline`; `EmptyState` takes artwork.
+- Original SVG artwork built from the Foundry pieces on a tilted board (`HeroScene`, `EmptyArt`). New default board theme "Ember"; existing choices are kept.
+- Sidebar: section-coloured tiles, profile card, fixed duplicate icon; phones get a bottom tab bar.
+- Every page restructured: Home (next best move, rating, results, week streak, train next, opening shelf), Games (cover-board cards, record header), Import (source cards), Analysis (framed board, player strips, tactile eval gauge, review rings, interactive trace), Play (card setup), Training (plan, mode cards, shared exercise layout), Puzzles (hint and skip), Reports (hero figure, insights, interactive chart with keyboard reading), Openings (explorer bars, move chips), Profile and Settings (swatch pickers, sticky index).
+- Puzzles gained a Skip button (records nothing). `MiniBoard` follows the board theme.
+
 ### UI overhaul
 - New neutral palette and tokens (`--sidebar`, `--pos`, `--neg`, tactile button shadow) in `src/styles/index.css`; light theme kept.
 - Sidebar with Main, Training, Tools and Account groups. Groups collapse (`foundychess:nav-groups`), compact mode keeps `foundychess:sidebar`, mobile uses a drawer. Routes are unchanged; Overview is labelled Home, Library is Games, Statistics is Reports.
