@@ -79,8 +79,8 @@ export default function AnalysisPage() {
   const storedReview = reviews?.find((item) => item.gameId === gameId) ?? null
 
   const openTree = useCallback(
-    (tree: GameTree, id: string | null, side: Side = 'w') => {
-      load(tree)
+    (tree: GameTree, id: string | null, side: Side = 'w', at?: number) => {
+      load(tree, at)
       setOpens((value) => value + 1)
       setGameId(id)
       setOrientation(side)
@@ -91,19 +91,20 @@ export default function AnalysisPage() {
     [load],
   )
 
-  // ?game=<id> or ?fen=<fen> opens something once; later edits belong to the user.
+  // ?game=<id>, with &ply=<half-moves> for one position of it, or ?fen=<fen> opens something once; later edits belong to the user.
   const wanted = params.get('game')
   const wantedFen = params.get('fen')
   const opened = useRef<string | null>(null)
   useEffect(() => {
-    const key = `${wanted}|${wantedFen}`
+    const key = `${wanted}|${wantedFen}|${params.get('ply')}`
     if (opened.current === key || (wanted && !(games && reviews))) return
     opened.current = key
     if (wanted) {
       const found = games!.find((item) => item.id === wanted)
       if (!found) return setLoadError('This game is not in your library on this device.')
       try {
-        openTree(parsePgn(found.pgn), found.id, found.userSide ?? 'w')
+        const tree = parsePgn(found.pgn)
+        openTree(tree, found.id, found.userSide ?? 'w', mainline(tree)[Number(params.get('ply'))]?.id)
         setTab(reviews?.some((item) => item.gameId === found.id) || params.has('review') ? 'review' : 'moves')
       } catch (error) {
         setLoadError(errorMessage(error))
@@ -314,7 +315,7 @@ export default function AnalysisPage() {
     else if (!next.playedAt && ![headers.White, headers.Black].some((name) => name && name !== '?')) next.playedAt = Date.now()
     await store.put('games', next)
     setGameId(next.id)
-    opened.current = `${next.id}|null`
+    opened.current = `${next.id}|null|null`
     setParams({ game: next.id }, { replace: true })
     if (then === 'save') notify('Saved to your library')
     return next
@@ -344,7 +345,7 @@ export default function AnalysisPage() {
   }
   const reset = () => {
     openTree(createTree(), null)
-    opened.current = 'null|null'
+    opened.current = 'null|null|null'
     setParams({}, { replace: true })
     setTab('moves')
   }

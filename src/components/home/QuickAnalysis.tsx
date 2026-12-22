@@ -7,8 +7,8 @@ import { importGames } from '@/features/imports/save'
 import { errorMessage } from '@/utils'
 import { readQuickInput } from './quickInput'
 
-/** Paste a position or a game and go straight to analysis, or open the board or the importer. */
-export function QuickAnalysis() {
+/** Paste a position or a game and go straight to analysis, or open the board or the importer. `compact` is one bare row. */
+export function QuickAnalysis({ compact }: { compact?: boolean }) {
   const store = useStore()
   const navigate = useNavigate()
   const id = useId()
@@ -44,11 +44,11 @@ export function QuickAnalysis() {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="panel p-3 sm:p-4" data-testid="quick-analysis">
+    <section aria-labelledby={`${id}-title`} className={compact ? undefined : 'panel p-3 sm:p-4'} data-testid="quick-analysis">
       <h2 id={`${id}-title`} className="sr-only">
         Quick analysis
       </h2>
-      <form onSubmit={submit} className="flex flex-col gap-2 md:flex-row md:items-start">
+      <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
         <label htmlFor={id} className="sr-only">
           Paste a FEN or PGN
         </label>
@@ -65,7 +65,7 @@ export function QuickAnalysis() {
           placeholder="Paste a FEN or PGN"
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-hint`}
-          className="field min-h-10 w-full min-w-0 resize-y py-2 font-mono text-[0.8125rem] md:flex-1"
+          className="field min-h-10 min-w-0 flex-1 basis-56 resize-y py-2 font-mono text-[0.8125rem] pointer-coarse:min-h-[44px]"
         />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" busy={busy}>
@@ -86,7 +86,7 @@ export function QuickAnalysis() {
           {error}
         </p>
       )}
-      <p id={`${id}-hint`} className="mt-1.5 text-[0.8125rem] text-muted">
+      <p id={`${id}-hint`} className={compact ? 'sr-only' : 'mt-1.5 text-[0.8125rem] text-muted'}>
         A FEN opens on the board. A PGN game is saved to your library, then opened.
       </p>
     </section>

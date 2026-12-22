@@ -1,7 +1,7 @@
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TOUCH } from '@/components/layout/touch'
-import { Badge, hueStyle, IconTile, type Hue } from '@/components/ui'
+import { Badge, hueStyle, IconTile, Skeleton, type Hue } from '@/components/ui'
 import type { Side } from '@/types'
 import { cx } from '@/utils'
 
@@ -16,6 +16,19 @@ export function ExerciseLayout({ board, children, size = 13 }: { board: ReactNod
         {board}
       </div>
       <div className="min-w-0 space-y-4 lg:sticky lg:top-4">{children}</div>
+    </div>
+  )
+}
+
+/** The same two columns while an exercise loads. */
+export function ExerciseSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status">
+      <span className="sr-only">{label}</span>
+      <ExerciseLayout board={<Skeleton className="aspect-square w-full" />}>
+        <Skeleton className="h-32" />
+        <Skeleton className="h-36" />
+      </ExerciseLayout>
     </div>
   )
 }

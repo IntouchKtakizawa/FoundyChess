@@ -8,7 +8,7 @@ import type { AccuracyPoint, GroupRow } from '@/features/stats/aggregate'
 import type { RatingHistory } from '@/features/stats/reports'
 import { formatDate, plural } from '@/utils'
 
-export const more = 'text-sm font-medium text-accent-text underline underline-offset-4'
+export const more = 'text-sm font-medium text-accent-text underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-[44px] pointer-coarse:items-center'
 
 /** Rating recorded in each imported game, one site and time control at a time. */
 export function RatingHistoryCard({ histories }: { histories: RatingHistory[] }) {

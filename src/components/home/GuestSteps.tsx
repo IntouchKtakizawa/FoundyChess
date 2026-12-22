@@ -1,30 +1,30 @@
 import { Link } from 'react-router'
-import { Card } from '@/components/ui'
+import { Section } from '@/components/ui'
 
 const STEPS = [
-  { title: 'Import your games', note: 'Lichess, Chess.com or a PGN file. Fills results, openings, time controls and imported ratings.', to: '/import', action: 'Import games' },
-  { title: 'Analyse one', note: 'Stockfish runs in your browser. Fills accuracy, its trend and mistake training.', to: '/analysis', action: 'Open analysis' },
-  { title: 'Solve a puzzle', note: 'Sets your puzzle level and starts a practice streak.', to: '/puzzles?mode=daily', action: 'Daily puzzle' },
+  { title: 'Import your games', note: 'Lichess, Chess.com or a PGN file. Gives results, openings and ratings.', to: '/import', action: 'Import games' },
+  { title: 'Analyse one', note: 'Stockfish runs in your browser. Gives accuracy and your mistakes as exercises.', to: '/analysis', action: 'Open analysis' },
+  { title: 'Follow your plan', note: 'After five reviewed games, training is ranked by what costs you most.', to: '/training', action: 'Open training' },
 ]
 
-/** For a first visit: what to do, and which parts of the dashboard each step fills. */
+/** For a first visit: what to do, and what each step gives. */
 export function GuestSteps() {
   return (
-    <Card title="Your dashboard is empty">
-      <p className="mb-1 text-sm text-muted">No numbers are shown until they come from your own games and practice.</p>
-      <ul data-testid="guest-steps">
-        {STEPS.map((step) => (
-          <li key={step.to} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-2.5 last:border-0 last:pb-0">
-            <span className="min-w-0 flex-1 basis-48">
+    <Section title="First steps">
+      <ol data-testid="guest-steps" className="border-t border-line">
+        {STEPS.map((step, index) => (
+          <li key={step.to} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-2">
+            <span aria-hidden className="stat-num text-sm text-muted">{index + 1}</span>
+            <span className="min-w-0">
               <span className="block text-sm font-medium">{step.title}</span>
               <span className="block text-[0.8125rem] text-muted">{step.note}</span>
             </span>
-            <Link to={step.to} className="text-sm font-medium text-accent-text underline underline-offset-4">
+            <Link to={step.to} className="inline-flex items-center text-sm font-medium text-accent-text underline underline-offset-4 pointer-coarse:min-h-[44px]">
               {step.action}
             </Link>
           </li>
         ))}
-      </ul>
-    </Card>
+      </ol>
+    </Section>
   )
 }
