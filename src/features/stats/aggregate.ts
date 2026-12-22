@@ -1,8 +1,9 @@
+import { displayKind } from '@/features/analysis/display'
 import { isError } from '@/features/analysis/method'
 import { userResult } from '@/features/chess/library'
 import { PIECE_VALUES } from '@/features/chess/position'
 import { PUZZLE_THEMES } from '@/features/puzzles/data'
-import type { GameSource, MoveClass, PuzzleAttempt, Side, Speed, StoredGame, StoredReview } from '@/types'
+import type { GameSource, MoveClass, PuzzleAttempt, ReviewedMove, Side, Speed, StoredGame, StoredReview } from '@/types'
 
 /** The opponent's rating against the user's own in the same game: 100 or more below, within 99, or 100 or more above. */
 export type OpponentStrength = 'lower' | 'similar' | 'higher'
@@ -88,6 +89,18 @@ export function results(games: readonly StoredGame[]): Results {
   return { games: total, ...count, score: total ? (count.win + count.draw / 2) / total : null }
 }
 
+const current = new WeakMap<StoredReview, StoredReview>()
+
+/** A review of method 1 with its flags turned into the classes shown everywhere, so that every count agrees. */
+function withClasses(review: StoredReview): StoredReview {
+  if (review.methodVersion >= 2) return review
+  const known = current.get(review)
+  if (known) return known
+  const value = { ...review, moves: review.moves.map((move) => ({ ...move, classification: displayKind(move) })) }
+  current.set(review, value)
+  return value
+}
+
 /** One review per game: the deepest, then the newest. */
 export function reviewByGame(reviews: readonly StoredReview[]): Map<string, StoredReview> {
   const map = new Map<string, StoredReview>()
@@ -95,6 +108,7 @@ export function reviewByGame(reviews: readonly StoredReview[]): Map<string, Stor
     const known = map.get(review.gameId)
     if (!known || review.depth > known.depth || (review.depth === known.depth && review.updatedAt > known.updatedAt)) map.set(review.gameId, review)
   }
+  for (const [id, review] of map) map.set(id, withClasses(review))
   return map
 }
 
@@ -180,6 +194,15 @@ export function phaseOf(fen: string, ply: number): Phase {
   return ply <= 24 ? 'opening' : 'middlegame'
 }
 
+/** Half-moves played before the reviewed line began, read from its first position. */
+export function plyOffset(review: Pick<StoredReview, 'moves'>): number {
+  const [, side, , , , full] = review.moves[0]?.fenBefore.split(' ') ?? []
+  return Number(full) >= 1 ? (Number(full) - 1) * 2 + (side === 'b' ? 1 : 0) : 0
+}
+
+/** The phase a reviewed move belongs to, by its move number on the score sheet. */
+export const phaseOfMove = (review: Pick<StoredReview, 'moves'>, move: Pick<ReviewedMove, 'fenBefore' | 'ply'>): Phase => phaseOf(move.fenBefore, move.ply + plyOffset(review))
+
 export interface MistakeRow {
   phase: Phase
   moves: number
@@ -196,9 +219,10 @@ export function mistakesByPhase(games: readonly StoredGame[], reviews: Map<strin
     endgame: { phase: 'endgame', moves: 0, inaccuracy: 0, mistake: 0, missed: 0, blunder: 0 },
   }
   for (const game of games) {
-    for (const move of reviews.get(game.id)?.moves ?? []) {
+    const review = reviews.get(game.id)
+    for (const move of review?.moves ?? []) {
       if (move.side !== game.userSide) continue
-      const row = rows[phaseOf(move.fenBefore, move.ply)]
+      const row = rows[phaseOfMove(review!, move)]
       row.moves += 1
       if (isError(move.classification)) row[move.classification as 'inaccuracy' | 'mistake' | 'missed' | 'blunder'] += 1
     }

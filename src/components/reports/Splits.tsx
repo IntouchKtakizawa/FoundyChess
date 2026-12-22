@@ -1,9 +1,6 @@
 import { Card } from '@/components/ui'
-import { NotEnough, ResultBar, TableBox } from './common'
+import { GROUP_MINIMUM as MINIMUM, NotEnough, ResultBar, TableBox } from './common'
 import { percent, type Data } from './model'
-
-/** Finished games for a score, and reviewed games for an accuracy. */
-const MINIMUM = { games: 5, reviews: 3 } as const
 
 /** Results by colour and by time control in one table. */
 export function SplitsCard({ data }: { data: Data }) {

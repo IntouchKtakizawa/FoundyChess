@@ -9,7 +9,7 @@ import { SUMMARY_RULES } from '@/features/analysis/summary'
 import { expectedFor } from '@/features/engine/score'
 import { opponentOf } from '@/features/games/view'
 import { isDue } from '@/features/openings/repertoire'
-import { byTheme, openingFamily, ownGames, PHASE_LABELS, phaseOf, reviewByGame, type Phase } from '@/features/stats/aggregate'
+import { byTheme, openingFamily, ownGames, PHASE_LABELS, phaseOfMove, reviewByGame, type Phase } from '@/features/stats/aggregate'
 import { MINIMUM } from '@/features/stats/insights'
 import { conversion } from '@/features/stats/reports'
 import type { PuzzleAttempt, RepertoireLine, ReviewedMove, StoredGame, StoredReview, TrainingSession } from '@/types'
@@ -123,7 +123,7 @@ const FINDINGS: Record<MistakeKind, string> = {
   'allowed-mate': 'You allow forced mates',
   material: 'You leave material to be taken',
   chance: 'You let the opponent off after a mistake',
-  lead: 'You lose winning positions',
+  lead: 'You let clear leads slip',
 }
 const PUZZLES: Partial<Record<MistakeKind, PlanLink>> = {
   'missed-mate': { label: 'Checkmate puzzles', to: '/puzzles?theme=mate' },
@@ -147,7 +147,7 @@ export function trainingPlan(data: TrainingData, now: number = Date.now()): Trai
     const review = reviews.get(game.id)
     if (!review?.moves.length) return []
     const clock = timeBefore(game, review)
-    return [{ game, review, moves: review.moves.filter((move) => move.side === game.userSide).map((move) => ({ move, phase: phaseOf(move.fenBefore, move.ply), short: shortOfTime(game, clock, move) })) }]
+    return [{ game, review, moves: review.moves.filter((move) => move.side === game.userSide).map((move) => ({ move, phase: phaseOfMove(review, move), short: shortOfTime(clock, move) })) }]
   })
   const enough = played.length >= RECOMMEND.reviewedGames
   const measured = enough ? fromReviews(data, played, reviews, now) : []
@@ -401,7 +401,7 @@ function worstOpening(played: OwnReview[]) {
   const groups = new Map<string, (OwnReview & { expected: number; end: number })[]>()
   for (const item of played) {
     const key = openingKey(item.game)
-    const last = item.review.moves.findLast((move) => phaseOf(move.fenBefore, move.ply) === 'opening')
+    const last = item.review.moves.findLast((move) => phaseOfMove(item.review, move) === 'opening')
     if (key && last) groups.set(key, [...(groups.get(key) ?? []), { ...item, expected: expectedFor(last.score, item.game.userSide!), end: last.ply }])
   }
   return [...groups]

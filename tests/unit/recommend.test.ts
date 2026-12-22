@@ -150,8 +150,12 @@ describe('phase and time trouble', () => {
     expect(clockTimes(storedGame({ pgn: `1. e4 ${clock(58)} Kxx ( 1-0`, plies: 2 }))).toEqual([])
     const review = storedReview({ moves: [fine(), fine({ side: 'b', ply: 2 }), fine({ ply: 3 })] })
     const game = storedGame({ pgn: `1. e4 ${clock(58)} e5 ${clock(57)} 2. d4 ${clock(3)} 1-0`, plies: 3, timeControl: '60+0' })
-    expect([...timeBefore(game, review)!]).toEqual([[1, 60], [3, 58]])
+    expect([...timeBefore(game, review)!.before]).toEqual([[1, 60], [3, 58]])
     expect(timeBefore(game, storedReview({ moves: [fine()] }))).toBeNull()
+    // Half the time after a berserk, so 6 of 30 seconds is not under a tenth; and "minutes" in the tag fit no clock.
+    const berserk = timeBefore({ ...game, pgn: `1. e4 ${clock(30)} e5 ${clock(57)} 2. d4 ${clock(4)} 1-0` }, review)!
+    expect(berserk.start).toBe(30)
+    expect(timeBefore({ ...game, timeControl: '10+0' }, review)).toBeNull()
   })
 })
 

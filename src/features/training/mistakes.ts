@@ -4,7 +4,7 @@ import { isSerious, mateFor } from '@/features/analysis/method'
 import { SUMMARY_RULES } from '@/features/analysis/summary'
 import { expectedFor } from '@/features/engine/score'
 import { BOX_DAYS } from '@/features/openings/repertoire'
-import { openingFamily, phaseOf, reviewByGame, type Phase } from '@/features/stats/aggregate'
+import { openingFamily, phaseOfMove, reviewByGame, type Phase } from '@/features/stats/aggregate'
 import { CLEAR } from '@/features/stats/reports'
 import type { ReviewedMove, StoredGame, StoredReview, TrainingSession } from '@/types'
 import { shortOfTime, timeBefore } from './clocks'
@@ -17,7 +17,7 @@ export const MISTAKE_KINDS: Record<MistakeKind, { label: string; meaning: string
   'missed-mate': { label: 'Missed mates', meaning: 'A forced mate was on the board and the move let it go.' },
   'allowed-mate': { label: 'Allowed mates', meaning: 'The move gave the opponent a forced mate that was not there before.' },
   material: { label: 'Material left to take', meaning: `The move left ${SUMMARY_RULES.hanging} or more pawns of material, net, to be taken.` },
-  chance: { label: 'Missed chances', meaning: 'The opponent had just gone wrong, and the move gave most of it back.' },
+  chance: { label: 'Missed chances', meaning: 'The opponent had just gone wrong, and the move gave part of it back.' },
   lead: { label: 'Lost leads', meaning: `The move took a clearly better position, an expected score of ${CLEAR} or more, below that mark.` },
 }
 export const KIND_IDS = Object.keys(MISTAKE_KINDS) as MistakeKind[]
@@ -71,9 +71,9 @@ export function mistakeExercises(games: readonly StoredGame[], reviews: readonly
         move,
         scoreBefore,
         kinds: kindsOf(move, scoreBefore),
-        phase: phaseOf(move.fenBefore, move.ply),
+        phase: phaseOfMove(review, move),
         opening: openingKey(game),
-        shortOfTime: shortOfTime(game, clock, move),
+        shortOfTime: shortOfTime(clock, move),
       })
     })
   }

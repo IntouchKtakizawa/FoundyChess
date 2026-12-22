@@ -114,6 +114,9 @@ function sideClock(all: readonly RawMove[], side: Side, stages: readonly Control
   let stageEnd = first.moves ?? Infinity
   // Whether the time of the next stage has not shown up on the clock yet.
   let owed = 0
+  let owedSince = 0
+  /** Moves that were short only if the added time was not on the clock yet. */
+  let doubtful: { move: ClockMove; spent: number }[] = []
   let previous: number | null = null
   const moves = own.map((move, index): ClockMove => {
     const { side: _, ...rest } = move
@@ -123,6 +126,7 @@ function sideClock(all: readonly RawMove[], side: Side, stages: readonly Control
       stage = Math.min(stage + 1, stages.length - 1)
       stageEnd = stages[stage]!.moves === null ? Infinity : stageEnd + stages[stage]!.moves!
       owed += stages[stage]!.seconds
+      owedSince = index
     }
     previous = move.after
     // The first move is only the starting point: Lichess does not run the clock for it.
@@ -131,11 +135,27 @@ function sideClock(all: readonly RawMove[], side: Side, stages: readonly Control
     if (spent < -TIME_RULES.tolerance && owed) {
       spent += owed
       owed = 0
+      // The added time shows up only now, which settles the moves before.
+      for (const item of doubtful) item.move.spent = item.spent
+      doubtful = []
+    } else if (owed && index - owedSince <= 1 && spent + owed <= before) {
+      // Either a short think, or one longer than the added time that is already on the clock.
+      const open: ClockMove = { ...rest, before, spent: null }
+      doubtful.push({ move: open, spent: Math.max(0, spent) })
+      return open
     }
     // Still up by more than rounding: someone added time, so the time used is unknown.
     return { ...rest, before, spent: spent < -TIME_RULES.tolerance ? null : Math.max(0, spent) }
   })
   return { start: berserk ? first.seconds / 2 : first.seconds, increment: berserk ? 0 : first.increment, berserk, moves }
+}
+
+/** Both clocks from the moves and the time control. Null when there is no usable control or the clocks do not fit it. */
+export function sideClocks(game: Pick<StoredGame, 'timeControl'>, moves: readonly RawMove[], lichess: boolean): Record<Side, SideClock> | null {
+  const stages = parseControl(game.timeControl)
+  if (!stages) return null
+  const [w, b] = [sideClock(moves, 'w', stages, lichess), sideClock(moves, 'b', stages, lichess)]
+  return w && b ? { w, b } : null
 }
 
 function read(game: StoredGame): GameClocks {
@@ -154,12 +174,11 @@ function read(game: StoredGame): GameClocks {
     const move = Number(fen.split(' ')[5]) || 1
     return { ply: index + 1, move, side, phase: phaseOf(fen, (move - 1) * 2 + (side === 'w' ? 1 : 2)), uci: node.uci, after: node.clock ?? null }
   })
-  const stages = parseControl(game.timeControl)
-  if (!stages) return out('control', termination)
+  if (!parseControl(game.timeControl)) return out('control', termination)
   if (!moves.some((move) => move.after !== null)) return out('none', termination)
   const lichess = game.source === 'lichess' || /lichess\.org/i.test(`${tree.headers.Site ?? ''} ${tree.headers.Link ?? ''}`)
-  const [w, b] = [sideClock(moves, 'w', stages, lichess), sideClock(moves, 'b', stages, lichess)]
-  return w && b ? out('ok', termination, { w, b }) : out('mismatch', termination)
+  const sides = sideClocks(game, moves, lichess)
+  return sides ? out('ok', termination, sides) : out('mismatch', termination)
 }
 
 // Stored games are replaced, never changed in place, so the object itself identifies the version.

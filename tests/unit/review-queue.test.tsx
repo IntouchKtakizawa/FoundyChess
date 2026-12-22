@@ -104,6 +104,52 @@ describe('the review queue', () => {
     expect(await store.load('reviews')).toEqual([])
   })
 
+  it('starts over when the moves were edited during a pause or during the review', async () => {
+    const one = game('a')
+    const store = await filled(one)
+    const { queue, job } = desk()
+    queue.start(store, [one], 'quick')
+    const first = await job(1)
+    first.options.found!.push({} as never)
+    queue.pause()
+    await store.put('games', { ...one, pgn: '1. d4 d5 *', updatedAt: Date.now() })
+    queue.resume()
+    const second = await job(2)
+    expect(second.options.found).toEqual([])
+    expect(second.game.pgn).toBe('1. d4 d5 *')
+    await store.put('games', { ...one, pgn: '1. c4 c5 *', updatedAt: Date.now() })
+    second.finish()
+    const third = await job(3)
+    expect(await store.load('reviews')).toEqual([])
+    expect(third.game.pgn).toBe('1. c4 c5 *')
+    third.finish()
+    await vi.waitFor(() => expect(queue.getState()).toMatchObject({ status: 'finished', saved: 1 }))
+  })
+
+  it('counts a review that was being saved when the queue was paused', async () => {
+    const games = [game('a'), game('b')]
+    const store = await filled(...games)
+    const saving: (() => void)[] = []
+    const slow: Pick<Store, 'load' | 'put'> = {
+      load: (kind) => store.load(kind),
+      put: async (kind, ...records) => {
+        await new Promise<void>((resolve) => saving.push(resolve))
+        await store.put(kind, ...records)
+      },
+    }
+    const { queue, job } = desk()
+    queue.start(slow, games, 'quick')
+    ;(await job(1)).finish()
+    await vi.waitFor(() => expect(saving).toHaveLength(1))
+    queue.pause()
+    queue.resume()
+    saving[0]!()
+    const next = await job(2)
+    expect(next.game.id).toBe('b')
+    expect(queue.getState()).toMatchObject({ saved: 1, skipped: 0 })
+    queue.cancel()
+  })
+
   it('skips games that were deleted or reviewed more deeply while they waited', async () => {
     const games = [game('a'), game('b'), game('c')]
     const store = await filled(...games)

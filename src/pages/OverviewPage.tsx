@@ -54,7 +54,8 @@ export default function OverviewPage() {
       map,
       own,
       analysed: recentAnalyses(games, reviews),
-      trend: accuracyTrend(own, map),
+      // Undated games have no place in the order, so they must not enter the average either.
+      trend: accuracyTrend(own.filter((game) => game.playedAt !== 0), map),
       level: attempts.length ? puzzleProgress(attempts).level : null,
       // A puzzle solved again is still one puzzle.
       solved: new Set(attempts.filter((item) => item.solved).map((item) => item.puzzleId)).size,

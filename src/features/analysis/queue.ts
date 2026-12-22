@@ -52,12 +52,16 @@ export class ReviewQueue {
   private state = IDLE
   private store: Pick<Store, 'load' | 'put'> | null = null
   private pending: StoredGame[] = []
-  /** Evaluations of the game in work. They survive a pause. */
+  /** Evaluations of the game in work. They survive a pause, but not a change of its moves. */
   private found: PositionEval[] = []
+  /** The game text `found` belongs to. */
+  private foundFor: string | null = null
   private doneInCurrent = 0
   private controller: AbortController | null = null
   private timed = { ms: 0, positions: 0 }
   private engineFailures = 0
+  /** The loop in work. A halted one may still be saving its last review. */
+  private working: Promise<void> | null = null
 
   constructor(load: () => Promise<ReviewStored>, now: () => number = () => performance.now()) {
     this.load = load
@@ -80,7 +84,7 @@ export class ReviewQueue {
     this.timed = { ms: 0, positions: 0 }
     this.engineFailures = 0
     this.publish({ ...IDLE, status: 'running', preset, total: games.length })
-    void this.work()
+    this.run()
   }
 
   pause(): void {
@@ -93,7 +97,7 @@ export class ReviewQueue {
     if (this.state.status !== 'paused') return
     this.engineFailures = 0
     this.publish({ status: 'running', problem: null })
-    void this.work()
+    this.run()
   }
 
   /** Stops for good and forgets the games that are left. Finished reviews stay saved. */
@@ -107,7 +111,17 @@ export class ReviewQueue {
 
   private leaveGame(): void {
     this.found = []
+    this.foundFor = null
     this.doneInCurrent = 0
+  }
+
+  /** One loop at a time: a new one waits until a halted one has saved what it was saving. */
+  private run(): void {
+    const next = () => (this.state.status === 'running' ? this.work() : undefined)
+    const task: Promise<void> = (this.working ? this.working.then(next) : this.work()).finally(() => {
+      if (this.working === task) this.working = null
+    })
+    this.working = task
   }
 
   private halt(): void {
@@ -121,13 +135,15 @@ export class ReviewQueue {
     const { signal } = controller
     const store = this.store!
     const { preset } = this.state
-    while (this.pending.length) {
-      const listed = this.pending[0]!
+    const { pending } = this
+    while (pending.length) {
+      const listed = pending[0]!
       const label = gameLabel(listed)
       this.publish({ current: { gameId: listed.id, label, progress: this.doneInCurrent / (listed.plies + 1) }, remainingMs: this.estimate() })
       try {
         const review = await this.reviewNext(store, listed, preset, signal)
-        if (signal.aborted) return
+        // Cancelled, or nothing was saved before the pause.
+        if (this.pending !== pending || (signal.aborted && !review)) return
         this.engineFailures = 0
         this.publish(review ? { saved: this.state.saved + 1 } : { skipped: this.state.skipped + 1 })
       } catch (error) {
@@ -135,8 +151,10 @@ export class ReviewQueue {
         this.publish({ failures: [...this.state.failures, { gameId: listed.id, label, message: errorMessage(error, 'The review could not be finished.') }] })
         this.engineFailures = error instanceof Error && error.name === 'EngineError' ? this.engineFailures + 1 : 0
       }
-      this.pending.shift()
+      pending.shift()
       this.leaveGame()
+      // Paused while the review was being saved. The next loop goes on from here.
+      if (signal.aborted && pending.length) return this.publish({ current: null })
       if (this.engineFailures >= MAX_ENGINE_FAILURES && this.pending.length) {
         this.controller = null
         return this.publish({ status: 'paused', current: null, waiting: false, problem: 'Stockfish failed several times in a row, so the reviews were paused. Reload the page if this happens again.' })
@@ -154,12 +172,24 @@ export class ReviewQueue {
       const game = games.find((item) => item.id === listed.id)
       return game && needsReview(game, reviews.find((item) => item.gameId === game.id), preset) ? game : null
     }
-    const game = await wanted()
-    if (!game || signal.aborted) return null
-    const review = await (await this.load())(game, preset, { by: 'queue', signal, found: this.found, ...this.clock(signal) })
-    if (signal.aborted || !(await wanted()) || signal.aborted) return null
-    await store.put('reviews', review)
-    return review
+    let game = await wanted()
+    while (game && !signal.aborted) {
+      // The moves may have been edited during a pause. Evaluations of other moves are worthless then.
+      if (this.foundFor !== game.pgn) {
+        this.leaveGame()
+        this.foundFor = game.pgn
+      }
+      const review = await (await this.load())(game, preset, { by: 'queue', signal, found: this.found, ...this.clock(signal) })
+      if (signal.aborted) return null
+      const latest = await wanted()
+      if (!latest || signal.aborted) return null
+      if (latest.pgn === game.pgn) {
+        await store.put('reviews', review)
+        return review
+      }
+      game = latest
+    }
+    return null
   }
 
   /** Times only what the engines did for this queue: no pauses, and no waiting for other reviews. */

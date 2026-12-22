@@ -247,12 +247,20 @@ function GameLibrary({
       updatedAt: Date.now(),
       deleted: true,
     });
+    const undo = async () => {
+      const updatedAt = Date.now();
+      await store.put("games", ...items.map((game) => ({ ...game, updatedAt })));
+      await store.put("reviews", ...theirs.map((review) => ({ ...review, updatedAt })));
+    };
+    const failed = (error: unknown) => notify(errorMessage(error), { tone: "error" });
     try {
+      // Reviews first: if the second write fails, no game is gone without a way back.
       // One write for all of them, so that the page is not drawn again after each.
-      await store.put("games", ...(items.map(gone) as StoredGame[]));
       await store.put("reviews", ...(theirs.map(gone) as StoredReview[]));
+      await store.put("games", ...(items.map(gone) as StoredGame[]));
     } catch (error) {
-      return notify(errorMessage(error), { tone: "error" });
+      failed(error);
+      return void undo().catch(failed);
     }
     select([...ids], false);
     notify(
@@ -260,11 +268,7 @@ function GameLibrary({
       {
         action: {
           label: "Undo",
-          run: () => {
-            const updatedAt = Date.now();
-            void store.put("games", ...items.map((game) => ({ ...game, updatedAt })));
-            void store.put("reviews", ...theirs.map((review) => ({ ...review, updatedAt })));
-          },
+          run: () => void undo().catch(failed),
         },
       },
     );
@@ -429,6 +433,9 @@ function GameLibrary({
                   onClick={() => void sync.run()}
                 >
                   Get new games{wait ? ` (${wait} s)` : ""}
+                  <span className="max-w-40 truncate font-normal text-muted">
+                    {[...new Set(Object.values(accounts))].join(", ")}
+                  </span>
                 </Button>
               ))}
           </div>

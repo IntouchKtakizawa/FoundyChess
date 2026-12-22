@@ -12,23 +12,28 @@ const some = (count: number, prefix: string, daysAgo: number, change?: (index: n
 
 describe('form over a period', () => {
   it('compares score and accuracy with the period before', () => {
-    // Now: 4 wins and a loss, 80%. Before: 2 wins and 3 losses, 40%.
-    const games = [...some(5, 'n', 3, (index) => ({ result: index ? '1-0' : '0-1' })), ...some(5, 'b', 40, (index) => ({ result: index < 2 ? '1-0' : '0-1' })), played('old', 400)]
+    // Now: 8 wins and 2 losses, 80%. Before: 2 wins and 8 losses, 20%.
+    const games = [...some(10, 'n', 3, (index) => ({ result: index > 1 ? '1-0' : '0-1' })), ...some(10, 'b', 40, (index) => ({ result: index < 2 ? '1-0' : '0-1' })), played('old', 400)]
     const reviews = reviewByGame(games.map((game) => storedReview({ id: game.id, gameId: game.id, whiteAccuracy: game.id.startsWith('n') ? 90 : 84.5 })))
     const form = recentForm(ownGames(games), reviews, 30, NOW)
-    expect(form.now.results).toMatchObject({ games: 5, score: 0.8 })
-    expect(form.before.results).toMatchObject({ games: 5, score: 0.4 })
-    expect(form.scoreChange).toBeCloseTo(0.4)
-    expect(form.accuracyChange).toBeCloseTo(5.5)
-    expect(form.all.results.games).toBe(11)
+    expect(form.now.results).toMatchObject({ games: 10, score: 0.8 })
+    expect(form.before.results).toMatchObject({ games: 10, score: 0.2 })
+    expect(form.scoreChange).toEqual({ change: expect.closeTo(0.6), verdict: 'better' })
+    expect(form.accuracyChange).toEqual({ change: expect.closeTo(5.5), verdict: 'better' })
+    expect(form.all.results.games).toBe(21)
   })
 
   it('shows no change below the minimum, and ignores unfinished games in the score', () => {
     const games = [...some(5, 'n', 3), ...some(4, 'b', 40), played('open', 40, { result: '*' })]
     const form = recentForm(games, new Map(), 30, NOW)
     expect(form.before.results.games).toBe(4)
-    expect(form.scoreChange).toBeNull()
+    expect(form.scoreChange.verdict).toBe('few')
     expect(form.now.accuracy).toEqual({ value: null, games: 0 })
+  })
+
+  it('calls a small difference chance, as Reports does', () => {
+    const games = [...some(10, 'n', 3, (index) => ({ result: index < 6 ? '1-0' : '0-1' })), ...some(10, 'b', 40, (index) => ({ result: index < 4 ? '1-0' : '0-1' }))]
+    expect(recentForm(games, new Map(), 30, NOW).scoreChange).toEqual({ change: expect.closeTo(0.2), verdict: 'chance' })
   })
 
   it('counts undated games only under all games', () => {

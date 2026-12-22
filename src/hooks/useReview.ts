@@ -6,7 +6,7 @@ import type { ReviewDepth, StoredReview } from '@/types'
 
 /** Runs one review at a time and stops it when the page is left. The review queue waits for it. */
 export function useReview() {
-  const [progress, setProgress] = useState<number | null>(null)
+  const [work, setWork] = useState<{ gameId: string; progress: number } | null>(null)
   const controller = useRef<AbortController | null>(null)
 
   useEffect(() => () => controller.current?.abort(), [])
@@ -15,11 +15,11 @@ export function useReview() {
     controller.current?.abort()
     const own = new AbortController()
     controller.current = own
-    setProgress(0)
+    setWork({ gameId, progress: 0 })
     try {
       return await runReview(
         { gameId, startFen, moves, preset },
-        { by: 'user', signal: own.signal, onProgress: (done, total) => !own.signal.aborted && setProgress(done / total) },
+        { by: 'user', signal: own.signal, onProgress: (done, total) => !own.signal.aborted && setWork({ gameId, progress: done / total }) },
       )
     } catch (error) {
       if (error instanceof SearchCancelled) return null
@@ -27,10 +27,10 @@ export function useReview() {
     } finally {
       if (controller.current === own) {
         controller.current = null
-        setProgress(null)
+        setWork(null)
       }
     }
   }, [])
 
-  return { progress, run, cancel: useCallback(() => controller.current?.abort(), []) }
+  return { work, run, cancel: useCallback(() => controller.current?.abort(), []) }
 }

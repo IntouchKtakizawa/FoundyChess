@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endingOf, factsOf, libraryLink, matches, parseQuery, parseRange, PRESETS, rangeFields, rangeValue, readSort, readView, removeWord, setTerm, sortFacts, sortKey, SYNTAX, termValue, viewParams } from '@/features/games/filter'
+import { addWord, endingOf, factsOf, libraryLink, matches, parseQuery, parseRange, PRESETS, rangeFields, rangeValue, readSort, readView, removeWord, setTerm, sortFacts, sortKey, SYNTAX, termValue, viewParams } from '@/features/games/filter'
 import type { StoredGame, StoredReview } from '@/types'
 import { reviewedMove, storedGame, storedReview } from '../helpers'
 
@@ -108,6 +108,13 @@ describe('ending of a game', () => {
     expect(ending(null, '1/2-1/2')).toBe('draw')
     expect(ending('Rules infraction')).toBe('other')
   })
+  it('does not take a word inside a player name for the ending', () => {
+    const won = (white: string, how: string) => endingOf({ white, black: 'Ben', result: '1-0', pgn: `[Termination "${white} won ${how}"]\n\n1. e4 e5 1-0` })
+    expect(won('Abandoner99', 'by resignation')).toBe('resignation')
+    expect(won('time-lord', 'by resignation')).toBe('resignation')
+    expect(won('time-lord', 'on time')).toBe('time')
+  })
+
   it('does not guess a resignation', () => {
     expect(ending('Normal')).toBe('normal')
     expect(ending(null)).toBeNull()
@@ -131,6 +138,17 @@ describe('editing the search text', () => {
     expect(termValue('-speed:blitz', 'speed')).toBe('')
     expect(removeWord('a vs:"Ben B" c', 'vs:"Ben B"')).toBe('a c')
   })
+  it('keeps both fields while the second number is being typed', () => {
+    let text = 'opp:>=1800'
+    for (const typed of ['2', '20', '200', '2000']) text = setTerm(text, 'opp', rangeValue(rangeFields(termValue(text, 'opp')).min, typed))
+    expect(text).toBe('opp:1800..2000')
+  })
+
+  it('closes a quote that was left open before adding a term', () => {
+    expect(setTerm('vs:"Anna', 'speed', 'blitz')).toBe('vs:"Anna" speed:blitz')
+    expect(addWord('vs:"Anna B', 'has:review')).toBe('vs:"Anna B" has:review')
+  })
+
   it('turns two fields into a range and back', () => {
     for (const [min, max] of [['60', '70'], ['60', ''], ['', '70'], ['', '']] as const) expect(rangeFields(rangeValue(min, max))).toEqual({ min, max })
     expect(rangeFields('<70')).toEqual({ min: '', max: '70' })

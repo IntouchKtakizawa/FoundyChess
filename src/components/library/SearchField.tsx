@@ -1,7 +1,7 @@
 import { CircleHelp, Search, X } from "lucide-react";
 import { useId, useState } from "react";
 import { IconButton } from "@/components/ui";
-import { removeWord, SYNTAX, type Query } from "@/features/games/filter";
+import { addWord, removeWord, SYNTAX, type Query } from "@/features/games/filter";
 
 /** The search text itself, with its syntax one click away. */
 export function SearchField({
@@ -63,7 +63,7 @@ export function SearchField({
                 <dt>
                   <button
                     type="button"
-                    onClick={() => onChange(`${value.trim()} ${example}`.trim())}
+                    onClick={() => onChange(addWord(value, example))}
                     className="min-h-6 rounded font-mono text-[0.75rem] [font-variant-ligatures:none] text-accent-text hover:underline pointer-coarse:min-h-11"
                   >
                     {example}

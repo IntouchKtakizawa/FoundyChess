@@ -17,6 +17,7 @@ interface LichessGame {
   speed: string
   rated?: boolean
   createdAt?: number
+  lastMoveAt?: number
   players: { white: LichessPlayer; black: LichessPlayer }
   pgn?: string
 }
@@ -140,6 +141,8 @@ export interface LichessOptions {
   filters?: LichessFilters
   before?: number
   oldestFirst?: boolean
+  /** Leaves out games whose last move was made before this time. */
+  endedAfter?: number
   /** Called with the games of each piece of the reply, as soon as they are read. */
   onPart?: (part: LichessPart) => void
   signal?: AbortSignal
@@ -171,7 +174,7 @@ const PART_EVERY = 300
  * "no such player".
  */
 export async function fetchLichessGames(username: string, options: LichessOptions): Promise<LichessPage> {
-  const { max, token, filters = {}, before, oldestFirst = false, onPart, signal, fetcher } = options
+  const { max, token, filters = {}, before, oldestFirst = false, endedAfter = 0, onPart, signal, fetcher } = options
   const query = new URLSearchParams({ max: String(max), pgnInJson: 'true', clocks: 'true', opening: 'true', sort: oldestFirst ? 'dateAsc' : 'dateDesc' })
   const perfType = filters.speed && PERF_TYPES[filters.speed]
   if (perfType) query.set('perfType', perfType)
@@ -214,6 +217,7 @@ export async function fetchLichessGames(username: string, options: LichessOption
             const game = JSON.parse(line) as LichessGame
             // Every row moves the cursor, also one that is left out.
             if (game.createdAt) edge = game.createdAt
+            if (game.lastMoveAt !== undefined && game.lastMoveAt < endedAfter) continue
             if (!game.pgn || (game.variant !== 'standard' && game.variant !== 'fromPosition')) skipped += 1
             else {
               const speed = SPEEDS[game.speed]

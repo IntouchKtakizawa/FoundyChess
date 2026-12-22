@@ -37,11 +37,10 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
     const before = previousPeriod(chosen, now)
     if (!before) return null
     const selection = toStatsFilter(chosen, now)
-    return {
-      before,
-      current: periodStats(ownGames(games, selection), data.map),
-      previous: periodStats(ownGames(games, { ...selection, from: before.from, to: before.to }), data.map),
-    }
+    const latest = ownGames(games, selection)
+    const earlier = ownGames(games, { ...selection, from: before.from, to: before.to })
+    const kinds = new Set([...latest, ...earlier].flatMap((game) => data.map.get(game.id) ?? []).map((review) => `${review.depth}|${review.methodVersion}`))
+    return { before, current: periodStats(latest, data.map), previous: periodStats(earlier, data.map), mixed: kinds.size > 1 }
   }, [chosen, data.map, games, now])
 
   if (!rows) {
@@ -55,7 +54,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
     )
   }
 
-  const { before, current, previous } = rows
+  const { before, current, previous, mixed } = rows
   const percent = (value: number) => `${(value * 100).toFixed(1)}%`
   const lines: { label: string; key: 'score' | 'accuracy' | 'errors' | 'gap'; good?: 'up' | 'down'; show: (value: number) => string; delta: (value: number) => string; unit: string }[] = [
     { label: 'Score', key: 'score', good: 'up', show: percent, delta: (value) => `${signed(value * 100, 1)} pts`, unit: 'finished' },
@@ -111,6 +110,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
         </tbody>
       </TableBox>
       <p className="mt-2 text-[0.8125rem] text-muted">
+        {mixed && 'The reviews behind these periods differ in depth or method, which alone can move accuracy and errors a little. '}
         Before: {formatDate(before.from)} to {formatDate(before.to)}.{filter.period === 0 && ' All time has no earlier period, so choose another period above to compare that one.'}
       </p>
       <Method>
@@ -118,7 +118,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
           Both periods use the same filters and have the same length. A value needs at least {PROGRESS_MINIMUM.games} finished games for the score, {PROGRESS_MINIMUM.reviews} reviewed games for accuracy, and {PROGRESS_MINIMUM.moves} of your reviewed moves
           from {PROGRESS_MINIMUM.reviews} games for errors.
         </p>
-        <p>“Within chance” means the change is smaller than 1.96 standard errors, a size that luck alone produces in about 19 of 20 such comparisons. A real change does not say what caused it.</p>
+        <p>“Within chance” means the change is no larger than luck alone produces in about 19 of 20 such comparisons (Welch’s t-test). With four measures side by side, one of them passes that mark by luck now and then. A real change does not say what caused it.</p>
         <p>Errors are inaccuracies, mistakes, missed opportunities and blunders. {!pool && 'An average opponent rating is shown only when the games come from one site and one time control. Filter by both to see it.'}</p>
       </Method>
     </Card>

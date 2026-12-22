@@ -1,7 +1,7 @@
 import { isError } from '@/features/analysis/method'
 import { SOURCE_LABELS, SPEED_LABELS, userResult } from '@/features/chess/library'
 import { expectedFor } from '@/features/engine/score'
-import { userAccuracy } from '@/features/stats/aggregate'
+import { userAccuracy, plyOffset } from '@/features/stats/aggregate'
 import { CLEAR } from '@/features/stats/reports'
 import type { GameSource, MoveClass, Side, Speed, StoredGame, StoredReview } from '@/types'
 import { moveCount, opponentOf, userRating } from './view'
@@ -63,9 +63,10 @@ function endsInMate(pgn: string): boolean {
  * Lichess writes "Normal" for mate, resignation and agreed draws alike, so without a mate on the
  * board that is all this says.
  */
-export function endingOf(game: Pick<StoredGame, 'pgn' | 'result'>): Ending | null {
+export function endingOf(game: Pick<StoredGame, 'pgn' | 'result'> & Partial<Pick<StoredGame, 'white' | 'black'>>): Ending | null {
   if (game.result === '*') return null
-  const tag = terminationTag(game.pgn)
+  // Chess.com names the winner in the tag, and a name can hold words such as "abandon" or "time".
+  const tag = [game.white, game.black].reduce<string | null>((text, name) => (text && name ? text.replaceAll(name, ' ').trim() : text), terminationTag(game.pgn) ?? null)
   if (tag && /abandon/i.test(tag)) return 'abandoned'
   if (tag && /\btime\b|timeout/i.test(tag)) return 'time'
   if (endsInMate(game.pgn)) return 'mate'
@@ -85,9 +86,10 @@ function makeFacts(game: StoredGame, review: StoredReview | undefined): GameFact
     classes = {}
     errors = 0
     let clear = false
+    const offset = plyOffset(review)
     for (const move of review.moves) {
       // The same definition of "clearly better" as the conversion figures in Statistics.
-      if (move.ply > 20 && expectedFor(move.score, game.userSide) >= CLEAR) clear = true
+      if (move.ply + offset > 20 && expectedFor(move.score, game.userSide) >= CLEAR) clear = true
       if (move.side !== game.userSide) continue
       classes[move.classification] = (classes[move.classification] ?? 0) + 1
       if (isError(move.classification)) errors += 1
@@ -380,11 +382,17 @@ export function termValue(text: string, key: string): string {
   return raw ? raw.slice(raw.indexOf(':') + 1).replace(/^"|"$/g, '') : ''
 }
 
+/** The words of a text, with a quote that was left open closed: it would swallow whatever comes after it. */
+const closedWords = (text: string) => wordsOf(text).map((word) => (/^-?(?:[a-z]+:)?"[^"]*$/i.test(word) ? `${word}"` : word))
+
+/** Adds a word at the end. */
+export const addWord = (text: string, word: string): string => [...closedWords(text), word].join(' ')
+
 /** Sets, replaces or (with an empty value) removes one typed term. The rest of the text stays. */
 export function setTerm(text: string, key: string, value: string): string {
   const clean = value.replace(/"/g, '').trim()
   const next = clean ? `${key}:${/\s/.test(clean) ? `"${clean}"` : clean}` : null
-  const words = wordsOf(text)
+  const words = closedWords(text)
   const at = words.findIndex((word) => keyOf(word) === key)
   const rest = words.filter((word) => keyOf(word) !== key)
   if (next) rest.splice(at < 0 ? rest.length : Math.min(at, rest.length), 0, next)
@@ -406,6 +414,9 @@ export function rangeValue(min: string, max: string): string {
 
 /** The two fields for a range value. "<70" and "<=70" both show 70; the text keeps the difference. */
 export function rangeFields(value: string): { min: string; max: string } {
+  // Read as written: while "2000" is being typed after "1800", the text says "1800..2".
+  const span = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/.exec(value)
+  if (span) return { min: span[1]!, max: span[2]! }
   const range = parseRange(value)
   return { min: range?.min === undefined ? '' : String(range.min), max: range?.max === undefined ? '' : String(range.max) }
 }

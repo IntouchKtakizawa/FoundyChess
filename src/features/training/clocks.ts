@@ -1,9 +1,8 @@
 import { parsePgn } from '@/features/chess/pgn'
 import { mainline } from '@/features/chess/tree'
+import { phaseOfMove, plyOffset } from '@/features/stats/aggregate'
+import { sideClocks, TIME_RULES } from '@/features/stats/time'
 import type { ReviewedMove, StoredGame, StoredReview } from '@/types'
-
-/** A player is short of time below this share of the starting time. Reports uses the same tenth. */
-export const LOW_CLOCK_SHARE = 0.1
 
 const CLOCK = /\[%clk\s+(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)\]/g
 const cache = new WeakMap<StoredGame, (number | undefined)[]>()
@@ -33,26 +32,35 @@ export function clockTimes(game: StoredGame): (number | undefined)[] {
   return times
 }
 
-/** Seconds on the player's clock when they had to choose each of their moves, by ply. Null when the game cannot tell. */
-export function timeBefore(game: StoredGame, review: StoredReview): Map<number, number> | null {
-  const base = Number(/^(\d+)(?:\+\d+)?$/.exec(game.timeControl ?? '')?.[1])
+/** The player's clock during a reviewed game, by the same rules as Reports. Null when the game cannot tell. */
+export interface ReviewClock {
+  /** Seconds at the start. Half of the time control after a berserk. */
+  start: number
+  /** Seconds left when the player had to choose each of their moves, by ply. */
+  before: Map<number, number>
+}
+
+export function timeBefore(game: StoredGame, review: StoredReview): ReviewClock | null {
   const times = clockTimes(game)
-  if (!base || !game.userSide || times.length !== review.moves.length) return null
-  const left = new Map<number, number>()
-  let previous: number | undefined = base
-  let seen = false
-  review.moves.forEach((move, index) => {
-    if (move.side !== game.userSide) return
-    if (previous !== undefined) left.set(move.ply, previous)
-    previous = times[index]
-    seen ||= previous !== undefined
+  if (!game.userSide || times.length !== review.moves.length) return null
+  const offset = plyOffset(review)
+  const sides = sideClocks(
+    game,
+    review.moves.map((move, index) => ({ ply: move.ply, move: Math.ceil((move.ply + offset) / 2), side: move.side, phase: phaseOfMove(review, move), uci: move.uci, after: times[index] ?? null })),
+    game.source === 'lichess' || /lichess\.org/i.test(game.pgn),
+  )
+  const own = sides?.[game.userSide]
+  if (!own?.moves.some((move) => move.after !== null)) return null
+  const before = new Map<number, number>()
+  own.moves.forEach((move, index) => {
+    const left = index ? move.before : own.start
+    if (left !== null) before.set(move.ply, left)
   })
-  return seen ? left : null
+  return { start: own.start, before }
 }
 
 /** Whether the player was short of time when choosing a move. Null when unknown. */
-export function shortOfTime(game: StoredGame, before: Map<number, number> | null, move: Pick<ReviewedMove, 'ply'>): boolean | null {
-  const left = before?.get(move.ply)
-  if (left === undefined) return null
-  return left < Number.parseInt(game.timeControl!, 10) * LOW_CLOCK_SHARE
+export function shortOfTime(clock: ReviewClock | null, move: Pick<ReviewedMove, 'ply'>): boolean | null {
+  const left = clock?.before.get(move.ply)
+  return left === undefined ? null : left < clock!.start * TIME_RULES.trouble
 }

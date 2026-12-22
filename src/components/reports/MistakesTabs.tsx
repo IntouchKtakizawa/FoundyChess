@@ -18,8 +18,9 @@ const SEVERITY = [
 function PhaseCard({ data }: { data: Data }) {
   const rate = (row: Data['phases'][number], key: (typeof SEVERITY)[number]['key']) => (row[key] / row.moves) * 100
   const total = (row: Data['phases'][number]) => SEVERITY.reduce((sum, item) => sum + rate(row, item.key), 0)
-  const scale = Math.max(1, ...data.phases.map(total))
-  const measured = data.phases.filter((row) => row.moves >= INSIGHT_MINIMUM.phaseMoves)
+  const enough = (row: Data['phases'][number]) => row.moves >= INSIGHT_MINIMUM.phaseMoves
+  const measured = data.phases.filter(enough)
+  const scale = Math.max(1, ...measured.map(total))
   const worst = [...measured].sort((a, b) => total(b) - total(a))[0]
   return (
     <Card title="Mistakes per 100 moves">
@@ -38,17 +39,18 @@ function PhaseCard({ data }: { data: Data }) {
                 <div className="mb-1.5 flex items-baseline justify-between text-sm">
                   <span className="font-semibold">{PHASE_LABELS[row.phase]}</span>
                   <span className="text-muted tabular-nums">
-                    {total(row).toFixed(1)} · {plural(row.moves, 'move')}
+                    {enough(row) ? total(row).toFixed(1) : '–'} · {plural(row.moves, 'move')}
                   </span>
                 </div>
                 <div aria-hidden className="h-3.5 overflow-hidden rounded bg-well">
-                  <div className="flex h-full gap-0.5" style={{ width: `${(total(row) / scale) * 100}%` }}>
+                  <div className="flex h-full gap-0.5" style={{ width: enough(row) ? `${(total(row) / scale) * 100}%` : 0 }}>
                     {SEVERITY.map((item) => rate(row, item.key) > 0 && <span key={item.key} className="h-full" style={{ flexGrow: rate(row, item.key), flexBasis: 0, background: item.color }} />)}
                   </div>
                 </div>
               </li>
             ))}
           </ul>
+          {measured.length < data.phases.length && <p className="mt-3 text-[0.8125rem] text-muted">A rate needs {INSIGHT_MINIMUM.phaseMoves} of your reviewed moves in the phase.</p>}
           <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
             {SEVERITY.map((item) => (
               <span key={item.key} className="flex items-center gap-1.5">
@@ -80,14 +82,16 @@ function PhaseCard({ data }: { data: Data }) {
 
 function QualityCard({ data }: { data: Data }) {
   const total = Object.values(data.classes).reduce((sum, value) => sum + (value ?? 0), 0)
+  // Book moves were not worked out at the board, so they count neither for nor against.
+  const decided = total - (data.classes.book ?? 0)
   const strong = (data.classes.brilliant ?? 0) + (data.classes.great ?? 0) + (data.classes.best ?? 0)
   return (
     <Card title="Your moves by quality">
       {total ? (
         <>
           <dl className="mb-4 grid grid-cols-2 gap-4">
-            <Figure label="Best or better" value={percent(strong / total)} tone="pos" note={`${strong.toLocaleString('en')} of ${total.toLocaleString('en')} moves`} />
-            <Figure label="Blunders" value={String(data.classes.blunder ?? 0)} tone={data.classes.blunder ? 'neg' : undefined} note={`${percent((data.classes.blunder ?? 0) / total)} of moves`} />
+            <Figure label="Best or better" value={percent(decided ? strong / decided : null)} tone="pos" note={`${strong.toLocaleString('en')} of ${decided.toLocaleString('en')} moves after the book`} />
+            <Figure label="Blunders" value={String(data.classes.blunder ?? 0)} tone={data.classes.blunder ? 'neg' : undefined} note={`${percent(decided ? (data.classes.blunder ?? 0) / decided : null)} of moves after the book`} />
           </dl>
           <ul className="space-y-2" data-testid="move-classes">
             {CLASS_ORDER.filter((name) => data.classes[name]).map((name) => (
@@ -112,7 +116,9 @@ export function BlundersTab({ data }: { data: Data }) {
 }
 
 export function TacticsTab({ data }: { data: Data }) {
-  const weakest = data.themes[0]
+  const ranked = data.themes.filter((row) => row.attempts >= INSIGHT_MINIMUM.themeAttempts)
+  const rest = data.themes.filter((row) => row.attempts < INSIGHT_MINIMUM.themeAttempts)
+  const weakest = ranked[0]
   const known = weakest && PUZZLE_THEMES.some((theme) => theme.id === weakest.id)
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
@@ -121,17 +127,18 @@ export function TacticsTab({ data }: { data: Data }) {
         {data.themes.length ? (
           <>
             <ul className="space-y-3" data-testid="theme-rates">
-              {data.themes.map((row) => (
+              {[...ranked, ...rest].map((row) => (
                 <MeterRow
                   key={row.id}
                   cols="grid-cols-[8rem_minmax(0,1fr)_6.5rem]"
                   label={row.label}
-                  share={row.rate}
+                  share={ranked.includes(row) ? row.rate : 0}
                   color={'var(--accent)'}
-                  value={`${percent(row.rate)} of ${row.attempts}`}
+                  value={ranked.includes(row) ? `${percent(row.rate)} of ${row.attempts}` : `${row.solved} of ${row.attempts}`}
                 />
               ))}
             </ul>
+            {rest.length > 0 && <p className="mt-3 text-[0.8125rem] text-muted">Themes with fewer than {INSIGHT_MINIMUM.themeAttempts} first tries are listed last and not ranked.</p>}
             {weakest && known && (
               <Link to={`/puzzles?theme=${encodeURIComponent(weakest.id)}`} className={buttonClass('primary', 'md', 'mt-5')}>
                 Practise {weakest.label}

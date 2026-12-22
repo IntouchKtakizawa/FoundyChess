@@ -79,6 +79,14 @@ describe('time spent on a move', () => {
   it('adds the bonus on the last move of the stage too', () => {
     expect(spent(game(knights([95, 145, 130], [90, 90]), { timeControl: '2/100:60' }))).toEqual([null, 10, 15])
   })
+  it('leaves out a think that may include the time added at the control', () => {
+    // 20 minutes used on move 3, then 15 minutes added: the clock shows 20:00 after 25:00.
+    const item = storedGame({ timeControl: '3/5400:900', plies: 6, pgn: '1. e4 {[%clk 1:00:00]} e5 {[%clk 1:00:00]} 2. Nf3 {[%clk 0:25:00]} Nc6 {[%clk 0:59:00]} 3. Bb5 {[%clk 0:20:00]} a6 {[%clk 1:13:00]} 1-0' })
+    const { w, b } = gameClocks(item).sides!
+    expect(w.moves.map((move) => move.spent)).toEqual([null, 2100, null])
+    expect(b.moves.map((move) => move.spent)).toEqual([null, 60, 60])
+  })
+
   it('halves the start and drops the increment after a Lichess berserk', () => {
     const item = game(knights([90, 80], [180, 180]), { source: 'lichess', timeControl: '180+2' })
     expect(ownClock(gameClocks(item))).toMatchObject({ start: 90, increment: 0, berserk: true })

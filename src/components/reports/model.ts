@@ -17,6 +17,7 @@ import {
   type StatsFilter,
 } from '@/features/stats/aggregate'
 import { activity, bySide, conversion, ratingSeries } from '@/features/stats/reports'
+import { OPENING_RULES } from '@/features/stats/openings'
 import type { MoveClass, PuzzleAttempt, StoredGame, StoredReview } from '@/types'
 
 export const TABS = [
@@ -32,7 +33,7 @@ export const TABS = [
 ] as const
 export type TabId = (typeof TABS)[number]['value']
 
-export const CLASS_ORDER: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'missed', 'blunder']
+export const CLASS_ORDER: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'missed', 'blunder']
 
 export const percent = (value: number | null) => (value === null ? '–' : `${Math.round(value * 100)}%`)
 
@@ -64,12 +65,13 @@ export function buildReport(
     classes: classCounts(own, map),
     themes: byTheme(tries),
     puzzles: rated.map((attempt, index) => ({ index: index + 1, level: attempt.levelAfter, at: attempt.attemptedAt, rating: attempt.puzzleRating })),
-    solved: rated.filter((attempt) => attempt.solved).length,
+    solved: rated.filter((attempt) => attempt.solved && !attempt.usedHint).length,
     level: puzzleProgress(attempts).level,
     ratings: importedRatings(own),
     series: ratingSeries(own, speed),
     sides: bySide(own, map),
-    weeks: activity(own, 18, to ?? Date.now()),
+    // The calendar has its own 18 weeks, so only the other filters apply to it.
+    weeks: activity(ownGames(games, { ...filter, from: null }), 18, to ?? Date.now()),
     strip: recentResults(own),
     conversion: conversion(own, map),
   }
@@ -85,7 +87,7 @@ export interface Insight {
 }
 
 /** Smallest samples behind a statement. Below them a pattern is more likely to be chance, so nothing is said. */
-export const INSIGHT_MINIMUM = { sideGames: 10, openingGames: 6, phaseMoves: 60, winningGames: 8, themeAttempts: 8 } as const
+export const INSIGHT_MINIMUM = { sideGames: 10, openingGames: OPENING_RULES.minVerdict, phaseMoves: 60, winningGames: 8, themeAttempts: 8 } as const
 
 /**
  * Plain statements that restate numbers already on the page. Each one needs a minimum sample
@@ -112,7 +114,7 @@ export function insightsFor(data: Data): Insight[] {
   // One measured phase, or two that are close, is no pattern.
   if (phase && next && serious(phase) > 0 && serious(phase) >= serious(next) * 1.2) {
     const rate = serious(phase)
-    out.push({ id: 'phase', tone: 'neg', title: `Errors are most frequent in the ${phase.phase}`, body: `${rate.toFixed(1)} mistakes, missed chances and blunders per 100 moves there, from ${phase.moves.toLocaleString('en')} reviewed moves. Next is the ${next.phase} with ${serious(next).toFixed(1)}.` })
+    out.push({ id: 'phase', tone: 'neg', title: `Serious errors are most frequent in the ${phase.phase}`, body: `${rate.toFixed(1)} mistakes, missed chances and blunders per 100 moves there, from ${phase.moves.toLocaleString('en')} reviewed moves. Next is the ${next.phase} with ${serious(next).toFixed(1)}.` })
   }
   const { winning } = data.conversion
   if (winning.games >= INSIGHT_MINIMUM.winningGames) {

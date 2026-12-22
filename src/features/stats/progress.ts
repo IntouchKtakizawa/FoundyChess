@@ -16,8 +16,14 @@ export const PROGRESS_MINIMUM = {
   moves: 100,
 } as const
 
-/** A difference is called real when it is larger than this many standard errors: about 1 chance in 20 of being luck. */
-export const CHANCE_LIMIT = 1.96
+/**
+ * A difference is called real when luck alone would reach it about once in 20 times. That is 1.96
+ * standard errors for large samples and more for small ones: Student's t, by its usual series.
+ */
+export function chanceLimit(freedom: number): number {
+  const z = 1.96
+  return z + (z ** 3 + z) / (4 * freedom) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * freedom ** 2)
+}
 
 export interface RatingSummary {
   games: number
@@ -49,6 +55,8 @@ export interface Measure {
   error: number | null
   /** What the value rests on: games, reviewed games, or moves for errors. */
   sample: number
+  /** Games the standard error was estimated from. */
+  units: number
   enough: boolean
 }
 
@@ -92,17 +100,18 @@ export function periodStats(games: readonly StoredGame[], reviews: Map<string, S
   const single = pools.length === 1 && pools[0]!.games === gaps.length ? pools[0]! : null
   return {
     games: games.length,
-    score: { ...average(points), sample: points.length, enough: points.length >= PROGRESS_MINIMUM.games },
-    accuracy: { ...average(accuracies), sample: accuracies.length, enough: accuracies.length >= PROGRESS_MINIMUM.reviews },
+    score: { ...average(points), sample: points.length, units: points.length, enough: points.length >= PROGRESS_MINIMUM.games },
+    accuracy: { ...average(accuracies), sample: accuracies.length, units: accuracies.length, enough: accuracies.length >= PROGRESS_MINIMUM.reviews },
     errors: {
       ...ratio(
         reviewed.map((row) => ({ top: errorCount(row), bottom: row.moves })),
         100,
       ),
       sample: moves,
+      units: reviewed.length,
       enough: moves >= PROGRESS_MINIMUM.moves && reviewed.length >= PROGRESS_MINIMUM.reviews,
     },
-    gap: { value: mean(gaps), error: average(gaps).error, sample: gaps.length, enough: gaps.length >= PROGRESS_MINIMUM.games },
+    gap: { value: mean(gaps), error: average(gaps).error, sample: gaps.length, units: gaps.length, enough: gaps.length >= PROGRESS_MINIMUM.games },
     opponent: single && { pool: `${single.source}|${single.speed}`, value: single.opponent },
   }
 }
@@ -118,7 +127,10 @@ export interface Change {
 export function compareMeasures(now: Measure, before: Measure, good?: 'up' | 'down'): Change {
   const change = now.value === null || before.value === null ? null : now.value - before.value
   if (change === null || !now.enough || !before.enough || now.error === null || before.error === null) return { change, verdict: 'few' }
-  if (Math.abs(change) <= CHANCE_LIMIT * Math.hypot(now.error, before.error)) return { change, verdict: 'chance' }
+  const spread = Math.hypot(now.error, before.error)
+  // Welch's degrees of freedom: the two periods may differ in size and in spread.
+  const freedom = spread ? spread ** 4 / (now.error ** 4 / (now.units - 1) + before.error ** 4 / (before.units - 1)) : Infinity
+  if (Math.abs(change) <= chanceLimit(freedom) * spread) return { change, verdict: 'chance' }
   if (!good) return { change, verdict: change > 0 ? 'higher' : 'lower' }
   return { change, verdict: change > 0 === (good === 'up') ? 'better' : 'worse' }
 }

@@ -3,7 +3,7 @@ import { expectedFor } from '@/features/engine/score'
 import { userRating } from '@/features/games/view'
 import type { Side, Speed, StoredGame, StoredReview } from '@/types'
 import { dayKey } from '@/utils'
-import { results, userAccuracy, type Results } from './aggregate'
+import { results, userAccuracy, type Results, plyOffset } from './aggregate'
 
 export interface RatingPoint {
   gameId: string
@@ -147,7 +147,7 @@ export function conversion(games: readonly StoredGame[], reviews: Map<string, St
     const result = userResult(game)
     if (!review || !game.userSide || !result) continue
     out.reviewed += 1
-    const late = review.moves.filter((move) => move.ply > 20).map((move) => expectedFor(move.score, game.userSide!))
+    const late = review.moves.filter((move) => move.ply + plyOffset(review) > 20).map((move) => expectedFor(move.score, game.userSide!))
     if (late.some((value) => value >= CLEAR)) {
       out.winning.games += 1
       if (result === 'win') out.winning.won += 1

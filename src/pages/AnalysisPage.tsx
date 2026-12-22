@@ -49,6 +49,10 @@ import { cx, errorMessage, formatDate } from '@/utils'
 const JUDGE_DEPTH = deviceProfile().judgeDepth
 const TEXT_ACTION = 'rounded text-[0.8125rem] pointer-coarse:min-h-11 text-muted underline decoration-line-strong underline-offset-4 hover:text-text'
 
+/** A stored review only fits the moves it was made for. */
+const fits = (review: StoredReview, line: readonly { uci: string }[]) =>
+  review.moves.length === line.length - 1 && review.moves.every((move, index) => move.uci === line[index + 1]!.uci)
+
 export default function AnalysisPage() {
   const [params, setParams] = useSearchParams()
   const store = useStore()
@@ -73,6 +77,9 @@ export default function AnalysisPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [filter, setFilter] = useState<MomentFilter>(NO_FILTER)
   const [trial, setTrial] = useState<Trial | null>(null)
+  /** The game on the board now, for work that ends later. */
+  const shown = useRef(gameId)
+  useEffect(() => void (shown.current = gameId), [gameId])
   const [replacing, setReplacing] = useState<'save' | 'review' | null>(null)
 
   const stored = games?.find((item) => item.id === gameId) ?? null
@@ -117,18 +124,16 @@ export default function AnalysisPage() {
   }, [games, openTree, params, reviews, wanted, wantedFen])
 
   const line = useMemo(() => mainline(game.tree), [game.tree])
-  // A stored review only fits the moves it was made for.
-  const activeReview = useMemo<StoredReview | null>(() => {
-    if (!storedReview || storedReview.moves.length !== line.length - 1) return null
-    return storedReview.moves.every((move, index) => move.uci === line[index + 1]!.uci) ? storedReview : null
-  }, [line, storedReview])
+  const activeReview = useMemo(() => (storedReview && fits(storedReview, line) ? storedReview : null), [line, storedReview])
   const onMainline = useMemo(() => isMainline(game.tree, game.current), [game.current, game.tree])
   const ply = line.findIndex((node) => node.id === game.current)
   const reviewed = activeReview && onMainline && ply > 0 ? activeReview.moves[ply - 1]! : null
   const status = useMemo(() => positionStatus(game.fens), [game.fens])
   // A draw that must be claimed does not stop the analysis: many games went on from there.
   const ended = status.over && !isClaimable(status)
-  const reviewing = review.progress !== null
+  // Another game may have been opened meanwhile. Its board has nothing to do with the running review.
+  const progress = review.work && review.work.gameId === gameId ? review.work.progress : null
+  const reviewing = progress !== null
   const inBook = useMemo(() => (book ? (fen: string) => book.has(fen) : null), [book])
   // Results of an older method would contradict the live classes, so they only fill in while the engine is off.
   const currentMethod = activeReview?.methodVersion === METHOD_VERSION
@@ -319,7 +324,10 @@ export default function AnalysisPage() {
     setGameId(next.id)
     opened.current = `${next.id}|null|null`
     setParams({ game: next.id }, { replace: true })
-    if (then === 'save') notify('Saved to your library')
+    // A review of other moves would go on counting in the library and the reports.
+    const outdated = (await store.load('reviews')).filter((item) => item.gameId === next.id && !fits(item, line))
+    for (const item of outdated) await store.remove('reviews', item.id)
+    if (then === 'save') notify(outdated.length ? 'Saved to your library. The moves changed, so the old review was removed.' : 'Saved to your library')
     return next
   }
 
@@ -330,8 +338,8 @@ export default function AnalysisPage() {
       const result = await review.run(saved.id, line[0]!.fen, line.slice(1), settings.reviewDepth)
       if (!result) return
       await store.put('reviews', result)
-      setTab('review')
-      notify('Review finished and saved')
+      if (shown.current === saved.id) setTab('review')
+      notify(shown.current === saved.id ? 'Review finished and saved' : `Review of ${saved.white} vs ${saved.black} finished and saved`)
     } catch (error) {
       notify(errorMessage(error, 'The review could not be finished.'), { tone: 'error' })
     }
@@ -353,7 +361,8 @@ export default function AnalysisPage() {
   }
   const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
 
-  const save = () => void saveGame('save').catch((error: unknown) => notify(errorMessage(error, 'The game could not be saved.'), { tone: 'error' }))
+  const notSaved = (error: unknown) => notify(errorMessage(error, 'The game could not be saved.'), { tone: 'error' })
+  const save = (replace = false) => void saveGame('save', replace).catch(notSaved)
   const downloadPgn = (review?: StoredReview) => {
     const pgn = toPgn(game.tree)
     downloadText(pgnFileName({ white, black }), review ? annotatedPgn({ pgn }, review) : pgn)
@@ -442,7 +451,7 @@ export default function AnalysisPage() {
                 label="Your side in this game"
                 hideLabel
                 value={stored.userSide ?? ''}
-                onChange={(event) => void store.put('games', { ...stored, userSide: (event.target.value || null) as Side | null, updatedAt: Date.now() })}
+                onChange={(event) => void store.put('games', { ...stored, userSide: (event.target.value || null) as Side | null, updatedAt: Date.now() }).catch(notSaved)}
               >
                 <option value="">Not my game</option>
                 <option value="w">I played White</option>
@@ -455,7 +464,7 @@ export default function AnalysisPage() {
             <Button icon={Grid3x3} onClick={() => setEditing(true)}>
               <span className="max-sm:sr-only">Set up</span>
             </Button>
-            <Button icon={Save} disabled={line.length < 2} onClick={save}>
+            <Button icon={Save} disabled={line.length < 2} onClick={() => save()}>
               <span className="max-sm:sr-only">Save</span>
             </Button>
           </>
@@ -585,7 +594,7 @@ export default function AnalysisPage() {
                 white={white}
                 black={black}
                 plies={line.length - 1}
-                progress={review.progress}
+                progress={progress}
                 onStart={() => void startReview()}
                 onCancel={review.cancel}
                 onSelect={goPly}
@@ -660,7 +669,7 @@ export default function AnalysisPage() {
           const then = replacing
           setReplacing(null)
           if (then === 'review') void startReview(true)
-          else void saveGame('save', true)
+          else save(true)
         }}
       >
         Your library has this game with different comments or variations. Replacing overwrites them. To keep them, cancel and open the game from your library.

@@ -135,10 +135,15 @@ export function DataTable({ head, children, visible }: { head: string[]; childre
   )
 }
 
+/** Finished games before a group shows a score, and reviewed games before it shows an accuracy. */
+export const GROUP_MINIMUM = { games: 5, reviews: 3 } as const
+
 /** The data table for a group of games, with a small result bar per row. */
 export function GroupTable({ rows, first, limit = Infinity }: { rows: GroupRow[]; first: string; limit?: number }) {
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(0, limit)
+  const scoreOf = (row: GroupRow) => (row.games >= GROUP_MINIMUM.games ? percent(row.score) : '–')
+  const accuracyOf = (row: GroupRow) => (row.accuracy !== null && row.reviewed >= GROUP_MINIMUM.reviews ? row.accuracy.toFixed(1) : '–')
   return (
     <>
       <div className="scroll-thin overflow-x-auto" tabIndex={0} role="group" aria-label={`Results by ${first.toLowerCase()}`}>
@@ -160,13 +165,16 @@ export function GroupTable({ rows, first, limit = Infinity }: { rows: GroupRow[]
                 <td className="max-sm:hidden">
                   <ResultBar row={row} thin />
                 </td>
-                <td>{percent(row.score)}</td>
-                <td>{row.accuracy === null ? '–' : row.accuracy.toFixed(1)}</td>
+                <td>{scoreOf(row)}</td>
+                <td>{accuracyOf(row)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {shown.some((row) => scoreOf(row) === '–' || accuracyOf(row) === '–') && (
+        <p className="mt-2 text-[0.8125rem] text-muted">A score needs {GROUP_MINIMUM.games} finished games, an accuracy {GROUP_MINIMUM.reviews} reviewed games.</p>
+      )}
       {rows.length > limit && (
         <button type="button" className={buttonClass('ghost', 'sm', 'mt-1')} onClick={() => setAll((value) => !value)}>
           {all ? 'Show fewer' : `Show all ${rows.length}`}

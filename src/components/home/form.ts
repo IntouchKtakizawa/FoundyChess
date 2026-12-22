@@ -2,14 +2,12 @@ import type { ReviewedMove, Speed, StoredGame, StoredReview } from '@/types'
 import { isError } from '@/features/analysis/method'
 import { displayKind, type DisplayKind } from '@/features/analysis/display'
 import { results, userAccuracy, type Results } from '@/features/stats/aggregate'
+import { compareMeasures, periodStats, type Change } from '@/features/stats/progress'
 import type { RatingHistory, RatingSite } from '@/features/stats/reports'
 import { DAY } from './practice'
 
 export const PERIODS = [7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
-
-/** Games needed in both periods before a difference is shown. */
-export const MIN_COMPARED = 5
 
 export interface Measured {
   value: number | null
@@ -25,9 +23,9 @@ export interface Form {
   now: Span
   before: Span
   all: Span
-  /** Later minus earlier, or null when either period has too few games. */
-  scoreChange: number | null
-  accuracyChange: number | null
+  /** Later minus earlier, judged exactly as in Reports. */
+  scoreChange: Change
+  accuracyChange: Change
   /** Games left out of both periods because their date is unknown. */
   undated: number
 }
@@ -41,15 +39,15 @@ function span(games: readonly StoredGame[], reviews: Map<string, StoredReview>):
 export function recentForm(own: readonly StoredGame[], reviews: Map<string, StoredReview>, days: number, now: number = Date.now()): Form {
   const start = now - days * DAY
   const dated = own.filter((game) => game.playedAt !== 0)
-  const latest = span(dated.filter((game) => game.playedAt > start && game.playedAt <= now), reviews)
-  const before = span(dated.filter((game) => game.playedAt > start - days * DAY && game.playedAt <= start), reviews)
-  const change = (a: number | null, b: number | null, enough: boolean) => (enough && a !== null && b !== null ? a - b : null)
+  const latest = dated.filter((game) => game.playedAt > start && game.playedAt <= now)
+  const earlier = dated.filter((game) => game.playedAt > start - days * DAY && game.playedAt <= start)
+  const [a, b] = [periodStats(latest, reviews), periodStats(earlier, reviews)]
   return {
-    now: latest,
-    before,
+    now: span(latest, reviews),
+    before: span(earlier, reviews),
     all: span(own, reviews),
-    scoreChange: change(latest.results.score, before.results.score, Math.min(latest.results.games, before.results.games) >= MIN_COMPARED),
-    accuracyChange: change(latest.accuracy.value, before.accuracy.value, Math.min(latest.accuracy.games, before.accuracy.games) >= MIN_COMPARED),
+    scoreChange: compareMeasures(a.score, b.score, 'up'),
+    accuracyChange: compareMeasures(a.accuracy, b.accuracy, 'up'),
     undated: own.length - dated.length,
   }
 }

@@ -53,7 +53,7 @@ export function puzzleProgress(attempts: readonly PuzzleAttempt[], now = Date.no
   return {
     level: rated.at(-1)?.levelAfter ?? START_LEVEL,
     rated: rated.length,
-    solved: rated.filter((attempt) => attempt.solved).length,
+    solved: rated.filter((attempt) => attempt.solved && !attempt.usedHint).length,
     streak,
     bestStreak,
     dailyStreak,

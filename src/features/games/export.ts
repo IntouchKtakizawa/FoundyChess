@@ -1,3 +1,4 @@
+import { displayKind } from '@/features/analysis/display'
 import { isError, CLASS_INFO } from '@/features/analysis/method'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
 import { addMove, annotate, getNode, mainline, type GameTree, type MoveNode } from '@/features/chess/tree'
@@ -46,11 +47,12 @@ export function annotatedPgn(game: Pick<StoredGame, 'pgn'>, review: StoredReview
   for (const move of covered) {
     const { id, parent } = line[move.ply]!
     const { nags = [], commands = [], comment } = getNode(tree, id)
-    const nag = CLASS_NAGS[move.classification]
+    const kind = displayKind(move)
+    const nag = CLASS_NAGS[kind]
     const evaluation = evalCommand(move.score)
-    const wrong = isError(move.classification)
+    const wrong = isError(kind)
     const better = wrong && move.bestSan && move.bestUci !== move.uci ? move.bestSan : null
-    const words = wrong ? `${CLASS_INFO[move.classification].label}.${better ? ` ${better} was best.` : ''}` : ''
+    const words = wrong ? `${CLASS_INFO[kind].label}.${better ? ` ${better} was best.` : ''}` : ''
     tree = patch(tree, id, {
       nags: nag ? [nag, ...nags] : nags,
       commands: evaluation ? [evaluation, ...commands] : commands,

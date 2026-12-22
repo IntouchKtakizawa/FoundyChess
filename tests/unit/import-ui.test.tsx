@@ -247,12 +247,12 @@ describe('games library', () => {
     localStorage.setItem('foundychess:accounts', JSON.stringify({ lichess: 'anna', chesscom: 'anna' }))
     games = [() => ndjson(row('newgame1', 1_800_000_000_000, 'Anna'))]
     const { user, store } = await library()
-    await user.click(screen.getByRole('button', { name: 'Get new games' }))
+    await user.click(screen.getByRole('button', { name: /^Get new games/ }))
     expect(await screen.findByText('1 new game added', {}, { timeout: 5_000 })).toBeInTheDocument()
     expect(await screen.findByText(/Chess\.com answered with an error/)).toBeInTheDocument()
     expect(await store.load('games')).toHaveLength(3)
     // It goes on from the newest stored game of this player, oldest first.
-    const asked = new URL(requests.at(-1)!).searchParams
+    const asked = requests.map((url) => new URL(url).searchParams).find((params) => params.get('sort') === 'dateAsc')!
     expect(asked.get('since')).toBe(String(new Date(2026, 0, 20, 12).getTime()))
     expect(asked.get('sort')).toBe('dateAsc')
   })

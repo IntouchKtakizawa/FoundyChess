@@ -156,13 +156,26 @@ describe('getting new games', () => {
     await store.put('games', stored(1))
     const progress: number[] = []
     expect(await syncLichess(store, 'anna', { onProgress: (added) => progress.push(added) })).toEqual({ added: 210, complete: true })
-    expect(asked.map((params) => params.get('sort'))).toEqual(['dateAsc', 'dateAsc', 'dateAsc'])
+    expect(asked.map((params) => params.get('sort'))).toEqual(['dateAsc', 'dateAsc', 'dateAsc', 'dateDesc'])
     expect(asked[0]!.get('since')).toBe(String(START + HOUR))
     expect(progress.at(-1)).toBe(210)
     expect(await store.load('games')).toHaveLength(211)
-    // Nothing new: one request, and nothing is stored twice.
+    // Nothing new: one request, one for correspondence, and nothing is stored twice.
     expect(await syncLichess(store, 'anna')).toEqual({ added: 0, complete: true })
-    expect(asked).toHaveLength(4)
+    expect(asked).toHaveLength(6)
+  })
+
+  it('finds a correspondence game that began before the newest stored one and ended after it', async () => {
+    const row = (id: string, start: number, end: number) => JSON.stringify({ id, createdAt: START + start * HOUR, lastMoveAt: START + end * HOUR, variant: 'standard', speed: 'correspondence', pgn: gamePgn(start) })
+    vi.stubGlobal('fetch', async (input: string) => {
+      if (!input.startsWith('https://lichess.org')) return respond('', 500)
+      return respond(new URL(input).searchParams.get('perfType') === 'correspondence' ? `${row('longgame', 1, 90)}\n${row('pastgame', 2, 20)}` : '')
+    })
+    const store = freshStore('sync')
+    await store.put('games', stored(50))
+    expect((await syncLichess(store, 'anna')).added).toBe(1)
+    // The one that ended earlier was left out before, perhaps on purpose.
+    expect((await store.load('games')).map((game) => game.id).sort()).toEqual(['lichess-game0050', 'lichess-longgame'])
   })
 
   it('leaves no gap when it is cut off', async () => {

@@ -4,7 +4,7 @@ import { accuracyBins, accuracySpread, bestAndWorst, blunderFree, errorsOverTime
 import { isFiltered, NO_FILTER, previousPeriod, readFilter, tabSearch, toStatsFilter, writeFilter } from '@/features/stats/filters'
 import { deviation, mean, quantile } from '@/features/stats/numbers'
 import { bandOf, byStrength, eloExpected, frequentOpponents, opponentPools, surprises } from '@/features/stats/opponents'
-import { compareMeasures, periodStats, ratingSummary, type Measure } from '@/features/stats/progress'
+import { chanceLimit, compareMeasures, periodStats, ratingSummary, type Measure } from '@/features/stats/progress'
 import { niceTicks, timeTicks } from '@/components/reports/scale'
 import type { MoveClass, StoredGame } from '@/types'
 import { reviewedMove, storedGame, storedReview } from '../helpers'
@@ -229,7 +229,7 @@ describe('comparing periods', () => {
     const stats = periodStats(list('a', 5, 5), new Map())
     expect(stats.score).toMatchObject({ value: 0.5, sample: 10, enough: true })
     expect(stats.score.error).toBeCloseTo(Math.sqrt(2.5 / 9 / 10), 10)
-    expect(stats.accuracy).toEqual({ value: null, error: null, sample: 0, enough: false })
+    expect(stats.accuracy).toEqual({ value: null, error: null, sample: 0, units: 0, enough: false })
     expect(stats.gap.value).toBe(100)
     expect(stats.opponent).toEqual({ pool: 'lichess|blitz', value: 1600 })
   })
@@ -242,8 +242,17 @@ describe('comparing periods', () => {
     const { errors } = periodStats(games, reviewByGame([review('a', 80, ['blunder']), review('b', 80, ['best', 'best', 'best'])]))
     expect(errors).toMatchObject({ value: 25, sample: 4, enough: false })
   })
+  it('asks more of small samples', () => {
+    // Two-sided 5% points of Student's t from the usual tables.
+    expect(chanceLimit(8)).toBeCloseTo(2.306, 1)
+    expect(chanceLimit(18)).toBeCloseTo(2.101, 2)
+    expect(chanceLimit(Infinity)).toBe(1.96)
+    const measure = (value: number, units: number): Measure => ({ value, error: 1, sample: units, units, enough: true })
+    expect(compareMeasures(measure(3, 5), measure(0, 5), 'up').verdict).toBe('chance')
+    expect(compareMeasures(measure(3, 50), measure(0, 50), 'up').verdict).toBe('better')
+  })
   it('judges only real differences with enough games on both sides', () => {
-    const measure = (value: number | null, error = 0.05, enough = true): Measure => ({ value, error, sample: 10, enough })
+    const measure = (value: number | null, error = 0.05, enough = true): Measure => ({ value, error, sample: 10, units: 10, enough })
     expect(compareMeasures(measure(0.7), measure(0.5), 'up').verdict).toBe('better')
     expect(compareMeasures(measure(0.7), measure(0.5), 'down').verdict).toBe('worse')
     expect(compareMeasures(measure(0.7), measure(0.5)).verdict).toBe('higher')

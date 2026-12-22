@@ -10,6 +10,8 @@ import type { RemoteGame } from './types'
 /** Games asked for in one request, and requests made for one click at most. */
 const PAGE = 100
 const MAX_PAGES = 20
+/** How long before the newest stored game a correspondence game may have started and still be found. */
+const CORRESPONDENCE_MS = 180 * 24 * 60 * 60 * 1000
 
 export interface SyncReport {
   added: number
@@ -80,6 +82,11 @@ export async function syncLichess(store: Store, username: string, { token = null
         }
         const { next } = await fetchLichessGames(username, { max: PAGE, token, signal, onPart, oldestFirst: true, filters: { since } })
         since = next !== null && next > since ? next : null
+      }
+      // Lichess sorts by the start, so a correspondence game that ended lately can lie before the newest stored one.
+      if (complete) {
+        const filters = { speed: 'correspondence' as const, since: newest - CORRESPONDENCE_MS, until: newest }
+        await fetchLichessGames(username, { max: PAGE, token, signal, onPart, endedAfter: newest, filters })
       }
     }
   } finally {
