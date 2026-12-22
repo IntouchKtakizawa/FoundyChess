@@ -64,7 +64,7 @@ Guest data is copied into an account only when the user asks for it.
 | Service | Used for | Sign-in |
 | --- | --- | --- |
 | Lichess opening explorer | Master and player statistics | Players dataset only |
-| Lichess games | Import | For a player's game list; not for a single game |
+| Lichess games and public profile | Import and current ratings | No; sign-in is optional |
 | Lichess tablebase | Checking endgame lessons | No |
 | Chess.com public API | Import | No |
 | Firebase | Accounts and sync | Google |

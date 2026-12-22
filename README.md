@@ -15,7 +15,8 @@ By **DevFoundy**. Developed by Intouch Kenta Takizawa.
 - **Openings**: 3,865 named lines, statistics from masters, Lichess players or your own games, and a repertoire.
 - **Training**: calculation, 21 endgame lessons, opening drills, and the mistakes from your own games.
 - **Statistics**: results, accuracy, openings, time controls and mistakes, with filters.
-- **Import**: Lichess, Chess.com, PGN and FEN.
+- **Import**: Lichess (no sign-in needed, with ratings, filters and paging), Chess.com, PGN and FEN.
+- **Make it yours**: seven piece sets, eight board themes, dark and light, animation speed, sounds and reduced motion.
 
 ## Run it
 
@@ -51,13 +52,13 @@ These values identify the web app and are public by design. Never add a service 
 
 ## Deploy
 
-[`deploy.yml`](.github/workflows/deploy.yml) tests and publishes `main` to GitHub Pages. Choose **GitHub Actions** as the source under Settings > Pages once. The expected address is `https://intouchktakizawa.github.io/FoundyChess/`.
+[`deploy.yml`](.github/workflows/deploy.yml) tests and publishes `main` to GitHub Pages. Choose **GitHub Actions** as the source under Settings > Pages once. The expected address is `https://foundychess.is-local.org/`.
 
 For Cloudflare Pages or another host that serves from the root, build with `BASE_PATH=/ npm run build` and publish `dist`.
 
 ## More
 
-[Architecture](docs/ARCHITECTURE.md) · [Review method](docs/ANALYSIS.md) · [Coach](docs/COACH.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Architecture](docs/ARCHITECTURE.md) · [Design system](DESIGN_SYSTEM.md) · [Chess assets](CHESS_ASSETS.md) · [Test report](TEST_REPORT.md) · [Performance](PERFORMANCE_REPORT.md) · [Release notes](RELEASE_NOTES.md) · [Review method](docs/ANALYSIS.md) · [Coach](docs/COACH.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## License
 

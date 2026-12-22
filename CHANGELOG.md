@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Production overhaul
+- Pieces replaced with six local SVG sets plus Letters; eight board themes; saved settings are migrated.
+- Calmer design system, documented in `DESIGN_SYSTEM.md` (replaces `docs/DESIGN.md`).
+- Board: right-click square marks, move sounds, animation speed, corner coordinates.
+- Game review: phase accuracy, consistency, turning points, strongest moves and advice; captured material; PGN download.
+- Home rebuilt as a dashboard from stored data; ratings are never mixed across sites.
+- Lichess search works without sign-in, with ratings, filters, paging and rate-limit handling.
+- Settings preview a board and piece set before applying; bottom-sheet navigation on phones.
+- Removed the unused `recharts` dependency and the home page's replay board and opening shelf.
+
 ### Identity redesign ("Forge")
 - New design system documented in `docs/DESIGN.md`: ember-lit hero panels, recessed wells, section-coloured icon tiles, tactile buttons, shimmer skeletons, CSS tooltips. New primitives: `Hero`, `IconTile`, `Badge`, `Tip`, `Ring`, `Sparkline`; `EmptyState` takes artwork.
 - Original SVG artwork built from the Foundry pieces on a tilted board (`HeroScene`, `EmptyArt`). New default board theme "Ember"; existing choices are kept.
