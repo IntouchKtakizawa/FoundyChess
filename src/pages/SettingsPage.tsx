@@ -12,6 +12,7 @@ import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
 import { REVIEW_PRESETS } from '@/features/analysis/review'
 import { deviceProfile } from '@/features/engine/device'
+import { downloadText } from '@/features/games/export'
 import type { ReviewDepth } from '@/types'
 import { exportBackup, importBackup } from '@/services/backup'
 import { assetUrl, cx, dayKey, errorMessage, plural } from '@/utils'
@@ -53,14 +54,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.()
   }, [hash])
-  const download = async () => {
-    const url = URL.createObjectURL(new Blob([await exportBackup(store)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `foundychess-backup-${dayKey()}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-  }
+  const download = async () => downloadText(`foundychess-backup-${dayKey()}.json`, await exportBackup(store), 'application/json')
   const restore = async (input: HTMLInputElement) => {
     const chosen = input.files?.[0]
     input.value = ''

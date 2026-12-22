@@ -3,16 +3,6 @@ import type { GameResult, Score } from '@/types'
 import { checkFen, START_FEN } from './position'
 import { addMove, annotate, createTree, getNode, moveLabel, ROOT, type GameTree, type MoveNode } from './tree'
 
-declare module './tree' {
-  interface MoveNode {
-    /**
-     * Bracketed commands of the source file other than the clock, such as "[%eval 0.3]" or "[%csl Ge4]",
-     * kept so that an export loses nothing. An evaluation here is a claim of the file, never our analysis.
-     */
-    commands?: string[]
-  }
-}
-
 export class PgnError extends Error {
   override name = 'PgnError'
 }
