@@ -8,7 +8,7 @@ Run on 22 December 2026, branch `feat/production-overhaul`, macOS, headless Chro
 | --- | --- | --- |
 | `npm run build` | pass | pass |
 | `npm run typecheck`, `npm run lint` | pass | pass |
-| `npm test` (Vitest) | 237 passed | 305 passed, 25 files |
+| `npm test` (Vitest) | 237 passed | 311 passed, 26 files |
 | `npm run test:e2e` (Playwright, desktop and Pixel 7) | 54 passed | 124 passed |
 | `npm run check:secrets` | not run | clean |
 | `npm audit` | not run | 0 vulnerabilities |

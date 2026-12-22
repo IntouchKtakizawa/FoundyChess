@@ -6,6 +6,7 @@ import type { AnalysisStatus } from '@/features/analysis/session'
 import type { CoachFacts } from '@/features/coach/types'
 import { formatScore } from '@/features/engine/score'
 import type { MoveJudgement } from '@/types'
+import { cx } from '@/utils'
 import { ClassIcon } from './ClassIcon'
 
 interface Props {
@@ -18,12 +19,14 @@ interface Props {
   hasLive: boolean
   reviewedGame: boolean
   onReplay?: () => void
+  /** Shorter, to leave room for the report above it. */
+  compact?: boolean
 }
 
 /** Fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
-export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay }: Props) {
+export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay, compact = false }: Props) {
   return (
-    <div className="scroll-thin h-44 shrink-0 overflow-y-auto border-t border-line xl:h-48" data-testid="commentary">
+    <div className={cx('scroll-thin shrink-0 overflow-y-auto border-t border-line', compact ? 'h-28' : 'h-44 xl:h-48')} data-testid="commentary">
       {move ? (
         <div className="animate-rise">
           <MoveHeader move={move} onReplay={onReplay} />

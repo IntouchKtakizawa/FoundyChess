@@ -34,6 +34,13 @@ describe('Lichess', () => {
     expect(calls[0]![0]).toContain('https://lichess.org/game/export/787zsVup')
   })
 
+  it("keeps the rating pool Lichess reports, which the PGN clock alone cannot give", async () => {
+    const lines = [{ id: 'dddddddd', variant: 'standard', speed: 'correspondence', pgn: pgn('Anna', 'Ben') }]
+    const { fetcher } = fake(respond(lines.map((line) => JSON.stringify(line)).join('\n')))
+    const { games } = await fetchLichessGames('Anna', { max: 5, token: null, fetcher })
+    expect(games[0]!.speed).toBe('correspondence')
+  })
+
   it('lists games, finds the user’s side and leaves variants out', async () => {
     const lines = [
       { id: 'aaaaaaaa', variant: 'standard', pgn: pgn('Anna', 'Ben') },

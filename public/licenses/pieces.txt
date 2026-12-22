@@ -14,4 +14,5 @@ High Contrast      Cburnett by Colin M.L. Burnett. GPL-2.0-or-later.
                    Modified 22 December 2026: thick outline of the opposite colour.
 
 GPL licence texts: https://www.gnu.org/licenses/
+Licences of the bundled JavaScript packages: bundled.md in this folder.
 FoundyChess itself is GPL-3.0-or-later. Source: https://github.com/IntouchKtakizawa/FoundyChess

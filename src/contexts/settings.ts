@@ -87,6 +87,12 @@ export function defaultSettings(): Settings {
   }
 }
 
+/** Applies settings from another device. Only synced keys are taken, so engine limits stay local. */
+export function mergeSynced(current: Settings, value: object): Settings {
+  const incoming = Object.fromEntries(Object.entries(value).filter(([key]) => (SYNCED_SETTINGS as readonly string[]).includes(key)))
+  return sanitizeSettings({ ...current, ...incoming }, current)
+}
+
 const STORAGE_KEY = 'foundychess:settings'
 
 /** Merges untrusted stored values into defaults, dropping anything out of range. */

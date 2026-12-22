@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_THEMES, PIECE_SETS, defaultSettings, sanitizeSettings, type BoardTheme, type PieceSet } from '@/contexts/settings'
+import { BOARD_THEMES, PIECE_SETS, defaultSettings, sanitizeSettings, mergeSynced, type BoardTheme, type PieceSet } from '@/contexts/settings'
 import { PIECES, pieceUrl } from '@/components/board/pieces'
 
 describe('settings saved by earlier versions', () => {
@@ -33,5 +33,13 @@ describe('piece sets', () => {
   it('offers the eight board themes', () => {
     const boards: BoardTheme[] = ['green', 'walnut', 'blue', 'slate', 'midnight', 'sandstone', 'foundy', 'contrast']
     expect(Object.keys(BOARD_THEMES)).toEqual(boards)
+  })
+})
+
+describe('settings from another device', () => {
+  it('never replaces the engine limits of this one', () => {
+    const local = { ...defaultSettings(), engineDepth: 12, engineHash: 16 }
+    const next = mergeSynced(local, { board: 'walnut', engineDepth: 30, engineHash: 128 })
+    expect([next.board, next.engineDepth, next.engineHash]).toEqual(['walnut', 12, 16])
   })
 })

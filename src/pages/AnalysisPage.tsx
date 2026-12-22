@@ -240,6 +240,8 @@ export default function AnalysisPage() {
       if (known) next = build(known)
     }
     if (known) next.playedAt = known.playedAt
+    // A game entered on this board has no date tag and no players named, so it was played today.
+    else if (!next.playedAt && ![headers.White, headers.Black].some((name) => name && name !== '?')) next.playedAt = Date.now()
     await store.put('games', next)
     setGameId(next.id)
     opened.current = `${next.id}|null`
@@ -515,6 +517,7 @@ export default function AnalysisPage() {
           {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
           <MoveCommentary
             key={analysis.positionId}
+            compact={tab === 'review'}
             facts={facts}
             move={reviewing ? null : judged}
             commentary={reviewing ? null : commentary}

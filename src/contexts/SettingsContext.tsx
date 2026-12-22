@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCollection, useStore } from './AccountContext'
-import { defaultSettings, loadSettings, sanitizeSettings, saveSettings, SYNCED_SETTINGS, type Settings } from './settings'
+import { defaultSettings, loadSettings, sanitizeSettings, saveSettings, SYNCED_SETTINGS, mergeSynced, type Settings } from './settings'
 
 interface SettingsValue {
   settings: Settings
@@ -38,9 +38,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!record || record.updatedAt <= applied.current) return
     applied.current = record.updatedAt
     setSettings((current) => {
-      // Only synced keys are taken, so another device cannot change this one's engine limits.
-      const incoming = Object.fromEntries(Object.entries(record.value).filter(([key]) => (SYNCED_SETTINGS as readonly string[]).includes(key)))
-      const next = sanitizeSettings({ ...current, ...incoming }, current)
+      const next = mergeSynced(current, record.value)
       saveSettings(next)
       return next
     })

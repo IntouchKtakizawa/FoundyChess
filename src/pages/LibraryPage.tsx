@@ -35,7 +35,6 @@ import {
 import {
   dayRange,
   groupByDay,
-  recentResults,
   SORT_LABELS,
   summarisePlayer,
   type GameSort,
@@ -128,7 +127,6 @@ export default function LibraryPage() {
     [games, source, speed],
   );
   const record = useMemo(() => results(own), [own]);
-  const strip = useMemo(() => recentResults(own), [own]);
   const accounts = savedAccounts();
   const canRefresh = Boolean(accounts.chesscom || accounts.lichess);
 
@@ -349,7 +347,6 @@ export default function LibraryPage() {
           <LibraryHeader
             summary={summary}
             record={record}
-            strip={strip}
             total={games.length}
             reviewed={reviewedCount}
             speed={speed}

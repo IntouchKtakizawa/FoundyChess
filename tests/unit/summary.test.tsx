@@ -175,3 +175,13 @@ describe('board controls', () => {
     expect(container.firstElementChild!.className).toContain('flex-wrap')
   })
 })
+
+describe('a review that starts from a set-up position', () => {
+  it('counts the opening from the real move number', () => {
+    const late = 'r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 30'
+    const review = storedReview({ moves: moves(8, () => ({ fenBefore: late })) })
+    expect(phaseAccuracy(review, 'w').opening).toBeNull()
+    expect(phaseAccuracy(review, 'w').middlegame).not.toBeNull()
+    expect(openingSummary(review).last).toBeNull()
+  })
+})
