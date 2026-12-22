@@ -64,7 +64,7 @@ export function SearchField({
                   <button
                     type="button"
                     onClick={() => onChange(`${value.trim()} ${example}`.trim())}
-                    className="min-h-6 rounded font-mono text-[0.75rem] text-accent-text hover:underline pointer-coarse:min-h-11"
+                    className="min-h-6 rounded font-mono text-[0.75rem] [font-variant-ligatures:none] text-accent-text hover:underline pointer-coarse:min-h-11"
                   >
                     {example}
                   </button>

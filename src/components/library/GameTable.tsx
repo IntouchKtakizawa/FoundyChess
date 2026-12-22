@@ -108,7 +108,12 @@ export function GameTable({
                   <button
                     type="button"
                     title={item.title}
-                    className={cx("game-sort", active && "text-text")}
+                    className={cx(
+                      "game-sort",
+                      // The arrow goes to the left, so that the heading ends where its numbers end.
+                      item.numeric && "flex-row-reverse",
+                      active && "text-text",
+                    )}
                     onClick={() =>
                       onSort({
                         column: item.column,
