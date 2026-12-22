@@ -505,6 +505,7 @@ function GameLibrary({
             </div>
           ))}
 
+          <BatchReview games={selected.length ? selected : shownGames} />
           <div className="library-bar">
             <p role="status" className="text-sm text-muted tabular-nums">
               {selected.length ? (
@@ -524,7 +525,6 @@ function GameLibrary({
               </Button>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <BatchReview games={selected.length ? selected : shownGames} />
               <Button
                 size="sm"
                 icon={Download}

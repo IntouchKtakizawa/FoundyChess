@@ -23,6 +23,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ReviewQueueStatus } from '@/components/library/ReviewQueueStatus'
 import { useAccount } from '@/contexts/AccountContext'
 import { preloadPage } from '@/pageModules'
 import { cx } from '@/utils'
@@ -345,6 +346,7 @@ export function AppShell() {
           </button>
         </div>
         <Groups collapsed={collapsed} />
+        <ReviewQueueStatus compact={collapsed} className={collapsed ? 'justify-center px-0 text-xs' : 'mx-2'} />
         <AccountFooter collapsed={collapsed} />
       </aside>
 
@@ -364,9 +366,12 @@ export function AppShell() {
             <LogoMark size={26} />
             <Wordmark compact />
           </Link>
-          <Link to="/settings" aria-label="Settings" className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
-            <Settings size={19} aria-hidden />
-          </Link>
+          <div className="flex items-center">
+            <ReviewQueueStatus compact />
+            <Link to="/settings" aria-label="Settings" className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
+              <Settings size={19} aria-hidden />
+            </Link>
+          </div>
         </header>
         <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-6 lg:pt-5 lg:pb-10" key={pathname}>
           <ErrorBoundary key={pathname}>

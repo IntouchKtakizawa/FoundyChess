@@ -21,31 +21,43 @@ export interface ReviewInput {
   isTheory?: (fen: string) => boolean
   /**
    * Finished evaluations by position. Pass the same array again to go on with an interrupted
-   * review of the same game at the same depth.
+   * review of the same game at the same depth. Only complete stretches are used.
    */
   found?: (PositionEval | undefined)[]
   onProgress?: (done: number, total: number) => void
   signal?: AbortSignal
 }
 
-/** Failed searches that are repeated in one review, on a new engine, before the review fails. */
+/** Failed stretches that are repeated in one review, on a new engine, before the review fails. */
 const RETRIES = 1
+
+/**
+ * Positions in a row that one engine searches with the same hash table. What it learns in one
+ * position helps in the next, which saves work and steadies the evaluations. Part of the method:
+ * another length gives slightly different numbers.
+ */
+export const STRETCH = 8
 
 /**
  * Evaluates every position at a fixed depth and turns the results into a review.
  *
- * Every search starts with a cleared hash table and one thread, so its result depends on the
- * position and the depth alone. It does not matter which engine searches it, in which order,
- * or what that engine did before: the same game, preset and engine version always give the
- * same numbers, on one engine or on four.
+ * The game is cut into stretches of fixed length. Each is searched from its first position to its
+ * last by one engine with one thread, which starts with a cleared hash table. The result then
+ * does not depend on which engine takes which stretch, or on what it did before: the same game,
+ * preset and engine version always give the same numbers, on one engine or on four.
  */
 export async function reviewGame(input: ReviewInput): Promise<StoredReview> {
   const { startFen, moves, preset, search, signal, found = [] } = input
   const { depth } = REVIEW_PRESETS[preset]
   const path: PathStep[] = [{ fen: startFen, uci: '', san: '' }, ...moves]
-  const todo = [...path.keys()].filter((index) => !found[index])
   const total = path.length
-  let done = total - todo.length
+  // A stretch that was interrupted starts again, because its hash table is gone.
+  const todo: number[][] = []
+  for (let start = 0; start < total; start += STRETCH) {
+    const stretch = [...path.keys()].slice(start, start + STRETCH)
+    if (stretch.some((index) => !found[index])) todo.push(stretch)
+  }
+  let done = total - todo.flat().length
   let retries = RETRIES
   let failure: { error: unknown } | null = null
   const stop = new AbortController()
@@ -53,19 +65,32 @@ export async function reviewGame(input: ReviewInput): Promise<StoredReview> {
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
 
-  const evaluateAt = (index: number, run: Search) =>
-    evaluate(path.slice(0, index + 1), index === total - 1, (request) => run({ ...request, depth, lines: 2, hash: 16, newGame: true }, undefined, stop.signal))
+  const counted = new Map<readonly number[], number>()
+  const searchStretch = async (stretch: readonly number[], run: Search) => {
+    let fresh = true
+    for (const [step, index] of stretch.entries()) {
+      if (stop.signal.aborted) return
+      found[index] = await evaluate(path.slice(0, index + 1), index === total - 1, (request) => {
+        const newGame = fresh
+        fresh = false
+        return run({ ...request, depth, lines: 2, hash: 16, newGame }, undefined, stop.signal)
+      })
+      // Positions of a repeated stretch were counted the first time.
+      if (step < (counted.get(stretch) ?? 0)) continue
+      counted.set(stretch, step + 1)
+      done += 1
+      if (!stop.signal.aborted) input.onProgress?.(done, total)
+    }
+  }
   const work = async (run: Search) => {
     try {
       while (!stop.signal.aborted && todo.length) {
-        const index = todo.shift()!
-        found[index] = await evaluateAt(index, run).catch((error: unknown) => {
+        const stretch = todo.shift()!
+        await searchStretch(stretch, run).catch((error: unknown) => {
           if (!(error instanceof EngineError) || retries < 1) throw error
           retries -= 1
-          return evaluateAt(index, run)
+          return searchStretch(stretch, run)
         })
-        done += 1
-        if (!stop.signal.aborted) input.onProgress?.(done, total)
       }
     } catch (error) {
       // The first failure is the real one. The searches it stops only report that they were stopped.

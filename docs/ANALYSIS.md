@@ -14,9 +14,13 @@ A review searches every position of the main line with Stockfish to a fixed dept
 
 A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. Live analysis is described in section 6.
 
-Every position is searched with an empty hash table and one thread. The result then depends on the position and the depth alone, and not on which engine searched it or what that engine did before. It costs more work than keeping the table: 18% more searched positions at depth 13 and 37% more at depth 10, measured on two games. In return, it allows several engines to share one review: each takes the next position that is left. One engine and four engines give the same review to the last digit, which `tests/integration/review.test.ts` checks with the real Stockfish. The number of engines comes from [`device.ts`](../src/features/engine/device.ts): half of the processor cores, at most four, at most two with 4 GB of memory, and one on phones and tablets.
+The game is cut into stretches of eight positions. One engine with one thread searches a stretch from its first position to its last and starts it with an empty hash table. The result then depends on the game and the depth alone, and not on which engine took the stretch or what that engine did before, so several engines can share one review. One engine and three engines, one of them killed on the way, give the same review to the last digit, which `tests/integration/review.test.ts` checks with the real Stockfish.
 
-These engines are separate from the live one. They start with a review and are shut down after it. If one fails, its position is searched again once on a new engine. After a second failure the review ends with an error, and an engine that says nothing for three minutes counts as failed.
+Eight is a compromise. On two games (85 positions), emptying the table for every position cost 18% more searched nodes at depth 13 and 37% more at depth 10 than one table for the whole game, and agreed less often with depth 16 about which moves are errors. Stretches of eight cost 7% more at depth 10 and about the same at depth 13. That sample is too small to call one of them more accurate.
+
+The number of engines comes from [`device.ts`](../src/features/engine/device.ts): half of the processor cores, at most four, at most two with 4 GB of memory, and one on phones and tablets.
+
+These engines are separate from the live one. They start with a review and are shut down after it. If one fails, its stretch is searched again once on a new engine. After a second failure the review ends with an error, and an engine that says nothing for three minutes counts as failed.
 
 When a position has been repeated, Stockfish also gets the moves that led to it, because a third repetition is a draw that the position alone does not show.
 

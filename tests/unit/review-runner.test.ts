@@ -31,12 +31,29 @@ describe('sharing one review between engines', () => {
     const three = await run([working(9), working(1), working(4)], { onProgress: (done) => progress.push(done) })
     expect({ ...three, updatedAt: 0 }).toEqual({ ...one, updatedAt: 0 })
     expect(progress).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+
   })
 
-  it('clears the hash table for every position', async () => {
+  it('clears the hash table at the start of every stretch', async () => {
     const search = vi.fn(working())
     await run(search)
-    expect(search.mock.calls.map(([request]) => request.newGame)).toEqual(Array(9).fill(true))
+    expect(search.mock.calls.map(([request]) => request.newGame)).toEqual([true, ...Array(7).fill(false), true])
+  })
+
+  it('starts a stretch again on a new engine, because the hash table was lost', async () => {
+    const fens: string[] = []
+    const cleared: (boolean | undefined)[] = []
+    const progress: number[] = []
+    const shaky: Search = async (request) => {
+      fens.push(request.fen)
+      cleared.push(request.newGame)
+      if (fens.length === 4) throw new EngineError('Stockfish stopped responding.')
+      return answer(request)
+    }
+    await run(shaky, { onProgress: (done) => progress.push(done) })
+    expect(fens[4]).toBe(fens[0])
+    expect(cleared.slice(3, 6)).toEqual([false, true, false])
+    expect(progress).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
   it('repeats one failed search and then gives up with the real error', async () => {
@@ -55,19 +72,20 @@ describe('sharing one review between engines', () => {
     const controller = new AbortController()
     const search = vi.fn(hanging)
     const review = run([search, search, search], { signal: controller.signal })
-    expect(search).toHaveBeenCalledTimes(3)
+    // The game has two stretches, so the third engine has nothing to do.
+    expect(search).toHaveBeenCalledTimes(2)
     controller.abort()
     await expect(review).rejects.toBeInstanceOf(SearchCancelled)
-    expect(search).toHaveBeenCalledTimes(3)
+    expect(search).toHaveBeenCalledTimes(2)
   })
 
   it('goes on from the evaluations of an interrupted run', async () => {
     const found: PositionEval[] = []
     const controller = new AbortController()
-    await expect(run(working(), { found, signal: controller.signal, onProgress: (done) => done === 4 && controller.abort() })).rejects.toBeInstanceOf(SearchCancelled)
+    await expect(run(working(), { found, signal: controller.signal, onProgress: (done) => done === 8 && controller.abort() })).rejects.toBeInstanceOf(SearchCancelled)
     const search = vi.fn(working())
     const review = await run(search, { found })
-    expect(search).toHaveBeenCalledTimes(5)
+    expect(search).toHaveBeenCalledTimes(1)
     expect({ ...review, updatedAt: 0 }).toEqual({ ...(await run(working())), updatedAt: 0 })
   })
 })
@@ -125,7 +143,7 @@ describe('the review runner', () => {
     const before = engines.all.length
     const controller = new AbortController()
     const review = runner.run(task, { by: 'user', signal: controller.signal })
-    await vi.waitFor(() => expect(engines.all).toHaveLength(before + 3))
+    await vi.waitFor(() => expect(engines.all).toHaveLength(before + 2))
     controller.abort()
     await expect(review).rejects.toBeInstanceOf(SearchCancelled)
     expect(engines.all.every((engine) => engine.terminated)).toBe(true)

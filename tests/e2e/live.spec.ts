@@ -67,7 +67,7 @@ test('rapid moves end on the analysis of the last position, also with a slow eng
 })
 
 test('the bar keeps its evaluation until the next one is ready', async ({ page }) => {
-  await watchEngine(page, 250)
+  await watchEngine(page, 1500)
   await page.goto(`analysis?fen=${encodeURIComponent('6k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1')}`)
   await idle(page)
   const shares = await page.evaluateHandle(() => {
