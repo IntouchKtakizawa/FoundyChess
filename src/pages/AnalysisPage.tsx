@@ -220,16 +220,20 @@ export default function AnalysisPage() {
   const dropAttempt = () => {
     if (exercise?.attempt?.created && concealed) remove(exercise.attempt.id)
   }
+  /** On a phone the buttons of the review are below the board, and the answer appears on the board. */
+  const showBoard = () => document.querySelector('.analysis-board')?.scrollIntoView({ block: 'nearest' })
   const showBetter = (index: number) => {
     const better = activeReview?.moves[index - 1]
     const from = line[index - 1]
     if (!better?.bestUci || !from) return
     playLine(better.bestLine.length ? better.bestLine : [better.bestUci], { from: from.id, land: 1 })
+    showBoard()
   }
   const startTrial = () => {
     if (!reviewed || !canRetry(reviewed) || reviewing) return
     setTrial({ move: reviewed, before: line[ply - 1]!.id, attempt: null })
     go(line[ply - 1]!.id)
+    showBoard()
   }
 
   const showBest = engineOn && bestMove !== null && exercise === null
@@ -588,7 +592,7 @@ export default function AnalysisPage() {
               />
             )}
           </div>
-          <div className="analysis-insight" data-compact={tab === 'review' && !exercise ? '' : undefined}>
+          <div className="analysis-insight" data-compact={tab === 'review' && !exercise ? '' : undefined} data-trial={exercise ? '' : undefined}>
             {activeReview && !reviewing && !exercise && (
               <ReviewNav
                 moments={moments}

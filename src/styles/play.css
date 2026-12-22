@@ -61,11 +61,12 @@
   gap: .6rem;
 }
 .analysis-stage { display: contents; }
-.analysis-stage [data-side] { min-height: 2.5rem; }
+.analysis-stage [data-side] { min-height: 2.7rem; }
 .analysis-board {
   width: 100%;
   max-width: max(20rem, 100dvh - 27rem);
   margin-inline: auto;
+  scroll-margin-top: 4.2rem;
 }
 .analysis-dock {
   position: sticky;
@@ -97,6 +98,8 @@
 @media (max-width: 63.99rem) {
   .analysis-insight { order: 1; border-bottom: 1px solid var(--line); }
   .analysis-insight > :first-child { border-top: 0; }
+  /* The question and the verdict belong right under the board. */
+  .analysis-insight[data-trial] { order: -1; height: 11rem; }
   .analysis-tabs { order: 2; }
   .analysis-trace { order: 3; }
   .analysis-panel { order: 4; }
@@ -152,7 +155,7 @@
   .game-board { max-width: max(23rem, 100dvh - 15rem); }
   .analysis-page {
     /* The shell pads every page for reading. This one is a workspace and fills the window. */
-    --analysis-top: 5rem;
+    --analysis-top: 5.2rem;
     margin-block: -.75rem -2.4rem;
   }
   .analysis-page > header { min-height: 2.6rem; }
@@ -163,7 +166,7 @@
   }
   .analysis-workspace {
     /* The board takes the height that is left, and the console the width that is left. */
-    grid-template-columns: min(100dvh - 11.6rem, 100% - 21rem) minmax(0, 34rem);
+    grid-template-columns: min(100dvh - 12.1rem, 100% - 21rem) minmax(0, 34rem);
     justify-content: center;
     align-items: start;
     gap: 1.1rem;
