@@ -32,7 +32,6 @@
   --card-sheen: linear-gradient(transparent, transparent);
   --hero-bg: var(--surface);
   --hero-line: var(--line);
-  --stage: radial-gradient(70rem 28rem at 85% -8%, rgb(255 140 50 / 0.07), transparent 70%);
   --hue-play: #ff8c32;
   --hue-analysis: #6ea8f5;
   --hue-train: #45cf86;
@@ -73,7 +72,7 @@
   --accent-text: #a84300;
   --accent-soft: rgb(249 115 22 / 0.12);
   --on-accent: #1a0c02;
-  --pos: #0f7745;
+  --pos: #0a6238;
   --neg: #c22b30;
   --lift: 0 1px 2px rgb(0 0 0 / 0.18);
   --lift-accent: 0 1px 2px rgb(0 0 0 / 0.25);
@@ -83,7 +82,6 @@
   --hl: #ff8c32;
   --hero-bg: var(--surface);
   --hero-line: var(--line);
-  --stage: radial-gradient(70rem 28rem at 85% -8%, rgb(255 140 50 / 0.1), transparent 70%);
   --hue-play: #c85b12;
   --hue-analysis: #245fb3;
   --hue-train: #0f7745;

@@ -11,8 +11,8 @@ export function PieceChip({ piece = 'K', side = 'w', size = 'md', glow, classNam
     <span
       aria-hidden
       className={cx(
-        'flex shrink-0 items-center justify-center bg-[linear-gradient(180deg,#eadfc9,#c9b48e)] shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_2px_0_rgb(0_0_0/0.4)] transition-shadow',
-        glow ? 'ring-2 ring-accent shadow-[0_0_14px_-2px_var(--accent)]' : 'ring-1 ring-line-strong',
+        'flex shrink-0 items-center justify-center bg-[#e4d9c3]',
+        glow ? 'ring-2 ring-accent' : 'ring-1 ring-line-strong',
         box,
         className,
       )}

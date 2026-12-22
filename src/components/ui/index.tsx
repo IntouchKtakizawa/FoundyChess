@@ -12,8 +12,8 @@ const VARIANTS: Record<Variant, string> = {
 }
 type Size = 'sm' | 'md' | 'lg'
 const SIZES: Record<Size, string> = {
-  sm: 'min-h-8 px-2.5 text-[0.8125rem] rounded-[10px]',
-  md: 'min-h-10 px-3.5 text-sm rounded-xl',
+  sm: 'min-h-8 pointer-coarse:min-h-11 px-2.5 text-[0.8125rem] rounded-[10px]',
+  md: 'min-h-10 pointer-coarse:min-h-11 px-3.5 text-sm rounded-xl',
   lg: 'min-h-12 px-5 text-[0.9375rem] rounded-xl',
 }
 
@@ -83,7 +83,7 @@ export function Segmented<T extends string | number>({
         <label
           key={option.value}
           className={cx(
-            'flex min-h-8 flex-1 cursor-pointer items-center justify-center rounded px-2.5 text-center text-[0.8125rem] whitespace-nowrap transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent',
+            'flex min-h-8 pointer-coarse:min-h-11 flex-1 cursor-pointer items-center justify-center rounded px-2.5 text-center text-[0.8125rem] whitespace-nowrap transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent',
             option.value === value ? 'bg-raised font-semibold text-text shadow-sm' : 'text-muted hover:text-text',
           )}
         >
@@ -99,7 +99,7 @@ export function Select({ label, hideLabel, children, className, ...rest }: { lab
   return (
     <label className={cx('block', className)}>
       <span className={hideLabel ? 'sr-only' : 'mb-1 block text-sm text-muted'}>{label}</span>
-      <select className="field min-h-10 pr-8 text-sm" {...rest}>
+      <select className="field min-h-10 pointer-coarse:min-h-11 pr-8 text-sm" {...rest}>
         {children}
       </select>
     </label>
@@ -129,7 +129,7 @@ export const hueStyle = (hue: Hue): CSSProperties => ({ '--hue': `var(--hue-${hu
 
 /** A rounded tile that carries an icon in the colour of its section. */
 export function IconTile({ icon: Icon, hue = 'play', size = 'md', solid, className }: { icon: LucideIcon; hue?: Hue; size?: 'sm' | 'md' | 'lg'; solid?: boolean; className?: string }) {
-  const box = { sm: 'size-7 rounded-lg', md: 'size-9 rounded-[11px]', lg: 'size-12 rounded-2xl' }[size]
+  const box = { sm: 'size-7 rounded-lg pointer-coarse:size-11', md: 'size-9 rounded-[11px] pointer-coarse:size-11', lg: 'size-12 rounded-2xl' }[size]
   const glyph = { sm: 15, md: 18, lg: 24 }[size]
   return (
     <span
@@ -213,7 +213,6 @@ export function Ring({ value, size = 72, stroke = 8, label, children, tone = 'ac
           strokeDasharray={c}
           strokeDashoffset={c * (1 - clamped)}
           className="transition-[stroke-dashoffset] duration-500"
-          style={{ filter: `drop-shadow(0 0 4px color-mix(in srgb, ${color} 55%, transparent))` }}
         />
       </svg>
       <span className="stat-num absolute text-[0.9375rem]">{children}</span>
@@ -287,7 +286,7 @@ export function Section({ title, action, children, className }: { title: string;
 
 export function EmptyState({ icon: Icon, title, children, action, art, className }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode; art?: ReactNode; className?: string }) {
   return (
-    <div className={cx('relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-[radial-gradient(60%_90%_at_50%_0%,rgb(255_140_50/0.07),transparent_70%)] px-5 py-9 text-center sm:py-11', className)}>
+    <div className={cx('relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-xl border border-dashed border-line-strong px-5 py-9 text-center sm:py-11', className)}>
       {art ? <div aria-hidden>{art}</div> : <IconTile icon={Icon} hue="neutral" size="lg" />}
       <div>
         <p className="display text-lg">{title}</p>

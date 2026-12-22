@@ -258,6 +258,9 @@ export function ChessBoard({
               darkSquareNotationStyle: notation(theme.light),
               dropSquareStyle: { boxShadow: 'inset 0 0 0 4px rgb(255 255 255 / 0.65)' },
               showNotation: settings.showCoordinates,
+              // Small enough to sit in the corner, clear of the piece that shares the square.
+              alphaNotationStyle: { position: 'absolute', bottom: '0.5px', right: '2px', fontSize: 'clamp(7px, 2cqw, 12px)', lineHeight: 1 },
+              numericNotationStyle: { position: 'absolute', top: '1px', left: '1.5px', fontSize: 'clamp(7px, 2cqw, 12px)', lineHeight: 1 },
               showAnimations: moving,
               animationDurationInMs: duration,
               allowDragging: canPlay,
