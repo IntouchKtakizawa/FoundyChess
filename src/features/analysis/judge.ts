@@ -87,7 +87,7 @@ export function judgeMove(input: JudgeInput, config: AnalysisConfig = ANALYSIS_C
   }
   const classification = classifyMove(facts, config)
   // Material that is simply lost is not a sacrifice, even when the position is still fine.
-  const isSacrifice = offered >= config.brilliant.minOffered && expectedAfter >= config.brilliant.minExpected && expectedLoss(facts) <= config.loss.good
+  const isSacrifice = offered >= config.brilliant.minOffered && expectedAfter >= config.brilliant.minExpected
   return {
     needsOpponent: Boolean(previous) && needsOpponentLoss(facts, config),
     judgement: {

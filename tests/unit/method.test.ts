@@ -51,7 +51,7 @@ describe('move classification', () => {
     const brilliant = { isEngineChoice: true, offered: 5, settledDepth: 9, second: 0.5 }
     // Another move was just as good, or won easily.
     expect(classifyMove(facts({ ...brilliant, second: 0.54 }))).toBe('best')
-    expect(classifyMove(facts({ ...brilliant, before: 0.9, after: 0.9, second: 0.85 }))).toBe('best')
+    expect(classifyMove(facts({ ...brilliant, before: 0.96, after: 0.96, second: 0.91 }))).toBe('best')
     expect(classifyMove(facts({ ...brilliant, doubt: 0.15 }))).toBe('best')
     expect(classifyMove(facts({ isEngineChoice: true, second: 0.3, settledDepth: 4, doubt: 0.15 }))).toBe('best')
   })

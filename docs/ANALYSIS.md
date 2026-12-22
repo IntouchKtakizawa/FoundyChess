@@ -46,7 +46,7 @@ The first rule that applies decides:
    - It offers at least two pawns of material, net, that the opponent can take. Pieces left hanging elsewhere count. Three things do not: material that every legal move would have lost; a piece whose capture lets the player take at least as much on another square at once, because that is a trade; and more than a pawn for a pawn that promotes and is taken.
    - It was hard to find: the engine settled on it at depth 7 or later, or at depth 3 or later with a second-best move at least 0.10 worse.
    - The player stands at 0.50 or better afterwards.
-   - It was needed: the second-best move was at least 0.03 worse, and worth less than 0.80 (about four pawns ahead).
+   - It was needed: the second-best move was at least 0.03 worse, and worth less than 0.90.
    - The search of the position after the move confirms it: it comes out at most 0.10 worse than the search before the move.
 3. **Great**: the engine's choice, at least 0.10 better than the second-best move (which was worth less than 0.90), settled at depth 3 or later, with at least three legal moves, in a position that was not lost (above 0.10), and confirmed by the search after it like a brilliant move. A recapture, winning two or more pawns of material outright, or simply making a queen is never great. Promoting to another piece can be.
 4. **Forced mates**, see below.
@@ -176,9 +176,7 @@ The class rules were changed after real positions, searched by Stockfish 19 lite
 | Making a queen, with nothing else to it, is never great. | Plain promotions were called great. |
 | Taking a piece and promoting to a knight, bishop or rook can be great. | It was refused as an obvious capture, even when it was the only winning move. |
 | Brilliant needs a second-best move at least 0.03 worse. | A sacrifice was brilliant although the commentary said that another move was about as good. |
-| Brilliant needs a second-best move below 0.80, not 0.90. | A sacrifice was called needed with an alternative that was five pawns ahead. |
 | Brilliant and great need the search after the move to confirm them. | The engine's first choice was praised even when the next search no longer believed in it. |
-| Material that is lost by a move costing more than 0.05 is no longer called a sacrifice. | The commentary described blunders as sacrifices. |
 
 The size of a loss, the accuracy and the other classes work as in version 2. Their numbers can still differ a little, because the searches differ.
 

@@ -77,7 +77,7 @@ export const ANALYSIS_CONFIG: AnalysisConfig = {
   loss: { best: 0.005, excellent: 0.02, good: 0.05, inaccuracy: 0.1, mistake: 0.2 },
   book: { maxLoss: 0.1 },
   great: { minGap: 0.1, minSettledDepth: 3, minExpected: 0.1, maxSecond: 0.9, minLegalMoves: 3, obviousGain: 2, maxDoubt: 0.1 },
-  brilliant: { minOffered: 2, minSettledDepth: 7, minGap: 0.1, seenDepth: 3, minExpected: 0.5, maxSecond: 0.8, minNeed: 0.03, maxDoubt: 0.1, minLegalMoves: 3 },
+  brilliant: { minOffered: 2, minSettledDepth: 7, minGap: 0.1, seenDepth: 3, minExpected: 0.5, maxSecond: 0.9, minNeed: 0.03, maxDoubt: 0.1, minLegalMoves: 3 },
   missed: { opponentLoss: 0.1, minLoss: 0.1, minExpectedAfter: 0.4, mateWithin: 3 },
   mate: { excellentDelay: 3 },
   live: { stableDepth: 10, judgeDepth: 14, minJudgeDepth: 8, minLines: 2, barIntervalMs: 1500, cacheSize: 600 },
