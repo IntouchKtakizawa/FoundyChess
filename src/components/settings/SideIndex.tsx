@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { IconTile } from '@/components/ui'
 import { cx } from '@/utils'
 import type { SectionDef } from './SettingsSection'
 
@@ -23,7 +22,7 @@ export function SideIndex({ sections }: { sections: readonly SectionDef[] }) {
     return () => observer.disconnect()
   }, [sections])
   return (
-    <nav aria-label="Settings sections" className="panel hidden p-2 lg:sticky lg:top-7 lg:block">
+    <nav aria-label="Settings sections" className="hidden lg:sticky lg:top-6 lg:block">
       <ul className="space-y-0.5">
         {sections.map((section) => (
           <li key={section.id}>
@@ -31,9 +30,9 @@ export function SideIndex({ sections }: { sections: readonly SectionDef[] }) {
               href={`#${section.id}`}
               aria-current={current === section.id ? 'location' : undefined}
               onClick={() => setCurrent(section.id)}
-              className={cx('flex min-h-10 items-center gap-2.5 rounded-xl px-2 text-sm transition-colors', current === section.id ? 'bg-raised font-semibold text-text' : 'text-muted hover:bg-raised hover:text-text')}
+              className={cx('flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors pointer-coarse:min-h-[44px]', current === section.id ? 'bg-raised font-semibold text-text' : 'text-muted hover:bg-raised hover:text-text')}
             >
-              <IconTile icon={section.icon} hue={section.hue} size="sm" />
+              <section.icon size={16} aria-hidden className={current === section.id ? 'text-accent-text' : undefined} />
               {section.title}
             </a>
           </li>

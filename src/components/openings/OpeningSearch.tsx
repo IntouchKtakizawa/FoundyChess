@@ -17,7 +17,7 @@ export function OpeningSearch({ book, onPick }: { book: OpeningBook | null; onPi
         placeholder="Search by name or ECO code, for example Italian or B20"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="field min-h-11 pl-10 text-sm"
+        className="field min-h-[44px] pl-10 text-sm"
       />
       {deferred.trim() && (
         <ul className="panel scroll-thin absolute inset-x-0 top-full z-20 mt-2 max-h-80 overflow-y-auto shadow-(--shadow)" data-testid="opening-results">

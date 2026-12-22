@@ -13,10 +13,10 @@ export function OpeningHeader({ name, steps, current, onGo, turn }: { name: Open
   const title = name?.name ?? (steps.length ? 'No name for this move order' : 'Starting position')
   return (
     <div className="mb-3 flex items-start gap-3.5" data-testid="opening-name">
-      <IconTile icon={BookOpen} hue="open" size="lg" solid className="hidden sm:flex" />
+      <IconTile icon={BookOpen} hue="open" className="hidden sm:flex" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="display text-xl sm:text-2xl" aria-live="polite">
+          <p className="display text-lg sm:text-xl" aria-live="polite">
             {title}
           </p>
           {name?.eco && <span className="chip font-mono">{name.eco}</span>}
@@ -34,7 +34,7 @@ export function OpeningHeader({ name, steps, current, onGo, turn }: { name: Open
                     aria-current={here ? 'step' : undefined}
                     onClick={() => onGo(step.id)}
                     className={cx(
-                      'min-h-8 rounded-lg px-2 font-mono text-[0.8125rem] font-semibold transition-colors',
+                      'min-h-8 rounded-md px-2 font-mono max-lg:min-h-[44px] max-lg:min-w-[44px] text-[0.8125rem] font-semibold transition-colors',
                       here ? 'bg-accent-soft text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,transparent)]' : 'text-muted hover:bg-raised hover:text-text',
                     )}
                   >

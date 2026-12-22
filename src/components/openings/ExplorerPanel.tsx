@@ -83,6 +83,7 @@ export function ExplorerPanel({ fen, names, onPlay }: { fen: string; names: Read
         </div>
       </div>
       <Segmented<Dataset>
+        className="max-lg:[&_label]:min-h-[44px]"
         label="Dataset"
         value={dataset}
         onChange={setDataset}
@@ -164,7 +165,7 @@ export function ExplorerPanel({ fen, names, onPlay }: { fen: string; names: Read
                       <button
                         type="button"
                         onClick={() => onPlay(move.san)}
-                        className="tactile min-h-9 min-w-14 rounded-lg border border-line-strong bg-raised px-2.5 font-mono font-bold hover:border-accent/60 hover:text-accent-text"
+                        className="tactile min-h-9 min-w-14 rounded-md max-lg:min-h-[44px] border border-line-strong bg-raised px-2.5 font-mono font-bold hover:border-accent/60 hover:text-accent-text"
                       >
                         {move.san}
                       </button>
@@ -186,7 +187,7 @@ export function ExplorerPanel({ fen, names, onPlay }: { fen: string; names: Read
             </tbody>
           </table>
           {data.moves.length > LIMIT && (
-            <button type="button" className={buttonClass('ghost', 'sm', 'mt-2 w-full')} onClick={() => setAll((value) => !value)}>
+            <button type="button" className={buttonClass('ghost', 'sm', 'mt-2 w-full max-lg:min-h-[44px]')} onClick={() => setAll((value) => !value)}>
               {all ? 'Show fewer moves' : `Show all ${data.moves.length} moves`}
             </button>
           )}

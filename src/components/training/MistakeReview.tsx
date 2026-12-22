@@ -39,7 +39,7 @@ export function MistakeReview() {
         art={<EmptyArt kind="analysis" />}
         title="No mistakes collected yet"
         action={
-          <Link to="/library" className={buttonClass('primary')}>
+          <Link to="/library" className={buttonClass('primary', 'md', 'max-lg:min-h-[44px]')}>
             Choose a game to review
           </Link>
         }
@@ -130,7 +130,7 @@ function Exercise({ exercise, position, onNext }: { exercise: MistakeExercise; p
             arrows={closed && !tried ? [best] : []}
             label="Mistake review board"
           />
-          <MoveInput onMove={onMove} disabled={answer.status !== 'open'} className="mt-3" />
+          <MoveInput onMove={onMove} disabled={answer.status !== 'open'} className="mt-3 max-lg:[&_input]:min-h-[44px]" />
         </>
       }
     >

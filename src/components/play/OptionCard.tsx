@@ -7,10 +7,10 @@ export function OptionCard({ name, checked, onChange, children, className }: { n
   return (
     <label
       className={cx(
-        'relative flex min-w-0 cursor-pointer gap-3 rounded-2xl border p-3 transition-[transform,box-shadow,background-color,border-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
+        'relative flex min-h-[44px] min-w-0 cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
         checked
-          ? 'border-accent bg-[linear-gradient(180deg,var(--accent-soft),var(--raised))] shadow-[0_3px_0_var(--accent-deep)]'
-          : 'border-line bg-surface shadow-[0_3px_0_rgb(0_0_0/0.28)] hover:-translate-y-px hover:border-line-strong hover:bg-raised',
+          ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent)]'
+          : 'border-line bg-surface hover:border-line-strong hover:bg-raised',
         className,
       )}
     >

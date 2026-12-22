@@ -1,5 +1,6 @@
 import { Eraser, FlipVertical2, MousePointer2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { TOUCH } from '@/components/layout/touch'
 import { Button, IconButton, Notice, Segmented } from '@/components/ui'
 import { useSettings } from '@/contexts/SettingsContext'
 import { checkFen, START_FEN } from '@/features/chess/position'
@@ -82,6 +83,11 @@ export function PositionEditor({ initial = START_FEN, submitLabel, onSubmit, onC
       return tool === 'erase' || existing === tool ? rest : { ...rest, [square]: tool }
     })
   }
+  // Opened from further down a page, so it starts at the board.
+  useEffect(() => {
+    window.scrollTo?.(0, 0)
+  }, [])
+
   const pick = (next: string) => {
     setTool(next)
     setLifted(null)
@@ -111,27 +117,27 @@ export function PositionEditor({ initial = START_FEN, submitLabel, onSubmit, onC
     })
 
   return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,30rem)_minmax(16rem,1fr)]">
+    <div className="grid gap-5 md:grid-cols-[minmax(0,30rem)_minmax(20rem,1fr)]">
       <ChessBoard fen={fen} orientation={flipped ? 'b' : 'w'} onSquare={onSquare} highlights={lifted ? [lifted] : []} label="Position editor" />
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <div className="space-y-1.5">
-          <div className="grid grid-cols-6 gap-1.5">{palette('w')}</div>
-          <div className="grid grid-cols-6 gap-1.5">{palette('b')}</div>
+          <div className="grid grid-cols-6 gap-1 sm:gap-1.5">{palette('w')}</div>
+          <div className="grid grid-cols-6 gap-1 sm:gap-1.5">{palette('b')}</div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className={cx('flex flex-wrap gap-2', TOUCH)}>
           <Button size="sm" icon={MousePointer2} aria-pressed={tool === 'move'} onClick={() => pick('move')} className={tool === 'move' ? 'border-accent' : ''}>
             Move pieces
           </Button>
           <Button size="sm" icon={Eraser} aria-pressed={tool === 'erase'} onClick={() => pick('erase')} className={tool === 'erase' ? 'border-accent' : ''}>
             Erase
           </Button>
-          <IconButton label="Flip board" icon={FlipVertical2} onClick={() => setFlipped((value) => !value)} className="size-8" />
+          <IconButton label="Flip board" icon={FlipVertical2} onClick={() => setFlipped((value) => !value)} className="max-lg:size-[44px]" />
         </div>
-        <Segmented label="Side to move" value={turn} onChange={setTurn} options={[{ value: 'w', label: 'White to move' }, { value: 'b', label: 'Black to move' }]} />
+        <Segmented className="max-lg:[&_label]:min-h-[44px]" label="Side to move" value={turn} onChange={setTurn} options={[{ value: 'w', label: 'White to move' }, { value: 'b', label: 'Black to move' }]} />
         <fieldset className="grid grid-cols-2 gap-x-4 text-sm">
           <legend className="mb-1 text-muted">Castling rights</legend>
           {Object.entries(CASTLING_LABELS).map(([right, label]) => (
-            <label key={right} className={cx('flex min-h-8 items-center gap-2', !allowed.includes(right) && 'text-faint')}>
+            <label key={right} className={cx('flex min-h-8 items-center gap-2 max-lg:min-h-[44px]', !allowed.includes(right) && 'text-faint')}>
               <input
                 type="checkbox"
                 className="size-4 accent-accent"
@@ -143,7 +149,7 @@ export function PositionEditor({ initial = START_FEN, submitLabel, onSubmit, onC
             </label>
           ))}
         </fieldset>
-        <div className="flex gap-2">
+        <div className={cx('flex flex-wrap gap-2', TOUCH)}>
           <Button size="sm" onClick={() => setAll(START_FEN)}>
             Starting position
           </Button>
@@ -153,7 +159,7 @@ export function PositionEditor({ initial = START_FEN, submitLabel, onSubmit, onC
         </div>
         <p className="rounded-md bg-bg p-2 font-mono text-[0.75rem] break-all text-muted select-all">{fen}</p>
         {!check.ok && <Notice tone="error">{check.error}</Notice>}
-        <div className="flex gap-2">
+        <div className={cx('flex gap-2', TOUCH)}>
           <Button variant="primary" disabled={!check.ok} onClick={() => check.ok && onSubmit(check.fen)}>
             {submitLabel}
           </Button>

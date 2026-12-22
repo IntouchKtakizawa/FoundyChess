@@ -29,7 +29,7 @@ export function EndgameTrainer() {
   return (
     <div className="space-y-7" data-testid="endgame-list">
       <div className="panel flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
-        <p className="stat-num text-[1.75rem]">
+        <p className="stat-num text-2xl">
           {done.size}
           <span className="ml-1 text-base text-faint">/ {ENDGAMES.length}</span>
         </p>
@@ -134,7 +134,7 @@ function Lesson({ endgame, onClose, onNext }: { endgame: Endgame; onClose: () =>
             lastMove={last ? { from: last.uci.slice(0, 2), to: last.uci.slice(2, 4) } : null}
             label={`${endgame.name} board`}
           />
-          <MoveInput onMove={onMove} disabled={Boolean(state.outcome) || !yourTurn} className="mt-3" />
+          <MoveInput onMove={onMove} disabled={Boolean(state.outcome) || !yourTurn} className="mt-3 max-lg:[&_input]:min-h-[44px]" />
         </>
       }
     >

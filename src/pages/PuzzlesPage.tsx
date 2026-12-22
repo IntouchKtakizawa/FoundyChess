@@ -2,6 +2,7 @@ import { CalendarDays, CircleCheck, CircleX, Flame, Puzzle, RotateCcw, Shuffle }
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PuzzleBoard } from '@/components/board/PuzzleBoard'
+import { TOUCH } from '@/components/layout/touch'
 import { Badge, Button, EmptyState, hueStyle, Loading, Notice, PageHeader, Ring, Section, Select, Skeleton } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
@@ -84,11 +85,8 @@ export default function PuzzlesPage() {
       <PageHeader
         title={mode === 'daily' ? 'Daily puzzle' : mode === 'retry' ? 'Retry failed puzzles' : theme ? themeLabel(theme) : 'Puzzles'}
         intro={theme ? PUZZLE_THEMES.find((item) => item.id === theme)!.description : undefined}
-        icon={Puzzle}
-        hue="puzzle"
-        eyebrow="Tactics"
         actions={
-          <>
+          <div className={cx('flex flex-wrap gap-2', TOUCH)}>
             <Button icon={Shuffle} aria-pressed={mode === 'random' || mode === 'theme'} className={modeButton(mode === 'random')} onClick={() => choose({})}>
               Random
             </Button>
@@ -115,7 +113,7 @@ export default function PuzzlesPage() {
                 ))}
               </Select>
             )}
-          </>
+          </div>
         }
       />
 
@@ -141,10 +139,10 @@ export default function PuzzlesPage() {
       {!puzzle && !error && !empty && (
         <div role="status" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
           <span className="sr-only">Loading puzzle</span>
-          <Skeleton className="mx-auto aspect-square w-full rounded-[20px] lg:max-w-[calc(100dvh-11rem)]" />
+          <Skeleton className="mx-auto aspect-square w-full lg:max-w-[calc(100dvh-11rem)]" />
           <div className="space-y-4">
-            <Skeleton className="h-44 rounded-2xl" />
-            <Skeleton className="h-36 rounded-2xl" />
+            <Skeleton className="h-44" />
+            <Skeleton className="h-36" />
           </div>
         </div>
       )}
@@ -178,7 +176,7 @@ function LevelCard({ progress, change }: { progress: ReturnType<typeof puzzlePro
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="eyebrow">Puzzle level</p>
-          <p className="stat-num mt-1.5 text-[2.75rem] text-(--hue)">{progress.level}</p>
+          <p className="stat-num mt-1.5 text-[1.75rem]">{progress.level}</p>
         </div>
         <div className="flex items-center gap-2.5 pb-1">
           {delta !== null && (

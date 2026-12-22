@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Lightbulb, RotateCcw, ScanSearch, SkipForward } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { TOUCH } from '@/components/layout/touch'
 import { Actions, ExerciseLayout, SideSwatch, StatusPanel, Verdict } from '@/components/training/Layout'
 import { Badge, Button, buttonClass, IconButton } from '@/components/ui'
 import { themeLabel, PUZZLE_THEMES, type PuzzleData } from '@/features/puzzles/data'
@@ -8,6 +9,7 @@ import { answer, expectedMove, explainPuzzle, solutionPositions, startPuzzle, ty
 import { ChessBoard, type BoardArrow } from './ChessBoard'
 import { MoveInput } from './MoveInput'
 import { playMove } from '@/features/chess/position'
+import { cx } from '@/utils'
 
 interface Props {
   puzzle: PuzzleData
@@ -71,7 +73,7 @@ export function PuzzleBoard({ puzzle, onResult, onNext, nextLabel = 'Next puzzle
             arrows={arrows}
             label="Puzzle board"
           />
-          <MoveInput onMove={onMove} disabled={done} className="mt-3" />
+          <MoveInput onMove={onMove} disabled={done} className="mt-3 max-lg:[&_input]:min-h-[44px]" />
         </>
       }
     >
@@ -79,7 +81,7 @@ export function PuzzleBoard({ puzzle, onResult, onNext, nextLabel = 'Next puzzle
         {state.status === 'playing' && (
           <>
             <p className="eyebrow">{state.step > 1 ? 'Correct. Keep going.' : 'Find the best move'}</p>
-            <p className="display mt-1.5 flex items-center gap-2.5 text-[1.625rem]">
+            <p className="display mt-1.5 flex items-center gap-2.5 text-xl">
               <SideSwatch side={state.side} className="size-5 rounded-md" />
               {side} to move
             </p>
@@ -122,12 +124,12 @@ export function PuzzleBoard({ puzzle, onResult, onNext, nextLabel = 'Next puzzle
                 </Badge>
               ))}
             </p>
-            <div className="mt-3 space-y-2 rounded-xl border border-line bg-well/60 p-3 text-sm leading-relaxed" data-testid="puzzle-explanation">
+            <div className="mt-3 space-y-2 rounded-md border border-line bg-well/60 p-3 text-sm leading-relaxed" data-testid="puzzle-explanation">
               {explainPuzzle(puzzle).map((part) => (
                 <p key={part}>{part}</p>
               ))}
             </div>
-            <div className="mt-3 flex items-center gap-1 border-t border-line pt-2">
+            <div className={cx('mt-3 flex items-center gap-1 border-t border-line pt-2', TOUCH)}>
               <span className="mr-auto text-sm text-muted">Step through it</span>
               <IconButton label="Previous solution move" icon={ChevronLeft} disabled={step === 0} onClick={() => setStep((value) => Math.max(0, (value ?? solution.length) - 1))} />
               <IconButton

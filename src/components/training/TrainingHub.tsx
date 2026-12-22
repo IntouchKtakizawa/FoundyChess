@@ -1,7 +1,8 @@
 import { ArrowRight, Check, ChevronRight, Flame, Puzzle, Sparkles, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router'
-import { Badge, buttonClass, EmptyState, hueStyle, IconTile, Loading, ProgressBar, Ring, Section, type Hue } from '@/components/ui'
+import { TOUCH } from '@/components/layout/touch'
+import { Badge, buttonClass, EmptyState, hueStyle, IconTile, Loading, PageHeader, ProgressBar, Ring, Section, type Hue } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
 import { isDue } from '@/features/openings/repertoire'
@@ -34,14 +35,6 @@ export function TrainingHub() {
   const attempts = useCollection('attempts')
   const lines = useCollection('repertoire')
   const sessions = useCollection('sessions')
-
-  useEffect(() => {
-    const before = document.title
-    document.title = 'Training | FoundyChess'
-    return () => {
-      document.title = before
-    }
-  }, [])
 
   const data = useMemo(() => {
     if (!games || !reviews || !attempts || !lines || !sessions) return null
@@ -117,40 +110,34 @@ export function TrainingHub() {
 
   return (
     <div className="space-y-7">
-      <section className="panel-hero p-5 sm:p-7">
-        <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
-          <div className="min-w-0 flex-1 basis-96">
-            <p className="eyebrow text-accent-text">Today</p>
-            <h1 className="display mt-1 text-[2.25rem] sm:text-[3rem]">Training</h1>
-            <p className="mt-2 max-w-lg text-pretty text-muted">
-              {todo.length ? `${plural(todo.length, 'thing')} waiting, starting with ${lead!.title.toLowerCase()}.` : 'Nothing is due. Puzzles and endgame lessons are always open.'}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Link to={lead?.to ?? '/puzzles'} className={buttonClass('primary', 'lg')}>
+      <div>
+        <PageHeader
+          title="Training"
+          intro={todo.length ? `${plural(todo.length, 'thing')} waiting, starting with ${lead!.title.toLowerCase()}.` : 'Nothing is due. Puzzles and endgame lessons are always open.'}
+          actions={
+            <div className={cx('flex flex-wrap gap-2', TOUCH)}>
+              <Link to={lead?.to ?? '/puzzles'} className={buttonClass('primary')}>
                 {lead ? (lead.id === 'daily' ? 'Solve the daily puzzle' : lead.action) : 'Solve puzzles'}
-                <ArrowRight size={18} aria-hidden />
+                <ArrowRight size={16} aria-hidden />
               </Link>
               {lead && (
-                <Link to="/puzzles" className={buttonClass('secondary', 'lg')}>
+                <Link to="/puzzles" className={buttonClass('secondary')}>
                   Free puzzles
                 </Link>
               )}
             </div>
-          </div>
-          <div aria-hidden className="hidden shrink-0 md:block">
-            <EmptyArt kind="training" className="h-44" />
-          </div>
-        </div>
+          }
+        />
         <Week week={data.week} streak={data.streak} />
-      </section>
+      </div>
 
       <Section title="Today’s plan">
         <ol className="panel divide-y divide-line" data-testid="training-plan">
           {data.steps.map((step) => (
             <li key={step.id}>
-              <Link to={step.to} className="group grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 px-4 py-3 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-raised sm:px-5">
+              <Link to={step.to} className="group grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 px-4 py-3 transition-colors first:rounded-t-[10px] last:rounded-b-[10px] hover:bg-raised sm:px-5">
                 <span className="relative">
-                  <IconTile icon={step.icon} hue={step.hue} size="md" solid={step.state === 'todo'} />
+                  <IconTile icon={step.icon} hue={step.state === 'todo' ? step.hue : 'neutral'} size="md" />
                   {step.state === 'done' && (
                     <span aria-hidden className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-pos text-on-accent ring-2 ring-surface">
                       <Check size={10} strokeWidth={3.5} />
@@ -164,7 +151,7 @@ export function TrainingHub() {
                 <span className="flex items-center gap-1.5 text-sm font-semibold">
                   {step.state === 'done' && <span className="sr-only">Done. </span>}
                   {step.state === 'todo' ? (
-                    <span className="tactile cta rounded-lg px-3 py-1.5">{step.action}</span>
+                    <span className="rounded-md border border-line-strong bg-raised px-3 py-1.5">{step.action}</span>
                   ) : (
                     <>
                       <span className="text-muted group-hover:text-text">{step.action}</span>
@@ -196,10 +183,10 @@ export function TrainingHub() {
           {data.insights.length ? (
             <ul className="space-y-3" data-testid="insights">
               {data.insights.map((item) => (
-                <li key={item.id} className="panel border-l-[3px] border-l-accent p-4">
+                <li key={item.id} className="panel p-4">
                   <p className="font-semibold">{item.title}</p>
                   <p className="mt-0.5 text-sm text-muted">{item.detail}</p>
-                  <Link to={item.action.to} className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-accent-text">
+                  <Link to={item.action.to} className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent-text">
                     {item.action.label}
                     <ArrowRight size={15} aria-hidden />
                   </Link>
@@ -257,23 +244,23 @@ function Gauge({ label, value, goal }: { label: string; value: number; goal: num
 
 function Week({ week, streak }: { week: { key: string; count: number; today: boolean; narrow: string; long: string }[]; streak: number }) {
   return (
-    <div className="relative mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-(--hero-line) pt-5">
+    <div className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-3 sm:px-5">
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className={cx('flex size-10 items-center justify-center rounded-xl', streak ? 'bg-accent-soft text-accent-text' : 'bg-well text-faint')}>
-          <Flame size={22} />
+        <span aria-hidden className={streak ? 'text-accent-text' : 'text-faint'}>
+          <Flame size={20} />
         </span>
         <p>
-          <span className="stat-num text-[1.75rem]">{streak}</span>
+          <span className="stat-num text-xl">{streak}</span>
           <span className="ml-1.5 text-sm text-muted">{streak === 1 ? 'day of practice' : 'days of practice in a row'}</span>
         </p>
       </div>
-      <ol aria-label="Practice this week, oldest first" className="flex gap-2.5">
+      <ol aria-label="Practice this week, oldest first" className="flex flex-wrap gap-2">
         {week.map((day) => (
           <li key={day.key} className="flex flex-col items-center gap-1">
             <span
               className={cx(
-                'flex size-9 items-center justify-center rounded-[11px] text-on-accent',
-                day.count ? 'bg-[linear-gradient(180deg,var(--hl),var(--accent))] shadow-[0_2px_0_var(--accent-deep)]' : 'bg-well shadow-[inset_0_1px_3px_rgb(0_0_0/0.35)]',
+                'flex size-8 items-center justify-center rounded-md text-on-accent',
+                day.count ? 'bg-accent' : 'bg-well',
                 day.today && 'ring-2 ring-accent/70 ring-offset-2 ring-offset-transparent',
               )}
             >
@@ -295,20 +282,19 @@ function Week({ week, streak }: { week: { key: string; count: number; today: boo
 function PuzzleCard({ progress }: { progress: ReturnType<typeof puzzleProgress> }) {
   const rate = progress.rated ? progress.solved / progress.rated : 0
   return (
-    <section aria-label="Puzzles" className="panel relative isolate flex h-full flex-wrap items-center justify-between gap-5 overflow-hidden p-5 sm:p-6" style={hueStyle('puzzle')}>
-      <div aria-hidden className="pointer-events-none absolute -top-16 -left-10 -z-10 size-64 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--hue)_22%,transparent),transparent)]" />
+    <section aria-label="Puzzles" className="panel flex h-full flex-wrap items-center justify-between gap-5 p-4 sm:p-5" style={hueStyle('puzzle')}>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-3">
-          <IconTile icon={Puzzle} hue="puzzle" size="lg" solid />
+          <IconTile icon={Puzzle} hue="puzzle" />
           <div>
             <p className="eyebrow">Tactics</p>
-            <h3 className="display text-xl">Puzzles</h3>
+            <h3 className="display text-lg">Puzzles</h3>
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-end gap-x-5 gap-y-3">
           <div>
             <p className="eyebrow">Puzzle level</p>
-            <p className="stat-num mt-1.5 text-[3rem] text-(--hue)">{progress.level}</p>
+            <p className="stat-num mt-1.5 text-[1.75rem]">{progress.level}</p>
           </div>
           <div className="pb-1.5">
             <Ring value={rate} size={56} stroke={6} label="First-try solve rate" tone="pos">
@@ -321,7 +307,7 @@ function PuzzleCard({ progress }: { progress: ReturnType<typeof puzzleProgress> 
             {progress.streak > 0 ? <Badge tone="gold" className="mt-1">{progress.streak} in a row</Badge> : 'Streak starts with the next first-try solve'}
           </p>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2.5">
+        <div className={cx('mt-5 flex flex-wrap gap-2.5', TOUCH)}>
           <Link to="/puzzles" className={buttonClass('primary', 'md')}>
             Solve puzzles
           </Link>
@@ -331,7 +317,7 @@ function PuzzleCard({ progress }: { progress: ReturnType<typeof puzzleProgress> 
         </div>
       </div>
       <div aria-hidden className="hidden sm:block">
-        <EmptyArt kind="puzzles" className="h-36" />
+        <EmptyArt kind="puzzles" className="h-28" />
       </div>
     </section>
   )
@@ -342,7 +328,7 @@ function ModeCard({ id, value, note }: { id: SectionId; value: number; note: str
   return (
     <Link to={`/training?section=${id}`} className="panel card-link group flex h-full flex-col gap-3 p-4 sm:p-5" style={hueStyle(meta.hue)}>
       <span className="flex items-start justify-between gap-3">
-        <IconTile icon={meta.icon} hue={meta.hue} size="lg" solid />
+        <IconTile icon={meta.icon} hue={meta.hue} />
         <Ring value={value} size={52} stroke={6} label={`${meta.title} progress`}>
           <span className="text-[0.6875rem]">{Math.round(value * 100)}%</span>
         </Ring>
