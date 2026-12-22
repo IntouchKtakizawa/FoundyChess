@@ -33,7 +33,8 @@ The application is distributed under GPL-3.0-or-later (see `LICENSE`), which is 
 all the licences above. Sets under NonCommercial or "freeware" terms in the same upstream
 repository were deliberately not used.
 
-The Apache License 2.0 text for Chessnut is in `src/assets/pieces/wooden/LICENSE-APACHE.txt`.
+The site ships these notices and the Apache License 2.0 text in `public/licenses/`, linked from
+Settings, About. Modified files carry a comment saying what changed.
 
 ## Board themes
 

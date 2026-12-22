@@ -30,14 +30,16 @@ function wooden(svg, white) {
     .replace(/fill="#000(000)?"/g, 'fill="url(#wood)"')
   // Paths without a fill of their own are black in SVG, so the dark wood is set on the root.
   if (!white) next = next.replace('<svg ', '<svg fill="url(#wood)" ')
-  return next.replace(/(<svg[^>]*>)/, `$1${gradient(woods)}`)
+  const notice = '<!-- Chessnut by Alexis Luengas, Apache-2.0. Modified for FoundyChess, 2026-12-22: wood gradients and edge colours. -->'
+  return next.replace(/(<svg[^>]*>)/, `$1${notice}${gradient(woods)}`)
 }
 
 function contrast(svg, white) {
   const halo = white ? '#000' : '#fff'
   return svg.replace(/(<svg[^>]*>)([\s\S]*)<\/svg>/, (_, open, body) => {
     const style = `<style>.halo,.halo *{fill:${halo}!important;stroke:${halo}!important;stroke-width:5.5px!important;stroke-linejoin:round!important}</style>`
-    return `${open}${style}<g class="halo">${body}</g>${body}</svg>`
+    const notice = '<!-- Cburnett by Colin M.L. Burnett, GPL-2.0-or-later. Modified for FoundyChess, 2026-12-22: outline of the opposite colour. -->'
+    return `${open}${notice}${style}<g class="halo">${body}</g>${body}</svg>`
   })
 }
 
