@@ -65,6 +65,7 @@ export interface GameDetails {
   externalId?: string
   url?: string
   speed?: Speed
+  rated?: boolean
   userSide?: Side | null
   opening?: OpeningName | null
   now?: number
@@ -102,6 +103,7 @@ export function toStoredGame(tree: GameTree, details: GameDetails): StoredGame {
   const blackRating = rating(headers.BlackElo)
   if (whiteRating) game.whiteRating = whiteRating
   if (blackRating) game.blackRating = blackRating
+  if (details.rated !== undefined) game.rated = details.rated
   if (details.opening) game.opening = details.opening
   return game
 }

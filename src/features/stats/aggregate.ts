@@ -2,16 +2,56 @@ import { isError } from '@/features/analysis/method'
 import { userResult } from '@/features/chess/library'
 import { PIECE_VALUES } from '@/features/chess/position'
 import { PUZZLE_THEMES } from '@/features/puzzles/data'
-import type { GameSource, MoveClass, PuzzleAttempt, Speed, StoredGame, StoredReview } from '@/types'
+import type { GameSource, MoveClass, PuzzleAttempt, Side, Speed, StoredGame, StoredReview } from '@/types'
+
+/** The opponent's rating against the user's own in the same game: 100 or more below, within 99, or 100 or more above. */
+export type OpponentStrength = 'lower' | 'similar' | 'higher'
 
 export interface StatsFilter {
   /** Start of the range, or null for all time. */
   from: number | null
+  /** End of the range, inclusive. */
+  to?: number | null
   speed: Speed | 'all'
   source: GameSource | 'all'
+  side?: Side | 'all'
+  /** Only games known to be rated. Games that do not say are left out as well. */
+  rated?: boolean
+  strength?: OpponentStrength | 'all'
 }
 
 export const ALL_GAMES: StatsFilter = { from: null, speed: 'all', source: 'all' }
+
+/** Opponent's rating minus the user's own, both read from the same game. Null unless both are stored. */
+export function ratingGap(game: StoredGame): number | null {
+  if (!game.userSide || !game.whiteRating || !game.blackRating) return null
+  const gap = game.blackRating - game.whiteRating
+  return game.userSide === 'w' ? gap : -gap
+}
+
+export const strengthOf = (gap: number): OpponentStrength => (gap <= -100 ? 'lower' : gap >= 100 ? 'higher' : 'similar')
+
+/**
+ * Whether a game was rated. Games played here never are. Imports store what the site said; games
+ * saved before that are read from the Lichess Event tag ("Rated Blitz game", "casual rapid game"). Null means the game does not tell.
+ */
+export function ratedOf(game: StoredGame): boolean | null {
+  if (game.source === 'local' || game.source === 'computer') return false
+  if (game.rated !== undefined) return game.rated
+  const word = /\[Event\s+"\s*(rated|casual)\b/i.exec(game.pgn)?.[1]?.toLowerCase()
+  return word ? word === 'rated' : null
+}
+
+/** An unknown date (0) is inside "all time" only. Dates before 1970 are negative and valid. */
+export function inRange(at: number, from: number | null, to: number | null = null): boolean {
+  if (from === null && to === null) return true
+  return at !== 0 && Number.isFinite(at) && (from === null || at >= from) && (to === null || at <= to)
+}
+
+function hasStrength(game: StoredGame, strength: OpponentStrength): boolean {
+  const gap = ratingGap(game)
+  return gap !== null && strengthOf(gap) === strength
+}
 
 /** Only games in which the account owner is known can count towards their statistics. */
 export function ownGames(games: readonly StoredGame[], filter: StatsFilter = ALL_GAMES): StoredGame[] {
@@ -19,9 +59,12 @@ export function ownGames(games: readonly StoredGame[], filter: StatsFilter = ALL
     .filter(
       (game) =>
         game.userSide !== null &&
-        (filter.from === null || game.playedAt >= filter.from) &&
+        inRange(game.playedAt, filter.from, filter.to) &&
         (filter.speed === 'all' || game.speed === filter.speed) &&
-        (filter.source === 'all' || game.source === filter.source),
+        (filter.source === 'all' || game.source === filter.source) &&
+        (!filter.side || filter.side === 'all' || game.userSide === filter.side) &&
+        (!filter.rated || ratedOf(game) === true) &&
+        (!filter.strength || filter.strength === 'all' || hasStrength(game, filter.strength)),
     )
     .sort((a, b) => a.playedAt - b.playedAt)
 }
@@ -66,16 +109,16 @@ export interface AccuracyPoint {
   at: number
   opponent: string
   accuracy: number
-  /** Mean of this game and up to four before it. */
+  /** Mean of this game and the ones before it, up to the window size (five by default). */
   average: number
 }
 
-export function accuracyTrend(games: readonly StoredGame[], reviews: Map<string, StoredReview>): AccuracyPoint[] {
+export function accuracyTrend(games: readonly StoredGame[], reviews: Map<string, StoredReview>, size = 5): AccuracyPoint[] {
   const points: AccuracyPoint[] = []
   for (const game of games) {
     const accuracy = userAccuracy(game, reviews.get(game.id))
     if (accuracy === null) continue
-    const window = [...points.slice(-4).map((point) => point.accuracy), accuracy]
+    const window = [...(size > 1 ? points.slice(1 - size) : []).map((point) => point.accuracy), accuracy]
     points.push({ index: points.length + 1, gameId: game.id, at: game.playedAt, opponent: game.userSide === 'w' ? game.black : game.white, accuracy, average: mean(window)! })
   }
   return points

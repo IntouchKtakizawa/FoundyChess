@@ -296,6 +296,8 @@ export default function AnalysisPage() {
         id: known?.id ?? gameId ?? undefined,
         externalId: known?.externalId,
         url: known?.url,
+        speed: known?.speed,
+        rated: known?.rated,
         userSide: known?.userSide ?? null,
         opening: book?.classify(line.map((node) => node.fen)) ?? known?.opening ?? null,
       })

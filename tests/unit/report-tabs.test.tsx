@@ -17,7 +17,7 @@ const DAY = 86_400_000
 // Clock times are read in steps that yield to the page, which takes longer on a busy machine.
 configure({ asyncUtilTimeout: 15_000 })
 vi.setConfig({ testTimeout: 30_000 })
-const report = (games: StoredGame[], reviews: StoredReview[] = []) => buildReport(games, reviews, [], 0, 'all', 'all')
+const report = (games: StoredGame[], reviews: StoredReview[] = []) => buildReport(games, reviews, [])
 function Where() {
   const { pathname, search } = useLocation()
   return <p data-testid="where">{pathname + search}</p>

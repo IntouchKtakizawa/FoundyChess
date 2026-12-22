@@ -1,42 +1,44 @@
-import { Link } from 'react-router'
+import { useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Card } from '@/components/ui'
-import type { OpeningBook } from '@/features/openings/book'
+import { tabSearch } from '@/features/stats/filters'
+import { ratingHistories } from '@/features/stats/reports'
+import { formatDate } from '@/utils'
+import { GroupTable, NotEnough, textLink } from './common'
 import { Heatmap } from './Heatmap'
 import { Insights } from './Insights'
 import { insightsFor, type Data } from './model'
-import { OpeningCards } from './OpeningCards'
 import { AccuracyCard, RatingCard } from './ProgressCards'
 import { ReportHero } from './ReportHero'
-import { ColourCard, ImportedRatings, SpeedCard } from './Splits'
+import { SplitsCard } from './Splits'
 
-export function OverviewTab({ data, onOpen, book }: { data: Data; onOpen: (id: string) => void; book: OpeningBook | null }) {
+export function OverviewTab({ data, until, onOpen }: { data: Data; /** End of the chosen period, or null for today. */ until: number | null; onOpen: (id: string) => void }) {
+  const [params] = useSearchParams()
+  const histories = useMemo(() => ratingHistories(data.own), [data])
+  const more = (tab: string, label: string) => (
+    <Link to={{ pathname: '/statistics', search: tabSearch(params, tab) }} className={`text-[0.8125rem] whitespace-nowrap ${textLink}`}>
+      {label}
+    </Link>
+  )
   return (
     <>
       <ReportHero data={data} />
-      <Insights items={insightsFor(data)} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <RatingCard data={data} />
-        <AccuracyCard data={data} onOpen={onOpen} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)]">
-        <ColourCard data={data} />
-        <SpeedCard data={data} />
-        <Card title="Activity" eyebrow="Last 18 weeks" className="lg:col-span-2 xl:col-span-1">
-          <Heatmap weeks={data.weeks} />
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <Insights items={insightsFor(data)} />
+        <Card title={until ? `Activity, 18 weeks to ${formatDate(until)}` : 'Activity, last 18 weeks'}>
+          <Heatmap weeks={data.weeks} period={until ? `in the 18 weeks to ${formatDate(until)}` : undefined} />
         </Card>
       </div>
-      <Card
-        title="Opening performance"
-        eyebrow="What you play"
-        action={
-          <Link to="/statistics?tab=openings" className="text-sm font-medium text-accent-text underline underline-offset-4">
-            All openings
-          </Link>
-        }
-      >
-        <OpeningCards games={data.own} book={book} limit={3} />
-      </Card>
-      <ImportedRatings ratings={data.ratings} />
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <RatingCard histories={histories} height={180} />
+        <AccuracyCard data={data} onOpen={onOpen} height={180} action={more('progress', 'Progress')} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <SplitsCard data={data} />
+        <Card title="Openings you play most" action={more('openings', 'All openings')}>
+          {data.openings.length ? <GroupTable rows={data.openings.slice(0, 7)} first="Opening" /> : <NotEnough>No games with a recognised opening in this selection.</NotEnough>}
+        </Card>
+      </div>
     </>
   )
 }

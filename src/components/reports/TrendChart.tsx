@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui'
 import { cx } from '@/utils'
+import { niceTicks, timeTicks, useChartWidth } from './scale'
 
 export interface TrendPoint {
   /** First line of the tooltip, usually a date. */
@@ -12,35 +13,11 @@ export interface TrendPoint {
   value: number
   /** A smoothed value drawn as the line when the raw values are dots. */
   average?: number
+  /** Moment of the point. When every point has one, the horizontal axis is true to time. */
+  at?: number
 }
 
-const M = { l: 42, r: 14, t: 14, b: 26 }
-
-function niceTicks(min: number, max: number, count = 4): number[] {
-  const span = max - min || 1
-  const raw = span / count
-  const pow = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw
-  const first = Math.ceil(min / step) * step
-  const out: number[] = []
-  for (let v = first; v <= max + 1e-9; v += step) out.push(Math.round(v * 100) / 100)
-  return out
-}
-
-function useWidth(asTable: boolean) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(560)
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    setWidth(node.clientWidth || 560)
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => entry && setWidth(Math.round(entry.contentRect.width) || 560))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [asTable])
-  return [ref, width] as const
-}
+const M = { l: 42, r: 14, t: 10, b: 26 }
 
 /**
  * An interactive line chart drawn in SVG. Hover or touch moves a crosshair and shows the value; the
@@ -56,6 +33,7 @@ export function TrendChart({
   dots,
   onSelect,
   height = 240,
+  averageName = '5-game average',
 }: {
   points: readonly TrendPoint[]
   label: string
@@ -67,10 +45,12 @@ export function TrendChart({
   dots?: boolean
   onSelect?: (index: number) => void
   height?: number
+  /** What the average is called in the tooltip. */
+  averageName?: string
 }) {
   const [cursor, setActive] = useState<number | null>(null)
   const [asTable, setAsTable] = useState(false)
-  const [ref, width] = useWidth(asTable)
+  const [ref, width] = useChartWidth(asTable)
   const n = points.length
   if (!n) return <p className="text-muted">No data for this selection.</p>
   const active = cursor === null ? null : Math.min(cursor, n - 1)
@@ -81,15 +61,23 @@ export function TrendChart({
   const [min, max] = [lo - pad, hi + pad]
   const plotW = Math.max(40, width - M.l - M.r)
   const plotH = height - M.t - M.b
-  const x = (i: number) => M.l + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2)
+  const [start, end] = [points[0]!.at, points[n - 1]!.at]
+  const timed = start !== undefined && end !== undefined && end > start && points.every((p) => p.at !== undefined)
+  const xAt = (time: number) => M.l + ((time - start!) / (end! - start!)) * plotW
+  const x = (i: number) => (timed ? xAt(points[i]!.at!) : M.l + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2))
   const y = (v: number) => M.t + (1 - (v - min) / (max - min || 1)) * plotH
   const lineOf = (pick: (p: TrendPoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(pick(p)).toFixed(1)}`).join(' ')
   const main = dots ? lineOf((p) => p.average ?? p.value) : lineOf((p) => p.value)
   const ticks = niceTicks(min, max)
-  const xTicks = n === 1 ? [0] : n < 3 || width < 300 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]
+  const dates = timed ? timeTicks(start, end, Math.max(2, Math.min(8, Math.floor(plotW / 58)))) : []
+  const xTicks = dates.length > 1 ? [] : n === 1 ? [0] : n < 3 || width < 300 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]
 
   const at = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
+    if (timed) {
+      const px = event.clientX - box.left
+      return points.reduce((best, _, i) => (Math.abs(x(i) - px) < Math.abs(x(best) - px) ? i : best), 0)
+    }
     const rel = (event.clientX - box.left - M.l) / plotW
     return Math.max(0, Math.min(n - 1, Math.round(rel * (n - 1))))
   }
@@ -134,26 +122,37 @@ export function TrendChart({
           >
             {ticks.map((tick) => (
               <g key={tick}>
-                <line x1={M.l} x2={width - M.r} y1={y(tick)} y2={y(tick)} stroke="var(--line)" strokeDasharray="2 4" />
+                <line x1={M.l} x2={width - M.r} y1={y(tick)} y2={y(tick)} stroke="var(--line)" shapeRendering="crispEdges" />
                 <text x={M.l - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle" fontSize="11" fill="var(--muted)">
                   {format(tick)}
                 </text>
               </g>
             ))}
+            {dates.length > 1 &&
+              dates.map(({ at: time, label: text }) => {
+                const left = xAt(time)
+                return (
+                  <g key={time}>
+                    <line x1={left} x2={left} y1={M.t + plotH} y2={M.t + plotH + 4} stroke="var(--line-strong)" shapeRendering="crispEdges" />
+                    <text x={left} y={height - 6} textAnchor={left < M.l + 16 ? 'start' : left > width - M.r - 20 ? 'end' : 'middle'} fontSize="11" fill="var(--muted)">
+                      {text}
+                    </text>
+                  </g>
+                )
+              })}
             {xTicks.map((i, k) => (
               <text key={i} x={x(i)} y={height - 6} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--muted)">
                 {points[i]?.tick}
               </text>
             ))}
-            {n > 1 && <path d={`${main} L${x(n - 1)} ${M.t + plotH} L${x(0)} ${M.t + plotH} Z`} fill="var(--accent)" fillOpacity="0.08" />}
             {dots &&
-              points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={i === active ? 5 : 3.5} fill="var(--faint)" opacity={i === active ? 1 : 0.75} />)}
-            <path d={main} fill="none" stroke="var(--accent-text)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={i === active ? 5 : n > 150 ? 2 : 3} fill="var(--faint)" opacity={i === active ? 1 : 0.75} />)}
+            <path d={main} fill="none" stroke="var(--accent-text)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             {!dots && n > 0 && <circle cx={x(n - 1)} cy={y(points[n - 1]!.value)} r="4" fill="var(--accent)" />}
             {active !== null && (
               <g>
                 <line x1={x(active)} x2={x(active)} y1={M.t} y2={M.t + plotH} stroke="var(--muted)" strokeDasharray="3 3" />
-                <circle cx={x(active)} cy={y(shown!.value)} r="6" fill="var(--surface)" stroke="var(--accent-text)" strokeWidth="3" />
+                <circle cx={x(active)} cy={y(shown!.value)} r="6" fill="var(--surface)" stroke="var(--accent-text)" strokeWidth="2.5" />
               </g>
             )}
           </svg>
@@ -167,7 +166,7 @@ export function TrendChart({
               <p className="stat-num text-lg">
                 {format(shown.value)} <span className="text-[0.6875rem] font-medium text-muted">{valueName}</span>
               </p>
-              {dots && shown.average !== undefined && <p className="text-[0.75rem] text-muted">5-game average {format(shown.average)}</p>}
+              {dots && shown.average !== undefined && <p className="text-[0.75rem] text-muted">{averageName} {format(shown.average)}</p>}
               {shown.sub && <p className="truncate text-[0.75rem] text-muted">{shown.sub}</p>}
             </div>
           )}

@@ -5,14 +5,17 @@ import { FilterBar, ReportSkeleton } from '@/components/reports/FilterBar'
 import { BlundersTab, TacticsTab } from '@/components/reports/MistakesTabs'
 import { buildReport, TABS, type TabId } from '@/components/reports/model'
 import { OpeningsTab } from '@/components/reports/OpeningsTab'
+import { OpponentsTab } from '@/components/reports/OpponentsTab'
 import { OverviewTab } from '@/components/reports/OverviewTab'
 import { CompareTab } from '@/components/reports/CompareTab'
 import { ConversionTab } from '@/components/reports/PlayTabs'
+import { ProgressTab } from '@/components/reports/ProgressTab'
 import { TimeTab } from '@/components/reports/TimeTab'
 import { buttonClass, EmptyState, PageHeader, Tabs } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
-import type { StatsFilter } from '@/features/stats/aggregate'
+import { ratedOf } from '@/features/stats/aggregate'
+import { readFilter, tabSearch, toStatsFilter, writeFilter, type ReportFilter } from '@/features/stats/filters'
 import { useBook } from '@/hooks/useBook'
 import { plural } from '@/utils'
 
@@ -23,11 +26,15 @@ export default function StatisticsPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const tab: TabId = TABS.some((item) => item.value === params.get('tab')) ? (params.get('tab') as TabId) : 'overview'
-  const [days, setDays] = useState(0)
-  const [speed, setSpeed] = useState<StatsFilter['speed']>('all')
-  const [source, setSource] = useState<StatsFilter['source']>('all')
-  const { book } = useBook(tab === 'openings' || tab === 'overview')
-  const data = useMemo(() => (games && reviews && attempts ? buildReport(games, reviews, attempts, days, speed, source) : null), [attempts, days, games, reviews, source, speed])
+  // One moment for the whole visit, so that a period and the one before it meet exactly.
+  const [now] = useState(() => Date.now())
+  const query = params.toString()
+  const filter = useMemo(() => readFilter(new URLSearchParams(query)), [query])
+  const selection = useMemo(() => toStatsFilter(filter, now), [filter, now])
+  const setFilter = (next: ReportFilter) => setParams(writeFilter(params, next), { replace: true })
+  const { book } = useBook(tab === 'openings')
+  const data = useMemo(() => (games && reviews && attempts ? buildReport(games, reviews, attempts, selection) : null), [attempts, games, reviews, selection])
+  const knowsRated = useMemo(() => !!games?.some((game) => game.userSide !== null && ratedOf(game) === true), [games])
   if (!data || !games || !attempts) return <ReportSkeleton />
 
   if (!games.length && !attempts.length) {
@@ -50,25 +57,22 @@ export default function StatisticsPage() {
     )
   }
 
+  const open = (id: string) => void navigate(`/analysis?game=${encodeURIComponent(id)}`)
   return (
     <>
-      <PageHeader
-        title="Reports"
-        eyebrow="Your performance"
-        icon={ChartNoAxesCombined}
-        hue="report"
-        intro="Every figure is counted from your own imported and reviewed games, and your puzzle attempts."
-      />
-      <Tabs<TabId> label="Report" value={tab} options={TABS} onChange={(value) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true })} className="mb-3" />
-      <FilterBar days={days} speed={speed} source={source} count={data.own.length} onDays={setDays} onSpeed={setSpeed} onSource={setSource} />
+      <PageHeader title="Reports" intro="Every figure is counted from your own imported and reviewed games, and your puzzle attempts." />
+      <Tabs<TabId> label="Report" value={tab} options={TABS} onChange={(value) => setParams(tabSearch(params, value), { replace: true })} />
+      <FilterBar filter={filter} count={data.own.length} total={data.total} knowsRated={knowsRated} onChange={setFilter} />
       {data.unassigned > 0 && (
         <p className="mt-3 text-sm text-muted">
           {plural(data.unassigned, 'saved game is', 'saved games are')} left out because your side is not known. Open such a game in Analysis and choose the side you played to include it.
         </p>
       )}
 
-      <div key={tab} className="page-in mt-4 space-y-4">
-        {tab === 'overview' && <OverviewTab data={data} onOpen={(id) => void navigate(`/analysis?game=${encodeURIComponent(id)}`)} book={book} />}
+      <div key={tab} className="page-in mt-3 space-y-3">
+        {tab === 'overview' && <OverviewTab data={data} until={selection.to ?? null} onOpen={open} />}
+        {tab === 'progress' && <ProgressTab games={games} data={data} filter={filter} now={now} onFilter={setFilter} onOpen={open} />}
+        {tab === 'opponents' && <OpponentsTab data={data} />}
         {tab === 'blunders' && <BlundersTab data={data} />}
         {tab === 'tactics' && <TacticsTab data={data} />}
         {tab === 'conversion' && <ConversionTab data={data} />}

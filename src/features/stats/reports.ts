@@ -1,6 +1,4 @@
 import { userResult } from '@/features/chess/library'
-import { parsePgn } from '@/features/chess/pgn'
-import { mainline } from '@/features/chess/tree'
 import { expectedFor } from '@/features/engine/score'
 import { userRating } from '@/features/games/view'
 import type { Side, Speed, StoredGame, StoredReview } from '@/types'
@@ -162,61 +160,4 @@ export function conversion(games: readonly StoredGame[], reviews: Map<string, St
     }
   }
   return out
-}
-
-export interface TimeUse {
-  /** Games whose PGN carries clock times for the user's moves. */
-  withClocks: number
-  total: number
-  /** Mean seconds the user spent per move, by move number range. */
-  perMove: { label: string; seconds: number; moves: number }[]
-  /** Games in which the user's clock fell below a tenth of the starting time. */
-  lowTime: { games: number; scoreLow: number | null; scoreOther: number | null }
-}
-
-const RANGES = [
-  { label: 'Moves 1 to 10', from: 1, to: 10 },
-  { label: 'Moves 11 to 25', from: 11, to: 25 },
-  { label: 'Move 26 and later', from: 26, to: Infinity },
-]
-
-/** Time spent is the drop of the user's own clock plus the increment. Needs [%clk] comments in the PGN. */
-export function timeUse(games: readonly StoredGame[]): TimeUse {
-  const sums = RANGES.map(() => ({ seconds: 0, moves: 0 }))
-  let withClocks = 0
-  const low: StoredGame[] = []
-  const other: StoredGame[] = []
-  for (const game of games) {
-    const [base, increment] = (/^(\d+)(?:\+(\d+))?$/.exec(game.timeControl ?? '') ?? []).slice(1).map(Number) as [number?, number?]
-    if (!game.userSide || !base) continue
-    let nodes
-    try {
-      nodes = mainline(parsePgn(game.pgn)).slice(1)
-    } catch {
-      continue
-    }
-    let previous = base
-    let lowest = base
-    let seen = 0
-    nodes.forEach((node, index) => {
-      if ((index % 2 === 0) !== (game.userSide === 'w') || node.clock === undefined) return
-      const move = Math.floor(index / 2) + 1
-      const spent = Math.max(0, previous - node.clock + (increment ?? 0))
-      const range = RANGES.findIndex((item) => move >= item.from && move <= item.to)
-      sums[range]!.seconds += spent
-      sums[range]!.moves += 1
-      previous = node.clock
-      lowest = Math.min(lowest, node.clock)
-      seen += 1
-    })
-    if (!seen) continue
-    withClocks += 1
-    if (userResult(game)) (lowest < base / 10 ? low : other).push(game)
-  }
-  return {
-    withClocks,
-    total: games.length,
-    perMove: RANGES.map((range, index) => ({ label: range.label, seconds: sums[index]!.moves ? sums[index]!.seconds / sums[index]!.moves : 0, moves: sums[index]!.moves })),
-    lowTime: { games: low.length, scoreLow: results(low).score, scoreOther: results(other).score },
-  }
 }
