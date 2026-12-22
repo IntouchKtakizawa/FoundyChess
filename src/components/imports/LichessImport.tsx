@@ -1,5 +1,5 @@
 import { ExternalLink, Link2, Unplug } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Button, Notice, Select } from "@/components/ui";
 import { PlatformBadge } from "@/components/ui/Avatar";
@@ -8,6 +8,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { SPEED_LABELS } from "@/features/chess/library";
 import { dayRange } from "@/features/games/view";
 import { saveAccount, savedAccounts } from "@/features/imports/accounts";
+import { cacheKey, MINUTE, remembered } from "@/features/imports/cache";
 import { ImportError } from "@/features/imports/http";
 import {
   fetchLichessGame,
@@ -16,6 +17,7 @@ import {
   lichessGameId,
   LICHESS_SPEEDS,
   type LichessFilters,
+  type LichessPage,
   type LichessProfile,
 } from "@/features/imports/lichess";
 import { authorizeUrl, lichessToken } from "@/features/imports/lichessAuth";
@@ -102,8 +104,9 @@ export function LichessImport({
   const [max, setMax] = useState(30);
   const [form, setForm] = useState<FilterForm>(NO_FILTERS);
   const [search, setSearch] = useState<Search | null>(null);
-  const list = useRequest("lichess");
-  const single = useRequest("lichess");
+  const searches = useRef(0);
+  const list = useRequest();
+  const single = useRequest();
   const wait = useCooldown("lichess");
   const store = useStore();
   const notify = useToast();
@@ -139,14 +142,16 @@ export function LichessImport({
     if (wait || backwards) return;
     const player = username.trim();
     const filters = toQuery(form);
+    const key = (searches.current += 1);
     setSearch(null);
     const result = await list.run(async (signal) => {
       const token = lichessToken();
       // One request at a time, as Lichess asks. The profile also tells a missing player apart.
-      const profile = await fetchLichessProfile(player, {
-        token,
-        signal,
-      }).catch((error: unknown) => {
+      const profile = await remembered(
+        cacheKey("lichess", "profile", player.toLowerCase(), Boolean(token)),
+        5 * MINUTE,
+        () => fetchLichessProfile(player, { token, signal }),
+      ).catch((error: unknown) => {
         if (
           signal.aborted ||
           (error instanceof ImportError &&
@@ -155,29 +160,61 @@ export function LichessImport({
           throw error;
         return null; // Ratings are extra: the games can still be listed.
       });
-      const page = await fetchLichessGames(player, {
+      if (profile?.closed)
+        throw new ImportError(
+          "not-found",
+          `The Lichess account "${profile.username}" is closed, so its games are not listed.`,
+        );
+      const start: Search = {
+        key,
+        player: profile?.username ?? player,
         max,
-        token,
         filters,
-        signal,
-      });
-      return { profile, ...page };
+        filtered: active > 0,
+        profile,
+        games: [],
+        skipped: 0,
+        next: null,
+      };
+      const page = await remembered(
+        cacheKey("lichess", "games", player.toLowerCase(), Boolean(token), max, JSON.stringify(filters)),
+        2 * MINUTE,
+        () =>
+          fetchLichessGames(player, {
+            max,
+            token,
+            filters,
+            signal,
+            onPart: (part) => !signal.aborted && append(part, start),
+          }),
+      );
+      return { ...start, ...page };
     });
     if (!result) return;
     saveAccount("lichess", player);
-    setSearch({
-      key: Date.now(),
-      player: result.profile?.username ?? player,
-      max,
-      filters,
-      filtered: active > 0,
-      ...result,
-    });
+    setSearch(result);
   };
+
+  /** Adds games to the search they belong to, leaving out those already listed. `start` opens a new list. */
+  const append = (part: LichessPage, start: Search) =>
+    setSearch((current) => {
+      const list = current ?? start;
+      if (list.key !== start.key) return current;
+      const seen = new Set(list.games.map((game) => game.externalId));
+      return {
+        ...list,
+        games: [
+          ...list.games,
+          ...part.games.filter((game) => !seen.has(game.externalId)),
+        ],
+        skipped: list.skipped + part.skipped,
+        next: part.next,
+      };
+    });
 
   const loadOlder = async () => {
     if (!search || search.next === null || wait) return;
-    const { key, player, max: size, filters, next } = search;
+    const { player, max: size, filters, next } = search;
     const page = await list.run((signal) =>
       fetchLichessGames(player, {
         max: size,
@@ -185,22 +222,14 @@ export function LichessImport({
         filters,
         before: next,
         signal,
+        onPart: (part) => !signal.aborted && append(part, search),
       }),
     );
-    if (!page) return;
-    setSearch((current) => {
-      if (current?.key !== key) return current;
-      const seen = new Set(current.games.map((game) => game.externalId));
-      return {
-        ...current,
-        games: [
-          ...current.games,
-          ...page.games.filter((game) => !seen.has(game.externalId)),
-        ],
-        skipped: current.skipped + page.skipped,
-        next: page.next,
-      };
-    });
+    // The games came in parts. Only now is it known whether there are older ones.
+    if (page)
+      setSearch((current) =>
+        current?.key === search.key ? { ...current, next: page.next } : current,
+      );
   };
 
   const needsSignIn = (error: Error | null) =>
@@ -211,6 +240,11 @@ export function LichessImport({
       {list.error && <Notice tone="error">{list.error.message}</Notice>}
       {needsSignIn(list.error) && <ConnectLichess />}
       <CooldownNote seconds={wait} />
+      {list.busy && (
+        <p role="status" className="text-center text-[0.8125rem] text-muted">
+          Games are still arriving. Those listed can be used already.
+        </p>
+      )}
       {search.next !== null ? (
         <Button
           className="w-full"
@@ -380,8 +414,9 @@ export function LichessImport({
           </div>
           {!connected && (
             <p className="text-[0.8125rem] text-muted">
-              Public games, no account needed. Connecting is optional: you sign
-              in on lichess.org, and FoundyChess never sees your password.
+              Lichess may list a player's games only to connected accounts. You
+              sign in on lichess.org, and FoundyChess never sees your password.
+              One game by its link works without that.
             </p>
           )}
         </form>

@@ -1,4 +1,5 @@
 import { assetUrl } from '@/utils'
+import { clearImportCache } from './cache'
 import { ImportError, request } from './http'
 
 /**
@@ -69,6 +70,7 @@ export async function completeLichessSignIn(params: URLSearchParams, fetcher: ty
   )
   if (!response.ok) throw new ImportError('sign-in', 'Lichess did not accept the sign-in. Please try again.')
   const body = (await response.json()) as { access_token: string; expires_in: number }
+  clearImportCache()
   localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 } satisfies LichessToken))
   return true
 }
@@ -77,5 +79,6 @@ export async function completeLichessSignIn(params: URLSearchParams, fetcher: ty
 export async function disconnectLichess(fetcher: typeof fetch = fetch): Promise<void> {
   const token = lichessToken()
   localStorage.removeItem(TOKEN_KEY)
+  clearImportCache()
   if (token) await fetcher(`${HOST}/api/token`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
 }

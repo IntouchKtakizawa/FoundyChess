@@ -27,7 +27,7 @@ import { importGames } from "@/features/imports/save";
 import type { RemoteGame } from "@/features/imports/types";
 import { results } from "@/features/stats/aggregate";
 import { useBook } from "@/hooks/useBook";
-import type { Side, Speed } from "@/types";
+import type { Side, Speed, StoredGame } from "@/types";
 import { cx, errorMessage, formatDate, plural } from "@/utils";
 
 const PICKER_PAGE = 50;
@@ -84,9 +84,12 @@ export function GamePicker({
       mounted.current = false;
     };
   }, []);
-  const rows = useMemo(() => {
-    const ids = new Set(library?.map((game) => game.id));
-    return games.map((game, index) => {
+  // Games arrive in parts, and each is worked out once rather than again with every part.
+  const prepared = useMemo(() => {
+    const done = new Map<RemoteGame, StoredGame>();
+    return (game: RemoteGame) => {
+      const known = done.get(game);
+      if (known) return known;
       const fens = book ? mainline(game.tree).map((node) => node.fen) : [];
       const stored = toStoredGame(game.tree, {
         ...game,
@@ -99,6 +102,14 @@ export function GamePicker({
             game.tree.headers.Black ?? "",
           ),
       });
+      done.set(game, stored);
+      return stored;
+    };
+  }, [book, player]);
+  const rows = useMemo(() => {
+    const ids = new Set(library?.map((game) => game.id));
+    return games.map((game, index) => {
+      const stored = prepared(game);
       return {
         index,
         game,
@@ -107,7 +118,7 @@ export function GamePicker({
         result: userResult(stored),
       };
     });
-  }, [book, games, library, player]);
+  }, [games, library, prepared]);
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase();
     return rows.filter(

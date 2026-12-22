@@ -6,6 +6,7 @@ import { ImportPanel } from '@/components/imports/ImportPanel'
 import { AccountProvider } from '@/contexts/AccountContext'
 import { SettingsProvider } from '@/contexts/SettingsContext'
 import { ToastProvider } from '@/contexts/ToastContext'
+import { clearImportCache } from '@/features/imports/cache'
 import { clearCooldowns } from '@/features/imports/cooldown'
 import LibraryPage from '@/pages/LibraryPage'
 import { freshStore, respond, storedGame } from '../helpers'
@@ -54,6 +55,7 @@ async function search(user: ReturnType<typeof userEvent.setup>, name = 'anna') {
 beforeEach(() => {
   localStorage.clear()
   clearCooldowns()
+  clearImportCache()
   games = []
   users = []
   requests.length = 0
@@ -103,9 +105,9 @@ describe('searching Lichess', () => {
     users = [() => respond('', 429, { 'Retry-After': '30' })]
     const { user } = open()
     await search(user)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Wait 30 seconds')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute')
     expect(screen.getByRole('button', { name: 'Find games' })).toBeDisabled()
-    expect(screen.getByText(/try again in (30|29) seconds/)).toBeInTheDocument()
+    expect(screen.getByText(/try again in (60|5\d) seconds/)).toBeInTheDocument()
     expect(requests).toHaveLength(1)
   })
 
@@ -238,13 +240,17 @@ describe('games library', () => {
     expect(screen.getByTestId('game-list')).toHaveTextContent('Early')
   })
 
-  it('refreshes Lichess without sign-in, also when Chess.com fails', async () => {
+  it('gets new games from Lichess without sign-in, also when Chess.com fails', async () => {
     localStorage.setItem('foundychess:accounts', JSON.stringify({ lichess: 'anna', chesscom: 'anna' }))
     games = [() => ndjson(row('newgame1', 1_800_000_000_000, 'Anna'))]
     const { user, store } = await library()
-    await user.click(screen.getByRole('button', { name: 'Refresh' }))
-    expect(await screen.findByText('1 new game added')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Get new games' }))
+    expect(await screen.findByText('1 new game added', {}, { timeout: 5_000 })).toBeInTheDocument()
     expect(await screen.findByText(/Chess\.com answered with an error/)).toBeInTheDocument()
     expect(await store.load('games')).toHaveLength(3)
+    // It goes on from the newest stored game of this player, oldest first.
+    const asked = new URL(requests.at(-1)!).searchParams
+    expect(asked.get('since')).toBe(String(new Date(2026, 0, 20, 12).getTime()))
+    expect(asked.get('sort')).toBe('dateAsc')
   })
 })

@@ -1,11 +1,14 @@
 import { userResult } from '@/features/chess/library'
-import type { GameSource, Side, Speed, StoredGame } from '@/types'
+import type { GameSource, Speed, StoredGame } from '@/types'
 import { dayKey } from '@/utils'
 
 export const moveCount = (game: StoredGame): number => Math.ceil(game.plies / 2)
 
 export const userRating = (game: StoredGame): number | null =>
   (game.userSide === 'w' ? game.whiteRating : game.userSide === 'b' ? game.blackRating : undefined) ?? null
+
+/** The name the account owner played under, or null when nobody was identified. */
+export const ownName = (game: StoredGame): string | null => (game.userSide === 'w' ? game.white : game.userSide === 'b' ? game.black : null)
 
 /** The other player, with rating. Null when nobody was identified as the account owner. */
 export function opponentOf(game: StoredGame): { name: string; rating: number | null } | null {
@@ -41,15 +44,6 @@ export function groupByDay<T extends { playedAt: number }>(items: readonly T[], 
     else groups.push({ heading, items: [item] })
   }
   return groups
-}
-
-export type GameSort = 'newest' | 'oldest' | 'accuracy' | 'moves'
-
-export const SORT_LABELS: Record<GameSort, string> = {
-  newest: 'Newest first',
-  oldest: 'Oldest first',
-  accuracy: 'Highest accuracy',
-  moves: 'Most moves',
 }
 
 export interface PlayerSummary {
@@ -97,8 +91,6 @@ export function recentResults(games: readonly StoredGame[], count = 20): ('win' 
     .slice(0, count)
     .reverse()
 }
-
-export type SideFilter = Side | ''
 
 /** Turns two date inputs ("2026-03-09", or empty) into a time range in local time. The last day counts in full. */
 export function dayRange(from: string, to: string): { since?: number; until?: number } {

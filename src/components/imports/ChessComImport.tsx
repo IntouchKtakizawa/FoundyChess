@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Button, Notice, Select } from "@/components/ui";
 import { saveAccount, savedAccounts } from "@/features/imports/accounts";
 import {
-  fetchArchive,
-  fetchArchives,
+  readArchive,
+  readArchives,
   type ArchiveMonth,
 } from "@/features/imports/chesscom";
 import type { RemoteGame } from "@/features/imports/types";
@@ -28,13 +28,13 @@ export function ChessComImport({
     games: RemoteGame[];
     skipped: number;
   } | null>(null);
-  const { busy, error, run } = useRequest("chesscom");
+  const { busy, error, run } = useRequest();
   const wait = useCooldown("chesscom");
 
   const openMonth = (next: ArchiveMonth, name: string) => {
     setMonth(next.url);
     setFound(null);
-    void run((signal) => fetchArchive(next, name, signal)).then((result) => {
+    void run((signal) => readArchive(next, name, signal)).then((result) => {
       if (result) setFound(result);
     });
   };
@@ -50,7 +50,7 @@ export function ChessComImport({
           const name = username.trim();
           setMonths(null);
           setFound(null);
-          const archives = await run((signal) => fetchArchives(name, signal));
+          const archives = await run((signal) => readArchives(name, signal));
           if (!archives) return;
           setPlayer(name);
           saveAccount("chesscom", name);

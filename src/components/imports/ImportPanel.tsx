@@ -1,14 +1,19 @@
 import { FileUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Button, buttonClass, Notice } from "@/components/ui";
+import { Button, buttonClass, Notice, ProgressBar } from "@/components/ui";
 import { SOURCES, SourcePicker, StepHeading, type Tab } from "./SourcePicker";
 import { ChessComImport } from "./ChessComImport";
 import { LichessImport } from "./LichessImport";
 import { Field } from "./shared";
 import { useStore } from "@/contexts/AccountContext";
 import { useToast } from "@/contexts/ToastContext";
-import { parsePgnBatch } from "@/features/chess/pgn";
+import {
+  decodePgn,
+  FILE_LIMIT,
+  readPgnFile,
+  type PgnFileReport,
+} from "@/features/chess/pgn";
 import { checkFen } from "@/features/chess/position";
 import { sideOf } from "@/features/imports/lichess";
 import {
@@ -114,50 +119,77 @@ function PgnImport() {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<{
-    added: number;
-    duplicates: number;
-    errors: { index: number; message: string }[];
-    /** Set when the text held one game that was already stored. */
-    only?: string;
-  } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [report, setReport] = useState<
+    | (PgnFileReport & {
+        added: number;
+        duplicates: number;
+        stopped: boolean;
+        /** Set when the text held one game that was already stored. */
+        only?: string;
+      })
+    | null
+  >(null);
 
   const run = async (source: string) => {
     setBusy(true);
     setReport(null);
     try {
-      const batch = parsePgnBatch(source);
-      const result = await importGames(
-        store,
-        batch.games.map((tree) => ({
-          source: "pgn" as const,
-          tree,
-          userSide: sideOf(
-            name.trim() || null,
-            tree.headers.White ?? "",
-            tree.headers.Black ?? "",
-          ),
-        })),
-      );
-      if (batch.games.length === 1 && !batch.errors.length && result.added[0]) {
+      const controller = new AbortController();
+      request.current = controller;
+      let added = 0;
+      let duplicates = 0;
+      let first: string | undefined;
+      const read = await readPgnFile(source, {
+        signal: controller.signal,
+        onProgress: (done, total) => setProgress({ done, total }),
+        onGames: async (trees) => {
+          const result = await importGames(
+            store,
+            trees.map((tree) => ({
+              source: "pgn" as const,
+              tree,
+              userSide: sideOf(
+                name.trim() || null,
+                tree.headers.White ?? "",
+                tree.headers.Black ?? "",
+              ),
+            })),
+          );
+          added += result.added.length;
+          duplicates += result.duplicates;
+          first ??= result.ids[0];
+        },
+      });
+      const single = read.total === 1 && !read.errors.length;
+      if (single && added && first) {
         notify("Game added to your library");
-        return void navigate(
-          `/analysis?game=${encodeURIComponent(result.added[0].id)}`,
-        );
+        if (mounted.current)
+          void navigate(`/analysis?game=${encodeURIComponent(first)}`);
+        return;
       }
       setReport({
-        added: result.added.length,
-        duplicates: result.duplicates,
-        errors: batch.errors,
-        only:
-          result.ids.length === 1 && !batch.errors.length
-            ? result.ids[0]
-            : undefined,
+        ...read,
+        added,
+        duplicates,
+        stopped: controller.signal.aborted,
+        only: single ? first : undefined,
       });
+      // The report is on the page that started the import. Elsewhere, say it briefly.
+      if (!mounted.current) notify(`${plural(added, "game")} added to your library`);
     } catch (error) {
       notify(errorMessage(error), { tone: "error" });
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
   return (
@@ -170,7 +202,7 @@ function PgnImport() {
     >
       <Field
         label="PGN text"
-        hint="One game or a whole file, up to 500 games. Comments, clocks and variations are kept."
+        hint={`One game or a whole file, up to ${FILE_LIMIT.toLocaleString("en")} games at a time. Comments, clocks, glyphs and variations are kept.`}
       >
         <textarea
           rows={10}
@@ -219,10 +251,38 @@ function PgnImport() {
             onChange={async (event) => {
               const chosen = event.target.files?.[0];
               event.target.value = "";
-              if (chosen) await run(await chosen.text());
+              if (!chosen) return;
+              try {
+                await run(decodePgn(await chosen.arrayBuffer()));
+              } catch {
+                notify("This file could not be read. Choose it again.", {
+                  tone: "error",
+                });
+              }
             }}
           />
         </div>
+        {busy && progress && progress.total > 1 && (
+          <div className="space-y-2">
+            <ProgressBar
+              value={progress.done / progress.total}
+              label="Reading games"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[0.8125rem] text-muted tabular-nums">
+                {progress.done.toLocaleString("en")} of{" "}
+                {plural(progress.total, "game")} read
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => request.current?.abort()}
+              >
+                Stop
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
       {report && (
         <div className="lg:col-span-2">
@@ -249,18 +309,59 @@ function PgnImport() {
                 `, ${report.duplicates} already in your library`}
               .
             </p>
-            {report.errors.slice(0, 5).map((item) => (
-              <p key={item.index}>
-                Game {item.index}: {item.message}
+            {report.stopped && (
+              <p>
+                Stopped after {plural(report.read, "game")} of {report.total}.
+                Import the file again to go on: games already here are skipped.
               </p>
-            ))}
-            {report.errors.length > 5 && (
-              <p>{report.errors.length - 5} more games could not be read.</p>
+            )}
+            {!report.stopped && report.total > report.read && (
+              <p>
+                The file holds {plural(report.total, "game")}. Only the first{" "}
+                {report.read.toLocaleString("en")} were read. Split the file to
+                import the rest.
+              </p>
+            )}
+            {report.withEvals > 0 && (
+              <p>
+                {plural(report.withEvals, "game")} came with engine evaluations
+                from the file. They stay in the PGN and are not used as a
+                FoundyChess review.
+              </p>
+            )}
+            {report.errors.length > 0 && (
+              <>
+                <p className="mt-1.5 font-medium">
+                  {plural(report.errors.length, "game")} could not be read:
+                </p>
+                <BrokenGames errors={report.errors.slice(0, 5)} />
+                {report.errors.length > 5 && (
+                  <details>
+                    <summary className="min-h-9 cursor-pointer content-center font-medium pointer-coarse:min-h-11">
+                      Show the other {report.errors.length - 5}
+                    </summary>
+                    <BrokenGames errors={report.errors.slice(5)} />
+                  </details>
+                )}
+              </>
             )}
           </Notice>
         </div>
       )}
     </form>
+  );
+}
+
+function BrokenGames({ errors }: { errors: PgnFileReport["errors"] }) {
+  return (
+    <ul className="scroll-thin max-h-60 overflow-y-auto">
+      {errors.map((item) => (
+        <li key={item.index} className="py-0.5">
+          Game {item.index}
+          {item.title && ` (${item.title})`}: {item.message}
+        </li>
+      ))}
+    </ul>
   );
 }
 

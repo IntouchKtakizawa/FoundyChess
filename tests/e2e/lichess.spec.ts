@@ -76,7 +76,8 @@ test('a player who does not exist is named in the error, and no games are asked 
   await expect(find(page)).toBeEnabled()
 })
 
-test('a rate limit blocks new searches until the wait is over', async ({ page }) => {
+test('a rate limit blocks new searches for a minute, also after a reload', async ({ page }) => {
+  await page.clock.install()
   let limited = true
   const asked = await lichess(page, {
     profile: (route) =>
@@ -85,14 +86,19 @@ test('a rate limit blocks new searches until the wait is over', async ({ page })
         : route.fulfill({ json: { username: 'Tester' }, headers: CORS }),
   })
   await search(page, 'tester')
-  await expect(panel(page).getByRole('alert')).toContainText('Lichess is limiting requests. Wait 3 seconds and try again.')
-  await expect(panel(page)).toContainText(/You can try again in \d seconds?\./)
+  await expect(panel(page).getByRole('alert')).toContainText('Lichess is limiting requests. Wait a minute and try again.')
+  await expect(panel(page)).toContainText(/You can try again in (60|5\d) seconds\./)
   await expect(find(page)).toBeDisabled()
   // Enter in the field must not get round the disabled button.
   await username(page).press('Enter')
   expect(asked).toHaveLength(1)
+  await page.reload()
+  await expect(panel(page)).toContainText(/You can try again in \d+ seconds\./)
+  await username(page).fill('tester')
+  await expect(find(page)).toBeDisabled()
   limited = false
-  await expect(find(page)).toBeEnabled({ timeout: 10_000 })
+  await page.clock.fastForward(61_000)
+  await expect(find(page)).toBeEnabled()
   await find(page).click()
   await expect(found(page)).toHaveCount(3)
 })

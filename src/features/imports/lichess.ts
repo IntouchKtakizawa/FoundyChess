@@ -1,6 +1,7 @@
 import { parsePgn } from '@/features/chess/pgn'
 import type { Side, Speed } from '@/types'
-import { ImportError, readBody, request } from './http'
+import { slicer } from '@/features/games/slices'
+import { ImportError, readBody, request, requestWith, serverError } from './http'
 import type { RemoteGame } from './types'
 
 const HOST = 'https://lichess.org'
@@ -33,12 +34,15 @@ export function lichessGameId(input: string): string | null {
   return /^[A-Za-z0-9]{8}([A-Za-z0-9]{4})?$/.test(text) ? text.slice(0, 8) : null
 }
 
+const SIGN_IN_AGAIN = () => new ImportError('sign-in', 'Lichess no longer accepts the stored sign-in. Connect Lichess again.')
+
 const auth = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {})
 
 export async function fetchLichessGame(id: string, token: string | null, signal?: AbortSignal, fetcher?: typeof fetch): Promise<RemoteGame> {
   const response = await request('Lichess', `${HOST}/game/export/${id}?clocks=true&evals=false`, { headers: { Accept: 'application/x-chess-pgn', ...auth(token) }, signal }, fetcher)
-  if (response.status === 404) throw new ImportError('not-found', 'Lichess has no game with this link.')
-  if (!response.ok) throw new ImportError('network', `Lichess answered with an error (${response.status}).`)
+  if (response.status === 404) throw new ImportError('not-found', 'Lichess has no public game with this link. Check it, or export the game on Lichess and import the PGN.')
+  if (response.status === 401) throw SIGN_IN_AGAIN()
+  if (!response.ok) throw serverError('Lichess', response.status)
   return fromPgn(await readBody('Lichess', signal, () => response.text()), id, null)
 }
 
@@ -73,6 +77,8 @@ export interface LichessRating {
 export interface LichessProfile {
   username: string
   title?: string
+  /** The account was closed. Lichess then lists neither ratings nor games. */
+  closed?: boolean
   ratings: LichessRating[]
 }
 
@@ -81,11 +87,13 @@ export async function fetchLichessProfile(username: string, options: { token: st
   const { token, signal, fetcher } = options
   const response = await request('Lichess', `${HOST}/api/user/${userPath(username)}`, { headers: { Accept: 'application/json', ...auth(token) }, signal }, fetcher)
   if (response.status === 404) throw new ImportError('not-found', `Lichess has no player called "${username}".`)
-  if (!response.ok) throw new ImportError('network', `Lichess answered with an error (${response.status}).`)
-  const body = await readBody('Lichess', signal, () => response.json() as Promise<{ username?: string; title?: string; perfs?: Record<string, { games?: number; rating?: number; prov?: boolean } | undefined> }>)
+  if (response.status === 401) throw SIGN_IN_AGAIN()
+  if (!response.ok) throw serverError('Lichess', response.status)
+  const body = await readBody('Lichess', signal, () => response.json() as Promise<{ username?: string; disabled?: boolean; title?: string; perfs?: Record<string, { games?: number; rating?: number; prov?: boolean } | undefined> }>)
   return {
     username: body.username ?? username,
     ...(body.title ? { title: body.title } : {}),
+    ...(body.disabled ? { closed: true } : {}),
     // A speed never played still carries a placeholder rating, so it is left out.
     ratings: RATED_SPEEDS.flatMap((speed) => {
       const perf = body.perfs?.[speed]
@@ -119,21 +127,52 @@ export interface LichessFilters {
 export interface LichessPage {
   games: RemoteGame[]
   skipped: number
-  /** Pass as `before` to get the next older games. Null when there are none. */
+  /** Where the next page starts: pass as `before` (newest first) or `filters.since` (oldest first). Null when there is none. */
   next: number | null
 }
 
+/** Part of a page that is still arriving. `next` lets a page that broke off be continued. */
+export type LichessPart = LichessPage
+
+export interface LichessOptions {
+  max: number
+  token: string | null
+  filters?: LichessFilters
+  before?: number
+  oldestFirst?: boolean
+  /** Called with the games of each piece of the reply, as soon as they are read. */
+  onPart?: (part: LichessPart) => void
+  signal?: AbortSignal
+  fetcher?: typeof fetch
+}
+
+/** Lines of a reply as they arrive. */
+async function* linesOf(response: Response, alive: () => void): AsyncGenerator<string> {
+  const reader = response.body?.getReader()
+  if (!reader) return
+  const decoder = new TextDecoder()
+  let rest = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    alive()
+    const parts = (rest + decoder.decode(value, { stream: !done })).split('\n')
+    rest = done ? '' : parts.pop()!
+    yield* parts
+    if (done) return
+  }
+}
+
+/** How often games are handed over while a page is arriving. */
+const PART_EVERY = 300
+
 /**
- * Recent games of a user, newest first. The API description lists sign-in for this
- * endpoint and Lichess has refused anonymous requests before, so a refusal without a
- * token is reported as that and not as "no such player".
+ * Games of a user, newest first unless asked otherwise. Lichess has been answering requests without
+ * a sign-in with "404 not found", so a refusal without a token is reported as that and not as
+ * "no such player".
  */
-export async function fetchLichessGames(
-  username: string,
-  options: { max: number; token: string | null; filters?: LichessFilters; before?: number; signal?: AbortSignal; fetcher?: typeof fetch },
-): Promise<LichessPage> {
-  const { max, token, filters = {}, before, signal, fetcher } = options
-  const query = new URLSearchParams({ max: String(max), pgnInJson: 'true', clocks: 'true', opening: 'true', sort: 'dateDesc' })
+export async function fetchLichessGames(username: string, options: LichessOptions): Promise<LichessPage> {
+  const { max, token, filters = {}, before, oldestFirst = false, onPart, signal, fetcher } = options
+  const query = new URLSearchParams({ max: String(max), pgnInJson: 'true', clocks: 'true', opening: 'true', sort: oldestFirst ? 'dateAsc' : 'dateDesc' })
   const perfType = filters.speed && PERF_TYPES[filters.speed]
   if (perfType) query.set('perfType', perfType)
   if (filters.rated !== undefined) query.set('rated', String(filters.rated))
@@ -141,38 +180,60 @@ export async function fetchLichessGames(
   const until = Math.min(filters.until ?? Infinity, before ?? Infinity)
   if (filters.since !== undefined) query.set('since', String(Math.max(LICHESS_EPOCH, filters.since)))
   if (until !== Infinity) query.set('until', String(Math.max(LICHESS_EPOCH, until)))
-  const response = await request(
+  const address = `${HOST}/api/games/user/${userPath(username)}?${query}`
+
+  return requestWith(
     'Lichess',
-    `${HOST}/api/games/user/${userPath(username)}?${query}`,
+    address,
     { headers: { Accept: 'application/x-ndjson', ...auth(token) }, signal },
+    async (response, alive) => {
+      if (response.status === 401 && token) throw SIGN_IN_AGAIN()
+      if (response.status === 401 || (response.status === 404 && !token)) {
+        throw new ImportError('sign-in', 'Lichess did not list these games without sign-in. Connect Lichess and try again, or import a single game by its link.')
+      }
+      if (response.status === 404) throw new ImportError('not-found', `Lichess has no player called "${username}".`)
+      if (!response.ok) throw serverError('Lichess', response.status)
+
+      const games: RemoteGame[] = []
+      let skipped = 0
+      let rows = 0
+      let edge: number | undefined
+      const cursor = () => (edge === undefined ? null : oldestFirst ? edge + 1 : edge > LICHESS_EPOCH ? edge - 1 : null)
+      let handed = { games: 0, skipped: 0, at: performance.now() }
+      const handOver = () => {
+        if (games.length === handed.games && skipped === handed.skipped) return
+        onPart?.({ games: games.slice(handed.games), skipped: skipped - handed.skipped, next: cursor() })
+        handed = { games: games.length, skipped, at: performance.now() }
+      }
+      const slice = slicer()
+      try {
+        for await (const line of linesOf(response, alive)) {
+          if (!line.trim()) continue
+          rows += 1
+          try {
+            const game = JSON.parse(line) as LichessGame
+            // Every row moves the cursor, also one that is left out.
+            if (game.createdAt) edge = game.createdAt
+            if (!game.pgn || (game.variant !== 'standard' && game.variant !== 'fromPosition')) skipped += 1
+            else {
+              const speed = SPEEDS[game.speed]
+              games.push({ ...fromPgn(game.pgn, game.id, username), ...(game.rated === undefined ? {} : { rated: game.rated }), ...(speed ? { speed } : {}) })
+            }
+          } catch {
+            skipped += 1
+          }
+          if (performance.now() - handed.at > PART_EVERY) handOver()
+          await slice()
+          if (signal?.aborted) throw signal.reason
+        }
+      } catch (error) {
+        if (signal?.aborted) throw error
+        handOver()
+        throw new ImportError('network', games.length ? 'The connection to Lichess broke off. The games that arrived are kept.' : 'Lichess sent an incomplete reply. Try again.')
+      }
+      handOver()
+      return { games, skipped, next: rows >= max ? cursor() : null }
+    },
     fetcher,
   )
-  if (response.status === 401 || (response.status === 404 && !token)) {
-    throw new ImportError('sign-in', 'Lichess did not list these games without sign-in. Connect Lichess and try again, or import a single game by its link.')
-  }
-  if (response.status === 404) throw new ImportError('not-found', `Lichess has no player called "${username}".`)
-  if (!response.ok) throw new ImportError('network', `Lichess answered with an error (${response.status}).`)
-  const games: RemoteGame[] = []
-  let skipped = 0
-  let rows = 0
-  let oldest: number | undefined
-  for (const line of (await readBody('Lichess', signal, () => response.text())).split('\n')) {
-    if (!line.trim()) continue
-    rows += 1
-    try {
-      const game = JSON.parse(line) as LichessGame
-      // Every row moves the cursor, also one that is left out.
-      if (game.createdAt) oldest = game.createdAt
-      if (!game.pgn || (game.variant !== 'standard' && game.variant !== 'fromPosition')) {
-        skipped += 1
-        continue
-      }
-      const speed = SPEEDS[game.speed]
-      games.push({ ...fromPgn(game.pgn, game.id, username), ...(game.rated === undefined ? {} : { rated: game.rated }), ...(speed ? { speed } : {}) })
-    } catch {
-      skipped += 1
-    }
-  }
-  const next = rows >= max && oldest !== undefined && oldest > LICHESS_EPOCH ? oldest - 1 : null
-  return { games, skipped, next }
 }
