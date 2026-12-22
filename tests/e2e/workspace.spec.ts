@@ -4,7 +4,9 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
 
 test('plays an engine line into the game as a variation, up to the chosen move', async ({ page, isMobile }) => {
   await page.goto('analysis')
-  await type(page, 'e4', 'e5')
+  await type(page, 'e4', 'h5')
+  // From an earlier position a line becomes a variation instead of the next moves of the game.
+  await page.getByRole('button', { name: 'Previous move' }).click()
   const lines = page.getByTestId('engine-lines')
   const moves = lines.getByRole('toolbar').first().getByRole('button')
   // Lines may still change during the search.

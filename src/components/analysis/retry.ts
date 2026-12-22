@@ -1,5 +1,5 @@
 import type { AnalysisStatus } from '@/features/analysis/session'
-import { displayKind } from '@/features/analysis/display'
+import { displayKind, type DisplayKind } from '@/features/analysis/display'
 import { isError } from '@/features/analysis/method'
 import type { MoveJudgement, ReviewedMove } from '@/types'
 
@@ -19,7 +19,7 @@ export type Verdict =
   /** The move from the game again. */
   | { state: 'same' }
   /** Judged by the live engine. `loss` is the expected score given away, 0 to 1. */
-  | { state: 'sound' | 'poor'; loss: number }
+  | { state: 'sound' | 'poor'; loss: number; kind: DisplayKind }
   /** Not the stored best move, and nothing has evaluated it. That does not make it wrong. */
   | { state: 'unknown'; reason: 'off' | 'stopped' }
 
@@ -31,9 +31,9 @@ export function judgeAttempt({ move, attempt }: Trial, live: MoveJudgement | nul
   if (attempt.uci === move.bestUci) return { state: 'best' }
   if (attempt.uci === move.uci) return { state: 'same' }
   // Checkmate needs no engine.
-  if (attempt.san.endsWith('#')) return { state: 'sound', loss: 0 }
+  if (attempt.san.endsWith('#')) return { state: 'sound', loss: 0, kind: 'best' }
   // The live state can still belong to another position for a moment.
-  if (live && live.uci === attempt.uci && live.fenBefore === move.fenBefore) return { state: isError(live.classification) ? 'poor' : 'sound', loss: live.loss }
+  if (live && live.uci === attempt.uci && live.fenBefore === move.fenBefore) return { state: isError(live.classification) ? 'poor' : 'sound', loss: live.loss, kind: live.classification }
   if (status === 'off') return { state: 'unknown', reason: 'off' }
   if (status === 'searching' || status === 'refining') return { state: 'checking' }
   return { state: 'unknown', reason: 'stopped' }

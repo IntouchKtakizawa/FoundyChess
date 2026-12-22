@@ -597,7 +597,8 @@ export default function AnalysisPage() {
               <ReviewNav
                 moments={moments}
                 filter={filter}
-                ply={onMainline ? ply : null}
+                ply={branchPly}
+                inVariation={!onMainline}
                 move={reviewed}
                 onGo={goPly}
                 onBest={() => showBetter(ply)}

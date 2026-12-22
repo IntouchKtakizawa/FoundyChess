@@ -188,7 +188,7 @@ describe('try it yourself', () => {
     expect(judgeAttempt({ ...trial('e2e4'), attempt: null }, null, 'off')).toBeNull()
     expect(judgeAttempt(trial('e2e4'), null, 'off')).toEqual({ state: 'best' })
     expect(judgeAttempt(trial('f2f3'), null, 'off')).toEqual({ state: 'same' })
-    expect(judgeAttempt(trial('d1h5', 'Qh5#'), null, 'off')).toEqual({ state: 'sound', loss: 0 })
+    expect(judgeAttempt(trial('d1h5', 'Qh5#'), null, 'off')).toEqual({ state: 'sound', loss: 0, kind: 'best' })
   })
 
   it('never calls an unjudged move wrong', () => {
@@ -200,8 +200,8 @@ describe('try it yourself', () => {
 
   it('takes the verdict of the live engine only when it is about this move', () => {
     const live = reviewedMove({ uci: 'd2d4', classification: 'excellent', loss: 0.01 })
-    expect(judgeAttempt(trial('d2d4'), live, 'refining')).toEqual({ state: 'sound', loss: 0.01 })
-    expect(judgeAttempt(trial('d2d4'), { ...live, classification: 'blunder', loss: 0.4 }, 'complete')).toEqual({ state: 'poor', loss: 0.4 })
+    expect(judgeAttempt(trial('d2d4'), live, 'refining')).toEqual({ state: 'sound', loss: 0.01, kind: 'excellent' })
+    expect(judgeAttempt(trial('d2d4'), { ...live, classification: 'blunder', loss: 0.4 }, 'complete')).toEqual({ state: 'poor', loss: 0.4, kind: 'blunder' })
     expect(judgeAttempt(trial('c2c4'), live, 'refining')).toEqual({ state: 'checking' })
     expect(judgeAttempt(trial('d2d4'), { ...live, fenBefore: 'other' }, 'refining')).toEqual({ state: 'checking' })
   })
@@ -248,7 +248,8 @@ describe('move sheet', () => {
     const { tree, ids } = addLine(createTree(), ROOT, ['e4'])
     render(<MoveSheet tree={tree} current={ROOT} onSelect={() => {}} classes={new Map([[ids[0]!, 'book']])} scores={new Map([[ids[0]!, cp(25)]])} times={new Map([[ids[0]!, 4]])} />)
     const button = screen.getByRole('button', { name: 'e4, Book' })
-    expect(button).toHaveTextContent('e44s+0.3')
+    expect(button).toHaveTextContent(/^e4$/)
+    expect(button.parentElement).toHaveTextContent('e44s+0.3')
     expect(button.title).toContain('Evaluation +0.3. 4s spent.')
   })
 })

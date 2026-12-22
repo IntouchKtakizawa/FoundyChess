@@ -12,8 +12,9 @@ import { canRetry, type Trial, type Verdict } from './retry'
 interface Props {
   moments: readonly ReviewedMove[]
   filter: MomentFilter
-  /** Position on the main line, or null inside a variation. */
-  ply: number | null
+  /** Position on the main line. Inside a variation, the move it branches off. */
+  ply: number
+  inVariation: boolean
   /** The reviewed move on the board. */
   move: ReviewedMove | null
   onGo: (ply: number) => void
@@ -23,15 +24,15 @@ interface Props {
 }
 
 /** One row that walks through the moments that decided the game and offers what can be done about the one shown. */
-export function ReviewNav({ moments, filter, ply, move, onGo, onBest, onTry, onReturn }: Props) {
+export function ReviewNav({ moments, filter, ply, inVariation, move, onGo, onBest, onTry, onReturn }: Props) {
   const retry = move !== null && canRetry(move)
-  const at = moments.findIndex((moment) => moment.ply === ply)
-  const previous = ply === null ? null : stepMoment(moments, ply, -1)
-  const next = ply === null ? null : stepMoment(moments, ply, 1)
+  const at = inVariation ? -1 : moments.findIndex((moment) => moment.ply === ply)
+  const previous = stepMoment(moments, ply, -1)
+  const next = stepMoment(moments, ply, 1)
   const filtered = filter.side !== NO_FILTER.side || filter.kind !== NO_FILTER.kind
   return (
     <div role="group" aria-label="Key moments" data-testid="review-nav" className="flex min-h-10 shrink-0 items-center gap-1.5 border-t border-line px-2 py-1">
-      {ply === null ? (
+      {inVariation ? (
         <Button size="sm" icon={CornerUpLeft} onClick={onReturn}>
           Back to the game
         </Button>
@@ -96,12 +97,12 @@ export function TrialCard({ trial, verdict, engineOn, onAgain, onAnswer, onLeave
           )}
           {verdict?.state === 'sound' && (
             <>
-              <ClassIcon kind="excellent" size={20} /> {attempt!.san} works
+              <ClassIcon kind={verdict.kind} size={20} /> {attempt!.san} works
             </>
           )}
           {verdict?.state === 'poor' && (
             <>
-              <ClassIcon kind="mistake" size={20} /> {attempt!.san} is not enough
+              <ClassIcon kind={verdict.kind} size={20} /> {attempt!.san} is not enough
             </>
           )}
           {verdict?.state === 'same' && `${attempt!.san} is the move from the game`}

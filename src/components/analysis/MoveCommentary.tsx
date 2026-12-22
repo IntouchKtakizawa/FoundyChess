@@ -29,7 +29,7 @@ export function MoveCommentary({ facts, move, commentary, status, analyzing, has
           <MoveHeader move={move} onReplay={onReplay} />
           <CoachCard facts={facts} commentary={commentary} status={status} titled />
         </div>
-      ) : commentary || hasLive ? (
+      ) : commentary || (hasLive && !(analyzing && !facts.mainLine.length)) ? (
         <CoachCard facts={facts} commentary={commentary} status={status} />
       ) : analyzing ? (
         <div role="status" className="space-y-2.5 p-3">

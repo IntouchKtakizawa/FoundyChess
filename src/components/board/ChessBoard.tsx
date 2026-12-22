@@ -244,9 +244,17 @@ export function ChessBoard({
         data-testid="board"
         data-fen={fen}
         onKeyDown={onKeyDown}
-        onPointerDownCapture={() => (pressing.current = true)}
-        onPointerUpCapture={() => (pressing.current = false)}
-        onPointerCancelCapture={() => (pressing.current = false)}
+        onPointerDownCapture={() => {
+          pressing.current = true
+          // A drag can end outside the board, so the board itself may never see the release.
+          const release = () => {
+            pressing.current = false
+            window.removeEventListener('pointerup', release, true)
+            window.removeEventListener('pointercancel', release, true)
+          }
+          window.addEventListener('pointerup', release, true)
+          window.addEventListener('pointercancel', release, true)
+        }}
         onFocus={(event) => {
           // A mouse does not need the focus here, and with it the arrow keys would stop stepping through the game.
           if (pressing.current) (event.target as HTMLElement).blur()

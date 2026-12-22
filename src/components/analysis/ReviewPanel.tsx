@@ -174,8 +174,8 @@ function Accuracy({ name, side, value }: { name: string; side: string; value: nu
         <p className="truncate text-[0.8125rem] font-semibold" title={name}>
           {name}
         </p>
-        <p className="text-[0.75rem] text-muted" aria-label={`${side} accuracy ${value ?? 'not available'}`}>
-          {side} accuracy
+        <p className="text-[0.75rem] text-muted">
+          {side} accuracy <span className="sr-only">{value ?? 'not available'}</span>
         </p>
       </div>
       <p aria-hidden className="stat-num text-xl" title={value === null ? 'Not available' : undefined}>

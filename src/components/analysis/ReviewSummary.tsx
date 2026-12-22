@@ -86,8 +86,8 @@ const VIEWS: Record<View, { label: string; title: string; empty: string }> = {
 export function Moments({ review, onSelect, currentPly, filter = NO_FILTER, onFilter }: { review: StoredReview; filter?: MomentFilter; /** Offers the filters by side and class. */ onFilter?: (filter: MomentFilter) => void } & Selectable) {
   const [view, setView] = useState<View>('critical')
   const kinds = useMemo(() => {
-    const present = new Set(keyMoments(review).map(displayKind))
-    return DISPLAY_ORDER.filter((kind) => present.has(kind))
+    const present = keyMoments(review).map(displayKind)
+    return DISPLAY_ORDER.map((kind) => ({ kind, count: present.filter((item) => item === kind).length })).filter(({ count }) => count > 0)
   }, [review])
   const all = useMemo(() => {
     const plain = (move: ReviewedMove) => ({
@@ -120,9 +120,9 @@ export function Moments({ review, onSelect, currentPly, filter = NO_FILTER, onFi
           />
           <Select label="Class" hideLabel className="min-w-36 flex-1" value={filter.kind ?? ''} onChange={(event) => onFilter({ ...filter, kind: (event.target.value || null) as DisplayKind | null })}>
             <option value="">Any class</option>
-            {kinds.map((kind) => (
+            {kinds.map(({ kind, count }) => (
               <option key={kind} value={kind}>
-                {DISPLAY_INFO[kind].label}
+                {DISPLAY_INFO[kind].label} ({count})
               </option>
             ))}
           </Select>

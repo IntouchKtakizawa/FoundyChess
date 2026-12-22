@@ -39,7 +39,7 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
       return
     }
     // scrollIntoView would also scroll the page, which moves the board away on phones.
-    const top = active.offsetTop - box.current.offsetTop
+    const top = active.getBoundingClientRect().top - box.current.getBoundingClientRect().top + box.current.scrollTop
     if (top < box.current.scrollTop + 36 || top > box.current.scrollTop + box.current.clientHeight - 60) {
       box.current.scrollTop = top - box.current.clientHeight / 2
     }
@@ -113,18 +113,23 @@ const Cell = memo(function Cell({ node, active, kind, score, spent, onSelect }: 
   const hint = [kind && `${DISPLAY_INFO[kind].label}: ${DISPLAY_INFO[kind].meaning}`, score && `Evaluation ${formatScore(score)}.`, spent !== undefined && `${formatSpent(spent)} spent.`].filter(Boolean).join(' ')
   const quiet = kind !== undefined && QUIET.includes(kind)
   return (
-    <button
-      type="button"
-      aria-current={active}
-      aria-label={`${node.san}${kind ? `, ${DISPLAY_INFO[kind].label}` : ''}`}
-      title={hint || undefined}
-      onClick={() => onSelect(node.id)}
+    // The button covers the whole cell, but only the move names it. Time and evaluation are read as text of their own.
+    <div
       className={cx(
-        'flex min-h-[1.8rem] w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left font-mono text-[0.875rem] transition-colors pointer-coarse:min-h-11',
+        'relative flex min-h-[1.8rem] min-w-0 items-center gap-1.5 rounded-md px-2 font-mono text-[0.875rem] transition-colors pointer-coarse:min-h-11',
         active ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised',
       )}
     >
-      <span className="flex-1">{node.san}</span>
+      <button
+        type="button"
+        aria-current={active}
+        aria-label={`${node.san}${kind ? `, ${DISPLAY_INFO[kind].label}` : ''}`}
+        title={hint || undefined}
+        onClick={() => onSelect(node.id)}
+        className="flex-1 text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-current"
+      >
+        {node.san}
+      </button>
       {spent !== undefined && <span className={cx('move-time text-[0.6875rem] font-normal', !active && 'text-faint')}>{formatSpent(spent)}</span>}
       {score && <span className={cx('move-score w-9 text-right text-[0.6875rem] font-normal', !active && 'text-muted')}>{formatScore(score)}</span>}
       {kind ? (
@@ -132,7 +137,7 @@ const Cell = memo(function Cell({ node, active, kind, score, spent, onSelect }: 
       ) : (
         <span className="font-sans text-[0.8125rem] font-bold">{(node.nags ?? []).map((nag) => NAG_TEXT[nag]).join('')}</span>
       )}
-    </button>
+    </div>
   )
 })
 
