@@ -69,7 +69,7 @@ export function TrendChart({
   const lineOf = (pick: (p: TrendPoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(pick(p)).toFixed(1)}`).join(' ')
   const main = dots ? lineOf((p) => p.average ?? p.value) : lineOf((p) => p.value)
   const ticks = niceTicks(min, max)
-  const dates = timed ? timeTicks(start, end, Math.max(2, Math.min(8, Math.floor(plotW / 72)))) : []
+  const dates = timed ? timeTicks(start, end, Math.max(2, Math.min(8, Math.floor(plotW / 58)))) : []
   const xTicks = dates.length > 1 ? [] : n === 1 ? [0] : n < 3 || width < 300 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]
 
   const at = (event: PointerEvent<SVGSVGElement>) => {

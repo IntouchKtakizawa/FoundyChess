@@ -23,7 +23,12 @@ export function OverviewTab({ data, until, onOpen }: { data: Data; /** End of th
   return (
     <>
       <ReportHero data={data} />
-      <Insights items={insightsFor(data)} />
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <Insights items={insightsFor(data)} />
+        <Card title={until ? `Activity, 18 weeks to ${formatDate(until)}` : 'Activity, last 18 weeks'}>
+          <Heatmap weeks={data.weeks} period={until ? `in the 18 weeks to ${formatDate(until)}` : undefined} />
+        </Card>
+      </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <RatingCard histories={histories} height={180} />
         <AccuracyCard data={data} onOpen={onOpen} height={180} action={more('progress', 'Progress')} />
@@ -34,9 +39,6 @@ export function OverviewTab({ data, until, onOpen }: { data: Data; /** End of th
           {data.openings.length ? <GroupTable rows={data.openings.slice(0, 7)} first="Opening" /> : <NotEnough>No games with a recognised opening in this selection.</NotEnough>}
         </Card>
       </div>
-      <Card title={until ? `Activity, 18 weeks to ${formatDate(until)}` : 'Activity, last 18 weeks'}>
-        <Heatmap weeks={data.weeks} period={until ? `in the 18 weeks to ${formatDate(until)}` : undefined} />
-      </Card>
     </>
   )
 }

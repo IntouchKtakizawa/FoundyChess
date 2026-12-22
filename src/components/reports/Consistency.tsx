@@ -133,7 +133,9 @@ export function SpreadCard({ data }: { data: Data }) {
       </Card>
     )
   }
-  const bins = accuracyBins(rows)
+  const values = rows.map((row) => row.accuracy)
+  // Narrow bins show the shape when results are close together.
+  const bins = accuracyBins(rows, Math.max(...values) - Math.min(...values) <= 30 ? 2 : 5)
   const name = (bin: (typeof bins)[number]) => `${bin.from} to ${bin.to}`
   return (
     <Card title="Spread of game accuracy">
@@ -151,6 +153,7 @@ export function SpreadCard({ data }: { data: Data }) {
           <BarChart
             whole
             tickAt="start"
+            endTick={String(bins.at(-1)!.to)}
             height={180}
             label="Number of your games by accuracy"
             valueName="games"

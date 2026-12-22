@@ -7,7 +7,7 @@ const LEVELS = [0, 25, 45, 70, 100]
 /** Games per day, one column per week, Monday at the top. The count is also in each cell's title and in the summary. */
 export function Heatmap({ weeks, period = `in the last ${weeks.length} weeks` }: { weeks: ActivityDay[][]; period?: string }) {
   const days = weeks.flat()
-  const max = Math.max(1, ...days.map((day) => day.games))
+  const max = Math.max(4, ...days.map((day) => day.games))
   const total = days.reduce((sum, day) => sum + day.games, 0)
   const active = days.filter((day) => day.games > 0).length
   const busiest = days.reduce((best, day) => (day.games > best.games ? day : best), days[0]!)

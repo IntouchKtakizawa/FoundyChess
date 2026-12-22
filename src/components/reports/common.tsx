@@ -5,7 +5,7 @@ import { cx } from '@/utils'
 import { percent } from './model'
 
 /** A date for a chart axis. Games with no known date get no label, never 1970. */
-export const shortDate = (at: number) => (Number.isFinite(at) && at !== 0 ? new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : '')
+export const shortDate = (at: number) => (Number.isFinite(at) && at !== 0 ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')
 
 /** "+4.2", "−3" or "0": a change with a real minus sign. */
 export const signed = (value: number, digits = 0): string => {

@@ -20,7 +20,7 @@ export interface Bar {
   note: string
 }
 
-const M = { l: 34, r: 4, t: 10, b: 24 }
+const M = { l: 34, r: 12, t: 10, b: 24 }
 
 /**
  * Upright bars, stacked when there is more than one part. Pointer or arrow keys read each bar, and a
@@ -35,6 +35,7 @@ export function BarChart({
   format = (n) => String(Math.round(n)),
   height = 200,
   tickAt = 'middle',
+  endTick,
   whole,
 }: {
   bars: readonly Bar[]
@@ -46,6 +47,8 @@ export function BarChart({
   height?: number
   /** "start" puts the label at the left edge of the bar, for bins that begin at a number. */
   tickAt?: 'middle' | 'start'
+  /** Label for the right edge of the last bin. */
+  endTick?: string
   /** The values are counts, so the axis has whole numbers only. */
   whole?: boolean
 }) {
@@ -62,7 +65,7 @@ export function BarChart({
   const plotW = Math.max(40, width - M.l - M.r)
   const plotH = height - M.t - M.b
   const slot = plotW / n
-  const barW = Math.min(44, Math.max(2, slot - (slot > 8 ? 3 : 1)))
+  const barW = Math.min(tickAt === 'start' ? Infinity : 44, Math.max(2, slot - (slot > 8 ? 2 : 1)))
   const left = (i: number) => M.l + slot * i + (slot - barW) / 2
   const y = (value: number) => M.t + (1 - value / max) * plotH
   // Every k-th label, so that neighbours keep about 44 px between them.
@@ -147,6 +150,11 @@ export function BarChart({
                 </g>
               )
             })}
+            {endTick && n % every === 0 && (
+              <text x={width - M.r} y={height - 7} textAnchor="middle" fontSize="11" fill="var(--muted)">
+                {endTick}
+              </text>
+            )}
           </svg>
           {shown && (
             <div aria-hidden className="pointer-events-none absolute top-0 z-10 w-44 -translate-x-1/2 rounded-lg border border-line-strong bg-raised px-3 py-2 text-[0.75rem] shadow-(--shadow)" style={{ left: tipLeft }}>

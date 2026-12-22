@@ -31,27 +31,31 @@ function Cell({ measure, show, unit }: { measure: Measure; show: (value: number)
 
 /** The chosen period against the one of equal length before it, with every other filter unchanged. */
 export function PeriodComparison({ games, data, filter, now, onFilter }: { games: readonly StoredGame[]; data: Data; filter: ReportFilter; now: number; onFilter: (filter: ReportFilter) => void }) {
-  const before = useMemo(() => previousPeriod(filter, now), [filter, now])
+  // All time has nothing before it, so the last 90 days are compared, and the heading says so.
+  const chosen = useMemo<ReportFilter>(() => (filter.period === 0 ? { ...filter, period: 90 } : filter), [filter])
   const rows = useMemo(() => {
+    const before = previousPeriod(chosen, now)
     if (!before) return null
-    const current = periodStats(data.own, data.map)
-    const previous = periodStats(ownGames(games, { ...toStatsFilter(filter, now), from: before.from, to: before.to }), data.map)
-    return { current, previous }
-  }, [before, data, filter, games, now])
+    const selection = toStatsFilter(chosen, now)
+    return {
+      before,
+      current: periodStats(ownGames(games, selection), data.map),
+      previous: periodStats(ownGames(games, { ...selection, from: before.from, to: before.to }), data.map),
+    }
+  }, [chosen, data.map, games, now])
 
-  if (!before || !rows) {
+  if (!rows) {
     return (
       <Card title="Against the period before">
-        <NotEnough>All time has no earlier period to compare with. Choose a period with a start date, and it is set against the one of equal length before it.</NotEnough>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => onFilter({ ...filter, period: 90, from: '', to: '' })}>Compare the last 90 days</Button>
-          <Button onClick={() => onFilter({ ...filter, period: 365, from: '', to: '' })}>Compare the last year</Button>
-        </div>
+        <NotEnough>A custom period needs a start date that is not after its end. It is then compared with the period of equal length before it.</NotEnough>
+        <Button className="mt-3" onClick={() => onFilter({ ...filter, period: 90, from: '', to: '' })}>
+          Compare the last 90 days
+        </Button>
       </Card>
     )
   }
 
-  const { current, previous } = rows
+  const { before, current, previous } = rows
   const percent = (value: number) => `${(value * 100).toFixed(1)}%`
   const lines: { label: string; key: 'score' | 'accuracy' | 'errors' | 'gap'; good?: 'up' | 'down'; show: (value: number) => string; delta: (value: number) => string; unit: string }[] = [
     { label: 'Score', key: 'score', good: 'up', show: percent, delta: (value) => `${signed(value * 100, 1)} pts`, unit: 'finished' },
@@ -63,7 +67,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
   const pool = current.opponent && previous.opponent && current.opponent.pool === previous.opponent.pool ? current.opponent.pool.split('|') : null
   const enough = current.gap.enough && previous.gap.enough
   return (
-    <Card title="Against the period before">
+    <Card title={filter.period === 0 ? 'Last 90 days against the 90 before' : 'Against the period before'}>
       <TableBox label="This period against the one before">
         <thead>
           <tr>
@@ -112,6 +116,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
           )}
         </tbody>
       </TableBox>
+      {filter.period === 0 && <p className="mt-2 text-[0.8125rem] text-muted">All time has no earlier period. Choose another period above to compare that one.</p>}
       <Method>
         <p>
           Both periods use the same filters and have the same length. A value needs at least {PROGRESS_MINIMUM.games} finished games for the score, {PROGRESS_MINIMUM.reviews} reviewed games for accuracy, and {PROGRESS_MINIMUM.moves} of your reviewed moves

@@ -4,7 +4,7 @@ import { buttonClass, Card } from '@/components/ui'
 import { SOURCE_LABELS, SPEED_LABELS } from '@/features/chess/library'
 import { byStrength, frequentOpponents, OPPONENT_MINIMUM, opponentPools, surprises, type StrengthRow, type Surprise } from '@/features/stats/opponents'
 import { formatDate, plural } from '@/utils'
-import { Facts, gameLink, Method, NotEnough, ResultBar, signed, TableBox, textLink, toneOf } from './common'
+import { Facts, gameLink, Method, NotEnough, ResultBar, signed, TableBox, textLink } from './common'
 import { percent, type Data } from './model'
 
 /** Actual score as a bar and the expected score as a mark on the same 0 to 100% track. */
@@ -40,7 +40,7 @@ function BandTable({ data }: { data: Data }) {
       <td className="w-[28%] max-md:hidden">{enough && <ScoreTrack row={row} />}</td>
       <td>{enough ? percent(row.score) : '–'}</td>
       <td>{enough ? percent(row.expected) : '–'}</td>
-      <td className={enough ? toneOf(Math.round(row.surplus! * 10)) : undefined}>{enough ? signed(row.surplus!, 1) : '–'}</td>
+      <td>{enough ? signed(row.surplus!, 1) : '–'}</td>
       <td>{row.reviewed >= OPPONENT_MINIMUM.bandReviews && row.accuracy !== null ? row.accuracy.toFixed(1) : '–'}</td>
     </>
   )
@@ -114,10 +114,9 @@ function SurpriseList({ title, rows, empty }: { title: string; rows: Surprise[];
                     {row.opponent} ({row.rating})
                   </span>
                   <span className="block truncate text-[0.75rem] text-muted">
-                    You {row.own}, {SOURCE_LABELS[row.game.source]} {SPEED_LABELS[row.game.speed].toLowerCase()}
+                    You {row.own}, {formatDate(row.game.playedAt)}
                   </span>
                 </span>
-                <span className="shrink-0 text-[0.8125rem] text-muted">{formatDate(row.game.playedAt)}</span>
               </Link>
             </li>
           ))}
@@ -148,13 +147,13 @@ function OpponentTable({ data }: { data: Data }) {
               </tr>
             </thead>
             <tbody>
-              {(all ? rows : rows.slice(0, 10)).map((row) => (
+              {(all ? rows : rows.slice(0, 15)).map((row) => (
                 <tr key={row.key}>
                   <td>
-                    <span className="block max-w-44 truncate" title={row.name}>
+                    <span className="inline-block max-w-32 truncate align-bottom sm:max-w-44" title={row.name}>
                       {row.name}
-                    </span>
-                    <span className="block text-[0.75rem] text-muted">{SOURCE_LABELS[row.source]}</span>
+                    </span>{' '}
+                    <span className="text-[0.75rem] text-muted">{SOURCE_LABELS[row.source]}</span>
                   </td>
                   <td>{row.games}</td>
                   <td>
@@ -169,7 +168,7 @@ function OpponentTable({ data }: { data: Data }) {
               ))}
             </tbody>
           </TableBox>
-          {rows.length > 10 && (
+          {rows.length > 15 && (
             <button type="button" className={buttonClass('ghost', 'sm', 'mt-1')} onClick={() => setAll((value) => !value)}>
               {all ? 'Show fewer' : `Show all ${rows.length}`}
             </button>
@@ -224,7 +223,16 @@ export function OpponentsTab({ data }: { data: Data }) {
   return (
     <>
       <BandTable data={data} />
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        <OpponentTable data={data} />
+        <div className="space-y-3">
+        <Card title="Upsets">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+            <SurpriseList title="Best wins" rows={wins} empty="No win against a higher-rated player in this selection." />
+            <SurpriseList title="Heaviest losses" rows={losses} empty="No loss to a lower-rated player in this selection." />
+          </div>
+          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the rating difference (opponent minus you) at the time of the game.</p>
+        </Card>
         <Card title="Average opponent rating">
           {enough && (
             <Facts
@@ -238,15 +246,8 @@ export function OpponentsTab({ data }: { data: Data }) {
           <Pools data={data} />
           <p className="mt-2 text-[0.8125rem] text-muted">Average rating within one site and one time control. There is no overall average, because the scales differ.</p>
         </Card>
-        <Card title="Upsets">
-          <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-            <SurpriseList title="Best wins" rows={wins} empty="No win against a higher-rated player in this selection." />
-            <SurpriseList title="Heaviest losses" rows={losses} empty="No loss to a lower-rated player in this selection." />
-          </div>
-          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the rating difference (opponent minus you) at the time of the game.</p>
-        </Card>
+        </div>
       </div>
-      <OpponentTable data={data} />
     </>
   )
 }
