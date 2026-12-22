@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppShell } from './components/layout/AppShell'
 import { Loading, PageHeader } from './components/ui'
 import { AccountProvider, useAccount } from './contexts/AccountContext'
+import { ReviewQueueProvider } from './contexts/ReviewQueueContext'
 import { SettingsProvider } from './contexts/SettingsContext'
 import { ToastProvider } from './contexts/ToastContext'
 import type { RoutePath } from './routes'
@@ -63,7 +64,9 @@ export function App() {
       <AccountProvider>
         <SettingsProvider>
           <ToastProvider>
-            <Ready />
+            <ReviewQueueProvider>
+              <Ready />
+            </ReviewQueueProvider>
           </ToastProvider>
         </SettingsProvider>
       </AccountProvider>
