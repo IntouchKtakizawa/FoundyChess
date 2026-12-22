@@ -1,25 +1,32 @@
-import { Cpu, SlidersHorizontal } from 'lucide-react'
+import { Cpu, EyeOff, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
-import { Button, IconButton, Notice, Segmented, Skeleton } from '@/components/ui'
+import { Button, IconButton, Notice, Segmented } from '@/components/ui'
 import { useSettings } from '@/contexts/SettingsContext'
-import { lineToSan, numberedLine, playMove } from '@/features/chess/position'
-import { formatScore } from '@/features/engine/score'
 import type { AnalysisState } from '@/features/analysis/session'
 import { useEnginePhase } from '@/hooks/useEngine'
-import { cx } from '@/utils'
+import type { Side } from '@/types'
+import { EngineLines } from './EngineLines'
+import type { LineStep } from './lines'
 
 interface Props {
   fen: string
   enabled: boolean
   onToggle: (value: boolean) => void
-  analysis: Pick<AnalysisState, 'status' | 'lines' | 'depth' | 'nps' | 'error'>
+  analysis: Pick<AnalysisState, 'fen' | 'status' | 'lines' | 'depth' | 'nps' | 'error'>
   onRetry: () => void
-  onPlay: (uci: string) => void
+  orientation?: Side
+  /** Plays moves from this position into the game. */
+  onPlay: (moves: string[]) => void
+  onCopy?: (moves: readonly LineStep[]) => void
   /** Set when the position is over or a review is using the engine. */
   blocked?: string | null
+  /** The user is looking for the answer that the lines would give away. */
+  concealed?: boolean
 }
 
-export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay, blocked }: Props) {
+const MAX_LINES = 5
+
+export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, orientation = 'w', onPlay, onCopy, blocked, concealed = false }: Props) {
   const { settings, update } = useSettings()
   const [open, setOpen] = useState(false)
   const phase = useEnginePhase()
@@ -28,13 +35,13 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
   const running = analysis.status === 'searching' || analysis.status === 'refining'
   return (
     <section aria-label="Engine" className="engine-tools shrink-0 border-b border-line">
-      <div className="flex min-h-14 items-center gap-3 pr-2 pl-3">
+      <div className="flex min-h-11 items-center gap-2 pr-1.5 pl-2.5">
         <span className="relative">
-          <Cpu aria-hidden size={22} className="text-muted" />
-          {enabled && running && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-pos [animation:pulse-soft_1.1s_ease-in-out_infinite]" />}
+          <Cpu aria-hidden size={18} className="text-muted" />
+          {enabled && running && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-surface bg-pos [animation:pulse-soft_1.1s_ease-in-out_infinite]" />}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[0.9375rem] font-semibold">Stockfish 19 lite</p>
+          <p className="truncate text-[0.8125rem] font-semibold">Stockfish 19 lite</p>
           <p className="truncate text-[0.75rem] text-muted" aria-live="off">
             {!enabled
               ? 'Off'
@@ -43,11 +50,20 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
                 : phase === 'loading'
                   ? 'Loading engine (1.8 MB)…'
                   : analysis.depth
-                    ? `Depth ${analysis.depth}${running && analysis.depth < target ? ` of ${target}` : ''}${analysis.status === 'complete' ? ', done' : ''}${analysis.nps ? `, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s` : ''}`
+                    ? `Depth ${analysis.depth}${running && analysis.depth < target ? `/${target}` : ''}${analysis.status === 'complete' ? ', done' : ''}${analysis.nps ? `, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s` : ''}`
                     : 'Starting…'}
           </p>
         </div>
-        <IconButton label="Engine settings" icon={SlidersHorizontal} active={open} onClick={() => setOpen((value) => !value)} aria-expanded={open} />
+        {enabled && (
+          <div role="group" aria-label="Engine lines shown" className="flex shrink-0 items-center rounded-md border border-line">
+            <Step label="Fewer lines" icon={Minus} disabled={settings.engineLines <= 1} onClick={() => update({ engineLines: settings.engineLines - 1 })} />
+            <span className="w-4 text-center font-mono text-[0.8125rem] font-semibold" title="Engine lines">
+              {settings.engineLines}
+            </span>
+            <Step label="More lines" icon={Plus} disabled={settings.engineLines >= MAX_LINES} onClick={() => update({ engineLines: settings.engineLines + 1 })} />
+          </div>
+        )}
+        <IconButton label="Engine settings" icon={SlidersHorizontal} active={open} onClick={() => setOpen((value) => !value)} aria-expanded={open} className="size-8" />
         <Button size="sm" aria-keyshortcuts="e" variant={enabled ? 'secondary' : 'primary'} aria-pressed={enabled} onClick={() => onToggle(!enabled)}>
           {enabled ? 'Stop' : 'Analyze'}
         </Button>
@@ -80,15 +96,6 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
               ]}
             />
           </div>
-          <div className="grid grid-cols-[6rem_1fr] items-center gap-3">
-            <span className="text-muted">Lines</span>
-            <Segmented
-              label="Number of engine lines"
-              value={settings.engineLines}
-              onChange={(engineLines) => update({ engineLines })}
-              options={[1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }))}
-            />
-          </div>
         </div>
       )}
 
@@ -99,46 +106,25 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
           </Notice>
         </div>
       )}
-      {enabled && !blocked && !error && (
-        <ol className="divide-y divide-line/60 border-t border-line" aria-label="Engine lines" data-testid="engine-lines">
-          {Array.from({ length: settings.engineLines }, (_, index) => {
-            const line = analysis.lines[index]
-            if (!line) {
-              if (!running) return null
-              return (
-                <li key={index} className="flex h-9 items-center px-3">
-                  <Skeleton className="h-3.5 w-full" />
-                </li>
-              )
-            }
-            const sans = lineToSan(fen, line.pv, 9)
-            return (
-              <li key={index}>
-                <button
-                  type="button"
-                  onClick={() => line.pv[0] && playMove(fen, line.pv[0]) && onPlay(line.pv[0])}
-                  title={`Play ${sans[0] ?? ''}. Line: ${numberedLine(fen, sans)}`}
-                  className="flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-raised"
-                >
-                  <span
-                    className={cx('w-14 shrink-0 rounded-md px-1 py-0.5 text-center font-mono text-[0.8125rem] font-bold')}
-                    style={
-                      (line.score.kind === 'cp' ? line.score.cp >= 0 : line.score.winner === 'w')
-                        ? { background: 'var(--eval-white)', color: '#16191f', boxShadow: 'inset 0 0 0 1px var(--line-strong)' }
-                        : { background: 'var(--eval-black)', color: '#f8fafc' }
-                    }
-                  >
-                    {formatScore(line.score)}
-                  </span>
-                  <span className="truncate font-mono text-[0.8125rem] text-muted">
-                    <strong className="text-text">{numberedLine(fen, sans.slice(0, 1))}</strong> {numberedLine(fen, sans).slice(numberedLine(fen, sans.slice(0, 1)).length)}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+      {enabled &&
+        !blocked &&
+        !error &&
+        (concealed ? (
+          <p className="flex items-center gap-2 border-t border-line px-3 py-2 text-[0.8125rem] text-muted">
+            <EyeOff size={14} aria-hidden /> Lines are hidden while you look for a move.
+          </p>
+        ) : (
+          // The analysis follows the board one step later, and old lines do not fit the new position.
+          <EngineLines fen={fen} lines={analysis.fen === fen ? analysis.lines : []} count={settings.engineLines} running={running} orientation={orientation} onPlay={onPlay} onCopy={onCopy} />
+        ))}
     </section>
+  )
+}
+
+function Step({ label, icon: Icon, disabled, onClick }: { label: string; icon: typeof Plus; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="inline-flex size-6 items-center justify-center rounded text-muted hover:bg-raised hover:text-text disabled:opacity-35 pointer-coarse:size-11">
+      <Icon size={13} aria-hidden />
+    </button>
   )
 }

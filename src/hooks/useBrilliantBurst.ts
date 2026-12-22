@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BURST_MS } from '@/components/board/MoveEffects'
+import { ANIMATION_MS } from '@/contexts/settings'
+
+/** The celebration waits for the piece to land, at most this long, so it must stay that much longer. */
+const LANDING_MS = Math.max(...Object.values(ANIMATION_MS)) + 100
 
 const STORAGE_KEY = 'foundychess:celebrated'
 
@@ -31,7 +35,7 @@ export function useBrilliantBurst(key: string | null, enabled: boolean) {
   // Unmounts the effect when it is over, so that flipping the board cannot restart it.
   useEffect(() => {
     if (!burst) return
-    const timer = setTimeout(() => setBurst(null), BURST_MS + 300)
+    const timer = setTimeout(() => setBurst(null), BURST_MS + LANDING_MS)
     return () => clearTimeout(timer)
   }, [burst])
 

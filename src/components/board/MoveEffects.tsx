@@ -38,47 +38,34 @@ export function SquareEffect({ kind, style, delay }: { kind: DisplayKind; style:
   )
 }
 
-export const BURST_MS = 1400
+/** Length of the celebration once the piece has landed. Matches the animations in index.css. */
+export const BURST_MS = 1000
 
-const HEADS = Array.from({ length: 7 }, (_, i) => {
-  const angle = (i / 7) * Math.PI * 2 - Math.PI / 2 + 0.25
-  const reach = 1.35 + (i % 3) * 0.35
-  return { dx: Math.cos(angle) * reach, dy: Math.sin(angle) * reach, turn: (i % 2 ? 1 : -1) * (18 + i * 4), size: 46 + (i % 3) * 9, wink: i % 3 === 1 }
-})
-const BITS = Array.from({ length: 22 }, (_, i) => {
-  const angle = (i / 22) * Math.PI * 2 + (i % 2) * 0.14
-  const reach = 0.8 + ((i * 7) % 11) / 6
-  return { dx: Math.cos(angle) * reach, dy: Math.sin(angle) * reach, shape: i % 3 }
+const BITS = Array.from({ length: 6 }, (_, i) => {
+  const angle = (i / 6) * Math.PI * 2 + 0.4
+  const reach = 0.95 + (i % 2) * 0.3
+  return { dx: Math.cos(angle) * reach, dy: Math.sin(angle) * reach }
 })
 
-/** The FoundyChess signature for a brilliant move. Never blocks the board. */
+/**
+ * The FoundyChess signature for a brilliant move: a gold ring from the square, a few sparks, and
+ * the Doge looking over its edge. He stands on the square above the piece, or below it on the top
+ * row, so that the piece itself stays in view. Eight animated elements, and none takes a click.
+ */
 export function BrilliantBurst({ style, delay }: { style: { left: string; top: string }; delay: number }) {
-  const column = parseFloat(style.left) / 12.5
-  const row = parseFloat(style.top) / 12.5
+  const row = Math.round(parseFloat(style.top) / 12.5)
+  const below = row === 0
   return (
     <div aria-hidden data-testid="brilliant-burst" className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[5px]" style={vars({ '--fx-delay': `${delay}ms` })}>
       <div className="absolute size-[12.5%]" style={style}>
-        <span className="fx fx-gold-pulse" />
         <span className="fx fx-gold-ring" />
         {BITS.map((bit, i) => (
-          <span key={i} className={`fx fx-bit fx-bit-${bit.shape}`} style={vars({ '--dx': `${bit.dx * 500}%`, '--dy': `${bit.dy * 500}%` })} />
+          <span key={i} className="fx fx-bit" style={vars({ '--dx': `${bit.dx * 700}%`, '--dy': `${bit.dy * 700}%` })} />
         ))}
-        {HEADS.map((head, i) => (
-          <span
-            key={i}
-            className="fx fx-doge"
-            style={vars({ '--dx': `${(head.dx * 100 * 100) / head.size}%`, '--dy': `${(head.dy * 100 * 100) / head.size}%`, '--turn': `${head.turn}deg`, width: `${head.size}%`, height: `${head.size}%`, left: `${(100 - head.size) / 2}%`, top: `${(100 - head.size) / 2}%` })}
-          >
-            <ShibaHead wink={head.wink} />
-          </span>
-        ))}
+        <span className="fx fx-doge" style={vars({ '--dy': below ? '84%' : '-84%', '--from': below ? '30%' : '-30%' })}>
+          <ShibaHead wink />
+        </span>
       </div>
-      <p
-        className="fx fx-label"
-        style={{ left: `${Math.min(6, Math.max(2, column + 0.5)) * 12.5}%`, top: `${(row < 2 ? row + 1.55 : row - 0.55) * 12.5}%` }}
-      >
-        BRILLIANT!!
-      </p>
     </div>
   )
 }

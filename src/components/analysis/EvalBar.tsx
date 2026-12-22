@@ -30,7 +30,7 @@ export function EvalBar({ score, pending = false, orientation, vertical = true, 
   // The number sits at the end that belongs to the side that is ahead.
   const atStart = whiteAhead === whiteFirst
   const mate = score?.kind === 'mate'
-  const track = vertical ? 'w-9 flex-col' : 'h-7 w-full'
+  const track = vertical ? 'w-7 flex-col' : 'h-5 w-full'
   return (
     <div
       role="img"
@@ -50,7 +50,7 @@ export function EvalBar({ score, pending = false, orientation, vertical = true, 
       <span aria-hidden className={cx('absolute bg-accent/80', vertical ? 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2' : 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2')} />
       <span
         className={cx(
-          'absolute z-10 font-mono text-[0.6875rem] font-bold transition-opacity',
+          'absolute z-10 font-mono text-[0.6875rem] leading-none font-bold tracking-tighter transition-opacity',
           pending && 'opacity-70',
           vertical ? 'inset-x-0 text-center' : 'inset-y-0 flex items-center px-2',
           vertical ? (atStart ? 'top-1.5' : 'bottom-1.5') : atStart ? 'left-0' : 'right-0',

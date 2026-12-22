@@ -523,52 +523,28 @@ dialog::backdrop {
   animation-name: fx-book;
   animation-duration: 0.8s;
 }
-.fx-gold-pulse {
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 222 110 / 0.9), rgb(245 180 20 / 0.35) 55%, transparent 72%);
-  animation-name: fx-gold-pulse;
-  animation-duration: 0.8s;
-}
 .fx-gold-ring {
-  border: 3px solid #ffd451;
+  border: 2px solid #ffd451;
   border-radius: 50%;
   animation-name: fx-ripple-wide;
-  animation-duration: 0.85s;
+  animation-duration: 0.6s;
 }
 .fx-bit {
   --fx: #ffd451;
-  animation-duration: 1.15s;
-}
-.fx-bit-1 {
-  width: 9%;
-  height: 9%;
-  clip-path: circle();
-  --fx: #fff1b8;
-}
-.fx-bit-2 {
-  width: 23%;
-  height: 23%;
-  --fx: #f7b718;
+  width: 12%;
+  height: 12%;
+  animation-duration: 0.7s;
 }
 .fx-doge {
-  inset: auto;
-  margin: 0;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+  inset: 6%;
   animation-name: fx-doge;
-  animation-duration: 1.2s;
+  animation-duration: 1s;
+  animation-timing-function: linear;
 }
-.fx-label {
-  inset: auto;
-  translate: -50% -50%;
-  white-space: nowrap;
-  font-stretch: 104%;
-  font-weight: 800;
-  font-size: clamp(16px, 6cqw, 36px);
-  color: #ffd451;
-  -webkit-text-stroke: 4px #2a1a02;
-  paint-order: stroke fill;
-  animation-name: fx-label;
-  animation-duration: 1.25s;
+.fx-gold-ring,
+.fx-bit,
+.fx-doge {
+  will-change: transform, opacity;
 }
 .fx-badge {
   animation: fx-badge 0.34s cubic-bezier(0.3, 1.6, 0.5, 1) var(--fx-delay, 0ms) backwards;
@@ -585,21 +561,11 @@ dialog::backdrop {
 }
 @keyframes fx-ripple-wide {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.7);
     opacity: 1;
   }
   100% {
-    transform: scale(3.6);
-    opacity: 0;
-  }
-}
-@keyframes fx-gold-pulse {
-  0% {
-    transform: scale(0.4);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(3);
+    transform: scale(1.9);
     opacity: 0;
   }
 }
@@ -616,39 +582,39 @@ dialog::backdrop {
     opacity: 0;
   }
 }
+/* Up with a small overshoot, a nod, and back down behind the piece. */
 @keyframes fx-doge {
   0% {
-    transform: translate(0, 0) scale(0.2);
+    transform: translateY(var(--from)) scale(0.35);
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
-  12% {
+  10% {
     opacity: 1;
   }
-  55% {
-    transform: translate(var(--dx), var(--dy)) scale(1.08) rotate(var(--turn));
+  24% {
+    transform: translateY(var(--dy)) scale(1.1);
+    animation-timing-function: ease-in-out;
+  }
+  36% {
+    transform: translateY(var(--dy)) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  52% {
+    transform: translateY(var(--dy)) rotate(-9deg);
+    animation-timing-function: ease-in-out;
+  }
+  68% {
+    transform: translateY(var(--dy)) rotate(5deg);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: translateY(var(--dy));
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
   }
   100% {
-    transform: translate(var(--dx), var(--dy)) translateY(30%) scale(0.85) rotate(var(--turn));
-    opacity: 0;
-  }
-}
-@keyframes fx-label {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  18% {
-    transform: scale(1.12);
-    opacity: 1;
-  }
-  30%,
-  78% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-30%);
+    transform: translateY(var(--from)) scale(0.5);
     opacity: 0;
   }
 }

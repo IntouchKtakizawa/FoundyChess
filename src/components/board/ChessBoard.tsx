@@ -98,8 +98,12 @@ export function ChessBoard({
 }: ChessBoardProps) {
   const { settings } = useSettings()
   const still = useReducedMotion()
-  const moving = settings.animateMoves && !still
-  const duration = ANIMATION_MS[settings.animationSpeed]
+  const pieces = useMemo(() => readPieces(fen), [fen])
+  const animated = settings.animateMoves && !still
+  const step = useStepping(fen, pieces, ANIMATION_MS[settings.animationSpeed])
+  // Holding an arrow key shows each position at once instead of starting an animation that the next one cuts off.
+  const moving = animated && !step.rapid
+  const duration = step.rapid ? 0 : ANIMATION_MS[settings.animationSpeed]
   // Feedback waits for the piece to arrive.
   const landing = moving ? duration : 0
   const boardId = useId().replace(/\W/g, '')
@@ -109,8 +113,7 @@ export function ChessBoard({
   const [focused, setFocused] = useState(false)
   const [spoken, setSpoken] = useState('')
   const [marked, setMarked] = useState<readonly string[]>([])
-
-  const pieces = useMemo(() => readPieces(fen), [fen])
+  const pressing = useRef(false)
 
   // The drag library makes every piece a separate, unnamed tab stop. The board has
   // its own keyboard control, so the pieces are taken out of the tab order.
@@ -141,9 +144,9 @@ export function ChessBoard({
   useEffect(() => {
     const before = heard.current
     heard.current = { fen, count: pieces.size }
-    if (before.fen === fen || bare || !lastMove || !settings.soundEffects) return
+    if (before.fen === fen || bare || !lastMove || !settings.soundEffects || step.rapid) return
     playSound(safeCheckedKing(fen) ? 'check' : pieces.size < before.count ? 'capture' : 'move')
-  }, [bare, fen, lastMove, pieces, settings.soundEffects])
+  }, [bare, fen, lastMove, pieces, settings.soundEffects, step.rapid])
 
   const targets = useMemo(() => (selected && canPlay ? legalTargets(fen, selected) : []), [canPlay, fen, selected])
   const ownPiece = useCallback(
@@ -241,12 +244,28 @@ export function ChessBoard({
         data-testid="board"
         data-fen={fen}
         onKeyDown={onKeyDown}
-        onFocus={(event) => setFocused(event.target.matches(':focus-visible'))}
+        onPointerDownCapture={() => {
+          pressing.current = true
+          // A drag can end outside the board, so the board itself may never see the release.
+          const release = () => {
+            pressing.current = false
+            window.removeEventListener('pointerup', release, true)
+            window.removeEventListener('pointercancel', release, true)
+          }
+          window.addEventListener('pointerup', release, true)
+          window.addEventListener('pointercancel', release, true)
+        }}
+        onFocus={(event) => {
+          // A mouse does not need the focus here, and with it the arrow keys would stop stepping through the game.
+          if (pressing.current) (event.target as HTMLElement).blur()
+          else setFocused(event.target.matches(':focus-visible'))
+        }}
         onBlur={() => setFocused(false)}
         className="size-full overflow-hidden rounded-[5px]"
       >
         <div ref={surface} aria-hidden className="size-full">
           <Chessboard
+            key={step.board}
             options={{
               id: boardId,
               position: fen,
@@ -261,7 +280,7 @@ export function ChessBoard({
               // Small enough to sit in the corner, clear of the piece that shares the square.
               alphaNotationStyle: { position: 'absolute', bottom: '0.5px', right: '2px', fontSize: 'clamp(7px, 2cqw, 12px)', lineHeight: 1 },
               numericNotationStyle: { position: 'absolute', top: '1px', left: '1.5px', fontSize: 'clamp(7px, 2cqw, 12px)', lineHeight: 1 },
-              showAnimations: moving,
+              showAnimations: animated,
               animationDurationInMs: duration,
               allowDragging: canPlay,
               allowDragOffBoard: false,
@@ -301,6 +320,36 @@ export function ChessBoard({
       </span>
     </BoardFrame>
   )
+}
+
+/**
+ * Tells quick stepping, such as a held arrow key, from single moves. One quick change is not enough:
+ * a computer may answer at once, and its move should still be seen. `board` changes when the board
+ * must be drawn afresh: the library does not cancel its timer for an animated promotion, so on a
+ * quick step after one it would put the old position back.
+ */
+function useStepping(fen: string, pieces: ReadonlyMap<string, string>, duration: number): { rapid: boolean; board: number } {
+  const [state, setState] = useState(() => ({ fen, pieces, at: -Infinity, quick: false, rapid: false, promotedAt: -Infinity, board: 0 }))
+  if (state.fen === fen) return state
+  const at = performance.now()
+  const near = (time: number) => at - time < duration + 60
+  const quick = near(state.at)
+  const rapid = quick && state.quick
+  const stale = rapid && near(state.promotedAt)
+  const promotedAt = !rapid && isPromotion(state.pieces, pieces) ? at : stale ? -Infinity : state.promotedAt
+  const next = { fen, pieces, at, quick, rapid, promotedAt, board: state.board + (stale ? 1 : 0) }
+  setState(next)
+  return next
+}
+
+/** One side has a pawn fewer and a piece more, or the other way round when stepping back. */
+function isPromotion(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): boolean {
+  const count = (map: ReadonlyMap<string, string>, test: (piece: string) => boolean) => [...map.values()].filter(test).length
+  return [/[NBRQ]/, /[nbrq]/].some((figures, index) => {
+    const pawn = index ? 'p' : 'P'
+    const pawns = count(after, (piece) => piece === pawn) - count(before, (piece) => piece === pawn)
+    return pawns !== 0 && pawns === count(before, (piece) => figures.test(piece)) - count(after, (piece) => figures.test(piece))
+  })
 }
 
 /** Sits on the corner of the destination square, pulled inside at the board edges. */

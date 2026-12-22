@@ -4,9 +4,13 @@ import { useSearchParams } from 'react-router'
 import { EnginePanel } from '@/components/analysis/EnginePanel'
 import { EvalBar } from '@/components/analysis/EvalBar'
 import { GameTrace } from '@/components/analysis/GameTrace'
+import { addLine, branchPoint, moveTimes } from '@/components/analysis/lines'
+import { keyMoments, NO_FILTER, stepMoment, type MomentFilter } from '@/components/analysis/moments'
 import { MoveCommentary } from '@/components/analysis/MoveCommentary'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { OpenDialog } from '@/components/analysis/OpenDialog'
+import { canRetry, judgeAttempt, type Trial } from '@/components/analysis/retry'
+import { ReviewNav, TrialCard } from '@/components/analysis/ReviewNav'
 import { ReviewPanel } from '@/components/analysis/ReviewPanel'
 import { ShortcutsDialog } from '@/components/analysis/ShortcutsDialog'
 import { AnalysisWelcome } from '@/components/analysis/Welcome'
@@ -26,7 +30,7 @@ import { METHOD_VERSION } from '@/features/analysis/method'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
 import { capturedPieces, materialLead } from '@/features/chess/material'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
-import { checkFen, ENDING_TEXT, isClaimable, positionStatus, sideToMove } from '@/features/chess/position'
+import { checkFen, ENDING_TEXT, isClaimable, numberedLine, positionStatus, sideToMove } from '@/features/chess/position'
 import { createTree, isMainline, mainline, pathTo, ROOT, type GameTree } from '@/features/chess/tree'
 import type { CoachFacts } from '@/features/coach/types'
 import { expectedFor } from '@/features/engine/score'
@@ -38,11 +42,11 @@ import { useGameTree } from '@/hooks/useGameTree'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useReview } from '@/hooks/useReview'
 import { useShortcuts } from '@/hooks/useShortcuts'
-import type { Side, StoredGame, StoredReview } from '@/types'
+import type { Score, Side, StoredGame, StoredReview } from '@/types'
 import { cx, errorMessage, formatDate } from '@/utils'
 
 const JUDGE_DEPTH = deviceProfile().judgeDepth
-const TEXT_ACTION = 'rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text'
+const TEXT_ACTION = 'rounded text-[0.8125rem] pointer-coarse:min-h-11 text-muted underline decoration-line-strong underline-offset-4 hover:text-text'
 
 export default function AnalysisPage() {
   const [params, setParams] = useSearchParams()
@@ -52,7 +56,7 @@ export default function AnalysisPage() {
   const games = useCollection('games')
   const reviews = useCollection('reviews')
   const game = useGameTree()
-  const { load } = game
+  const { load, go } = game
   const { book } = useBook()
   const review = useReview()
   const [gameId, setGameId] = useState<string | null>(null)
@@ -66,6 +70,8 @@ export default function AnalysisPage() {
   const [editing, setEditing] = useState(false)
   const [help, setHelp] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<MomentFilter>(NO_FILTER)
+  const [trial, setTrial] = useState<Trial | null>(null)
   const [replacing, setReplacing] = useState<'save' | 'review' | null>(null)
 
   const stored = games?.find((item) => item.id === gameId) ?? null
@@ -78,6 +84,8 @@ export default function AnalysisPage() {
       setGameId(id)
       setOrientation(side)
       setLoadError(null)
+      setFilter(NO_FILTER)
+      setTrial(null)
     },
     [load],
   )
@@ -167,15 +175,76 @@ export default function AnalysisPage() {
     return map
   }, [activeReview, currentMethod, game.tree, line, revision, session])
 
-  const showBest = engineOn && bestMove !== null
+  const scores = useMemo(() => {
+    const map = new Map<number, Score>()
+    activeReview?.moves.forEach((move, index) => move.score && map.set(line[index + 1]!.id, move.score))
+    return map
+  }, [activeReview, line])
+  const timeControl = stored?.timeControl ?? game.tree.headers.TimeControl
+  const times = useMemo(() => moveTimes(line, timeControl), [line, timeControl])
+  const timesByMove = useMemo(() => line.slice(1).map((node) => times.get(node.id)), [line, times])
+
+  const moments = useMemo(() => (activeReview ? keyMoments(activeReview, filter) : []), [activeReview, filter])
+  // Inside a variation, "next" and "previous" count from the move it branches off.
+  const branch = onMainline ? game.current : branchPoint(game.tree, game.current)
+  const branchPly = onMainline ? ply : line.findIndex((node) => node.id === branch)
+  const goPly = (index: number) => go(line[index]?.id ?? ROOT)
+  const stepKey = (direction: 1 | -1) => {
+    const to = stepMoment(moments, branchPly, direction)
+    if (to !== null) goPly(to)
+  }
+
+  // An exercise is over as soon as the board shows anything but its position or the attempt.
+  const atTrial = trial !== null && (game.current === trial.before || game.current === trial.attempt?.id)
+  if (trial && !atTrial) setTrial(null)
+  const exercise = trial && atTrial ? (game.current === trial.before ? { ...trial, attempt: null } : trial) : null
+  const verdict = exercise ? judgeAttempt(exercise, judged, analysis.fen === game.node.fen ? analysisStatus : 'searching') : null
+  const concealed = exercise !== null && verdict?.state !== 'best' && verdict?.state !== 'sound'
+
+  const { play, playLine, remove } = game
+  const onPlay = useCallback(
+    (move: string): boolean => {
+      if (exercise?.attempt) return false
+      if (exercise) {
+        const added = addLine(game.tree, exercise.before, [move])
+        const id = added.ids[0]
+        if (id === undefined) return false
+        const { uci, san } = added.tree.nodes[id]!
+        setTrial({ ...exercise, attempt: { id, uci, san, created: added.tree !== game.tree } })
+      }
+      return play(move)
+    },
+    [exercise, game.tree, play],
+  )
+  /** Failed attempts are not worth keeping in the game. */
+  const dropAttempt = () => {
+    if (exercise?.attempt?.created && concealed) remove(exercise.attempt.id)
+  }
+  /** On a phone the buttons of the review are below the board, and the answer appears on the board. */
+  const showBoard = () => document.querySelector('.analysis-board')?.scrollIntoView({ block: 'nearest' })
+  const showBetter = (index: number) => {
+    const better = activeReview?.moves[index - 1]
+    const from = line[index - 1]
+    if (!better?.bestUci || !from) return
+    playLine(better.bestLine.length ? better.bestLine : [better.bestUci], { from: from.id, land: 1 })
+    showBoard()
+  }
+  const startTrial = () => {
+    if (!reviewed || !canRetry(reviewed) || reviewing) return
+    setTrial({ move: reviewed, before: line[ply - 1]!.id, attempt: null })
+    go(line[ply - 1]!.id)
+    showBoard()
+  }
+
+  const showBest = engineOn && bestMove !== null && exercise === null
   const arrows = useMemo<BoardArrow[]>(() => {
-    if (!settings.showBestMove) return []
+    if (!settings.showBestMove || exercise) return []
     // The board's own arrow colour marks the live best move.
     if (showBest) return [{ from: bestMove!.uci.slice(0, 2), to: bestMove!.uci.slice(2, 4) }]
     // Without the live engine, a poor move shows in green what was better.
     if (!engineOn && judged?.bestUci && judged.loss > 0.05) return [{ from: judged.bestUci.slice(0, 2), to: judged.bestUci.slice(2, 4), color: '#4c9a5b' }]
     return []
-  }, [bestMove, engineOn, judged, settings.showBestMove, showBest])
+  }, [bestMove, engineOn, exercise, judged, settings.showBestMove, showBest])
   // The "better move" arrow starts from the position before the played move.
   const showsPrevious = !showBest && arrows.length > 0
 
@@ -295,6 +364,15 @@ export default function AnalysisPage() {
     ArrowRight: game.forward,
     ArrowUp: game.toStart,
     ArrowDown: game.toEnd,
+    Home: game.toStart,
+    End: game.toEnd,
+    n: () => stepKey(1),
+    p: () => stepKey(-1),
+    b: () => {
+      if (showBest) onPlay(bestMove!.uci)
+      else if (!exercise && !engineOn && reviewed && canRetry(reviewed)) showBetter(ply)
+    },
+    t: startTrial,
     f: flip,
     e: () => setEngineOn(!engineOn),
     o: () => setOpening(true),
@@ -351,7 +429,7 @@ export default function AnalysisPage() {
   const badge = judged ? { square: judged.uci.slice(2, 4), kind: judged.classification, moveKey: `${game.current}:${judged.uci}`, burst: burst.run } : null
 
   return (
-    <>
+    <div className="analysis-page">
       <SlimHeader
         title="Analysis"
         icon={ScanSearch}
@@ -391,54 +469,48 @@ export default function AnalysisPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,19rem)] xl:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)] 2xl:grid-cols-[minmax(0,calc(100dvh-14rem))_minmax(24rem,30rem)] 2xl:justify-center">
-        <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-16rem)]">
-          {strip(orientation === 'w' ? 'b' : 'w')}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch sm:gap-3">
-            <EvalBar {...analysis.bar} orientation="w" vertical={false} className="sm:hidden" />
-            <EvalBar {...analysis.bar} orientation={orientation} className="hidden sm:flex" />
-            <div className="min-w-0 flex-1">
-              <ChessBoard
-                fen={game.node.fen}
-                orientation={orientation}
-                movable={ended ? null : 'both'}
-                onMove={game.play}
-                lastMove={last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null}
-                arrows={arrows}
-                badge={badge}
-              />
+      <div className="analysis-workspace">
+        <div className="analysis-stage">
+          <div className="analysis-board">
+            {strip(orientation === 'w' ? 'b' : 'w')}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+              <EvalBar {...analysis.bar} orientation="w" vertical={false} className="sm:hidden" />
+              <EvalBar {...analysis.bar} orientation={orientation} className="hidden sm:flex" />
+              <div className="min-w-0 flex-1">
+                <ChessBoard
+                  fen={game.node.fen}
+                  orientation={orientation}
+                  movable={ended || exercise?.attempt ? null : 'both'}
+                  onMove={onPlay}
+                  lastMove={last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null}
+                  arrows={arrows}
+                  badge={badge}
+                />
+              </div>
             </div>
+            {strip(orientation)}
           </div>
-          {strip(orientation)}
-          <BoardControls shortcuts game={game} onFlip={flip}>
-            <IconButton label="Copy PGN" icon={Copy} onClick={() => void copy(toPgn(game.tree), 'PGN')} />
-            <IconButton label="Clear board" icon={Trash2} onClick={reset} />
-          </BoardControls>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <MoveInput onMove={game.play} disabled={ended} />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className={TEXT_ACTION}>
-                Copy FEN
-              </button>
-              <button type="button" onClick={downloadPgn} className={TEXT_ACTION}>
-                Download PGN
-              </button>
-              <button type="button" onClick={() => setHelp(true)} className={cx(TEXT_ACTION, 'max-sm:hidden')}>
-                Keyboard shortcuts
-              </button>
-            </div>
+          <div className="analysis-dock">
+            <BoardControls shortcuts game={game} onFlip={flip}>
+              <IconButton label="Copy PGN" icon={Copy} onClick={() => void copy(toPgn(game.tree), 'PGN')} />
+              <IconButton label="Clear board" icon={Trash2} onClick={reset} />
+            </BoardControls>
           </div>
+          <MoveInput onMove={onPlay} disabled={ended || Boolean(exercise?.attempt)} className="analysis-entry" />
         </div>
 
-        <div className="analysis-console panel flex min-h-96 min-w-0 flex-col">
+        <div className="analysis-console panel">
           <EnginePanel
             fen={game.node.fen}
             enabled={engineOn}
             onToggle={setEngineOn}
             analysis={analysis}
+            orientation={orientation}
             onRetry={() => session.retry()}
-            onPlay={game.play}
+            onPlay={playLine}
+            onCopy={(moves) => void copy(numberedLine(game.node.fen, moves.map((move) => move.san)), 'Line')}
             blocked={ended && status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
+            concealed={concealed}
           />
           <div role="tablist" aria-label="Analysis views" className="analysis-tabs grid shrink-0 grid-cols-2 border-b border-line">
             {(['moves', 'review'] as const).map((value) => (
@@ -457,39 +529,51 @@ export default function AnalysisPage() {
                   setTab(other)
                   document.getElementById(`tab-${other}`)?.focus()
                 }}
-                onClick={() => setTab(value)}
+                onClick={(event) => {
+                  // After a mouse click the arrow keys should step through the game, not change the tab.
+                  if (event.detail > 0) event.currentTarget.blur()
+                  setTab(value)
+                }}
                 className={cx(
-                  'flex h-11 items-center justify-center gap-2 text-sm transition-colors',
+                  'flex h-9 items-center justify-center gap-2 text-[0.8125rem] transition-colors pointer-coarse:h-11',
                   tab === value ? 'font-semibold text-accent-text' : 'text-muted hover:bg-raised/60 hover:text-text',
                 )}
               >
-                {value === 'moves' ? <ListOrdered size={16} aria-hidden /> : <ScanSearch size={16} aria-hidden />}
+                {value === 'moves' ? <ListOrdered size={15} aria-hidden /> : <ScanSearch size={15} aria-hidden />}
                 {value === 'moves' ? 'Moves' : 'Game review'}
               </button>
             ))}
           </div>
-          <div id="analysis-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex max-h-[34rem] min-h-52 flex-1 flex-col lg:max-h-none">
+          {activeReview && activeReview.moves.length > 1 && (
+            <div className="analysis-trace shrink-0 border-b border-line px-3 pt-1 pb-2.5">
+              <GameTrace review={activeReview} ply={Math.max(0, branchPly)} onSelect={goPly} times={timesByMove} />
+            </div>
+          )}
+          <div id="analysis-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="analysis-panel flex min-h-0 flex-1 flex-col">
             {tab === 'moves' ? (
               <>
                 {openingName && (
-                  <p className="border-b border-line px-3 py-2 text-sm">
-                    <span className="mr-2 font-mono text-[0.8125rem] text-muted">{openingName.eco}</span>
+                  <p className="shrink-0 truncate border-b border-line px-3 py-1.5 text-[0.8125rem]" title={openingName.name}>
+                    <span className="mr-2 font-mono text-muted">{openingName.eco}</span>
                     {openingName.name}
                   </p>
                 )}
-                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} emptyText={welcome} />
-                {!onMainline && (
-                  <div className="flex gap-2 border-t border-line p-2">
-                    <Button size="sm" onClick={() => game.promote(game.current)}>
-                      Make main line
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => game.remove(game.current)}>
-                      Delete from here
-                    </Button>
-                  </div>
-                )}
-                {status.over && <p className="border-t border-line p-3 text-sm font-semibold">{ended ? ENDING_TEXT[status.reason] : `${ENDING_TEXT[status.reason]} can be claimed here`}</p>}
+                <MoveSheet tree={game.tree} current={game.current} onSelect={go} classes={classes} scores={scores} times={times} emptyText={welcome} onPromote={game.promote} onRemove={remove} />
+                {status.over && <p className="border-t border-line px-3 py-2 text-sm font-semibold">{ended ? ENDING_TEXT[status.reason] : `${ENDING_TEXT[status.reason]} can be claimed here`}</p>}
+                <div className="flex shrink-0 flex-wrap items-center gap-x-4 border-t border-line px-3 py-1.5">
+                  <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className={TEXT_ACTION}>
+                    Copy FEN
+                  </button>
+                  <button type="button" onClick={downloadPgn} className={TEXT_ACTION}>
+                    Download PGN
+                  </button>
+                  <button type="button" onClick={() => setHelp(true)} className={cx(TEXT_ACTION, 'ml-auto max-sm:hidden')}>
+                    Keyboard shortcuts
+                  </button>
+                </div>
               </>
+            ) : concealed ? (
+              <p className="p-4 text-sm text-muted">The review is hidden while you look for a move, because it names the better one.</p>
             ) : (
               <ReviewPanel
                 review={activeReview}
@@ -499,35 +583,67 @@ export default function AnalysisPage() {
                 progress={review.progress}
                 onStart={() => void startReview()}
                 onCancel={review.cancel}
-                onSelect={(index) => game.go(line[index]?.id ?? ROOT)}
+                onSelect={goPly}
                 currentPly={ply}
+                filter={filter}
+                onFilter={setFilter}
                 opening={gameOpening}
                 userSide={stored?.userSide ?? null}
-                trace={
-                  activeReview && activeReview.moves.length > 1 ? (
-                    <div className="rounded-lg border border-line p-2.5">
-                      <GameTrace review={activeReview} ply={Math.max(0, ply)} onSelect={(index) => game.go(line[index]?.id ?? ROOT)} />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted">The evaluation graph needs at least two moves.</p>
-                  )
-                }
               />
             )}
           </div>
-          {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
-          <MoveCommentary
-            key={analysis.positionId}
-            compact={tab === 'review'}
-            facts={facts}
-            move={reviewing ? null : judged}
-            commentary={reviewing ? null : commentary}
-            status={analysisStatus}
-            analyzing={reviewing || (engineOn && !ended && analysisStatus !== 'error')}
-            hasLive={evaluation !== null && !reviewing}
-            reviewedGame={Boolean(activeReview)}
-            onReplay={brilliant && celebrate ? burst.replay : undefined}
-          />
+          <div className="analysis-insight" data-compact={tab === 'review' && !exercise ? '' : undefined} data-trial={exercise ? '' : undefined}>
+            {activeReview && !reviewing && !exercise && (
+              <ReviewNav
+                moments={moments}
+                filter={filter}
+                ply={branchPly}
+                inVariation={!onMainline}
+                move={reviewed}
+                onGo={goPly}
+                onBest={() => showBetter(ply)}
+                onTry={startTrial}
+                // The variation that shows a better move leads back to the move it improves on.
+                onReturn={() => goPly(Math.min(branchPly + 1, line.length - 1))}
+              />
+            )}
+            {showsPrevious && <p className="sr-only">The arrow shows the better move from the previous position.</p>}
+            {exercise ? (
+              <div className="scroll-thin min-h-0 flex-1 overflow-y-auto border-t border-line">
+                <TrialCard
+                  trial={exercise}
+                  verdict={verdict}
+                  engineOn={engineOn}
+                  onAgain={() => {
+                    dropAttempt()
+                    go(exercise.before)
+                  }}
+                  onAnswer={() => {
+                    dropAttempt()
+                    setTrial(null)
+                    showBetter(exercise.move.ply)
+                  }}
+                  onLeave={() => {
+                    dropAttempt()
+                    goPly(exercise.move.ply)
+                  }}
+                  onEngine={() => setEngineOn(true)}
+                />
+              </div>
+            ) : (
+              <MoveCommentary
+                key={analysis.positionId}
+                facts={facts}
+                move={reviewing ? null : judged}
+                commentary={reviewing ? null : commentary}
+                status={analysisStatus}
+                analyzing={reviewing || (engineOn && !ended && analysisStatus !== 'error')}
+                hasLive={evaluation !== null && !reviewing}
+                reviewedGame={Boolean(activeReview)}
+                onReplay={brilliant && celebrate ? burst.replay : undefined}
+              />
+            )}
+          </div>
         </div>
       </div>
       <ConfirmModal
@@ -553,7 +669,7 @@ export default function AnalysisPage() {
           openTree(tree, null)
         }}
       />
-    </>
+    </div>
   )
 }
 
