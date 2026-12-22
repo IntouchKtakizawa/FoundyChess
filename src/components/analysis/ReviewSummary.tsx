@@ -1,14 +1,15 @@
 import { ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Segmented } from '@/components/ui'
+import { Segmented, Select } from '@/components/ui'
 import { moveLabel } from '@/features/analysis/commentary'
-import { DISPLAY_INFO, displayKind } from '@/features/analysis/display'
+import { DISPLAY_INFO, DISPLAY_ORDER, displayKind, type DisplayKind } from '@/features/analysis/display'
 import { isSerious } from '@/features/analysis/method'
 import { advice, consistency, largestSwings, missedChances, openingSummary, phaseAccuracy, PHASES, strongestMoves, SUMMARY_RULES } from '@/features/analysis/summary'
 import { formatScore } from '@/features/engine/score'
 import { PHASE_LABELS } from '@/features/stats/aggregate'
 import type { ReviewedMove, Side, StoredReview } from '@/types'
 import { ClassIcon } from './ClassIcon'
+import { keyMoments, NO_FILTER, passes, type MomentFilter } from './moments'
 
 const SIDES = ['w', 'b'] as const
 const SIDE_NAME: Record<Side, string> = { w: 'White', b: 'Black' }
@@ -71,19 +72,24 @@ export function PhaseTable({ review }: { review: StoredReview }) {
   )
 }
 
-type View = 'critical' | 'swings' | 'missed' | 'best'
+type View = 'critical' | 'key' | 'swings' | 'missed' | 'best'
 
 const VIEWS: Record<View, { label: string; title: string; empty: string }> = {
   critical: { label: 'Critical', title: 'Critical moments', empty: 'No single move changed the course of this game.' },
+  key: { label: 'All', title: 'All key moments', empty: 'No mistakes, blunders, brilliant or great moves.' },
   swings: { label: 'Swings', title: 'Largest evaluation swings', empty: 'The evaluation never moved sharply.' },
   missed: { label: 'Missed', title: 'Missed opportunities', empty: 'No clear chance was let go.' },
   best: { label: 'Best', title: 'Strongest moves', empty: 'No move stood out as hard to find.' },
 }
 
 /** One list at a time: the turning points, the sharpest swings, the chances let go and the best finds. */
-export function Moments({ review, onSelect, currentPly }: { review: StoredReview } & Selectable) {
+export function Moments({ review, onSelect, currentPly, filter = NO_FILTER, onFilter }: { review: StoredReview; filter?: MomentFilter; /** Offers the filters by side and class. */ onFilter?: (filter: MomentFilter) => void } & Selectable) {
   const [view, setView] = useState<View>('critical')
-  const items = useMemo(() => {
+  const kinds = useMemo(() => {
+    const present = new Set(keyMoments(review).map(displayKind))
+    return DISPLAY_ORDER.filter((kind) => present.has(kind))
+  }, [review])
+  const all = useMemo(() => {
     const plain = (move: ReviewedMove) => ({
       move,
       detail: `${DISPLAY_INFO[displayKind(move)].label}${move.missedMateIn ? `, missed mate in ${move.missedMateIn}` : isSerious(move.classification) && move.bestSan ? `, better was ${move.bestSan}` : ''}`,
@@ -93,16 +99,37 @@ export function Moments({ review, onSelect, currentPly }: { review: StoredReview
     }
     if (view === 'missed') return missedChances(review).map(plain)
     if (view === 'best') return strongestMoves(review).map(plain)
+    if (view === 'key') return keyMoments(review).map(plain)
     return review.critical.flatMap((ply) => (review.moves[ply - 1] ? [plain(review.moves[ply - 1]!)] : []))
   }, [review, view])
+  const items = all.filter(({ move }) => passes(move, filter))
   return (
     <section aria-labelledby="moments-title" className="space-y-2">
       <h3 id="moments-title" className="text-sm font-semibold">
         {VIEWS[view].title}
       </h3>
       <Segmented label="Moments to list" value={view} onChange={setView} options={(Object.keys(VIEWS) as View[]).map((value) => ({ value, label: VIEWS[value].label }))} />
-      {!items.length && <p className="text-sm text-muted">{VIEWS[view].empty}</p>}
-      <ul className="grid gap-1.5">
+      {onFilter && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            label="Side"
+            className="min-w-44 flex-1"
+            value={filter.side ?? 'both'}
+            onChange={(side) => onFilter({ ...filter, side: side === 'both' ? null : side })}
+            options={[{ value: 'both', label: 'Both' }, ...SIDES.map((side) => ({ value: side, label: SIDE_NAME[side] }))]}
+          />
+          <Select label="Class" hideLabel className="min-w-36 flex-1" value={filter.kind ?? ''} onChange={(event) => onFilter({ ...filter, kind: (event.target.value || null) as DisplayKind | null })}>
+            <option value="">Any class</option>
+            {kinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {DISPLAY_INFO[kind].label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {!items.length && <p className="text-sm text-muted">{all.length ? 'Nothing in this list matches the filter.' : VIEWS[view].empty}</p>}
+      <ul className="divide-y divide-line/70 border-y border-line empty:hidden">
         {items.map(({ move, detail }) => {
           const kind = displayKind(move)
           return (
@@ -112,16 +139,15 @@ export function Moments({ review, onSelect, currentPly }: { review: StoredReview
                 aria-current={move.ply === currentPly}
                 onClick={() => onSelect(move.ply)}
                 title={DISPLAY_INFO[kind].meaning}
-                style={{ borderLeftColor: DISPLAY_INFO[kind].color }}
-                className="flex w-full items-center gap-2.5 rounded-lg border border-l-[3px] border-line px-2.5 py-2 text-left text-sm transition-colors hover:bg-raised aria-[current=true]:border-accent aria-[current=true]:bg-raised"
+                className="flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-raised aria-[current=true]:bg-accent-soft pointer-coarse:min-h-11"
               >
                 <ClassIcon kind={kind} size={20} />
-                <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                   <span className="font-mono font-semibold">
                     {move.fenBefore.split(' ')[5]}
                     {move.side === 'w' ? '.' : '…'} {move.san}
                   </span>
-                  <span className="block truncate text-[0.8125rem] text-muted">{detail}</span>
+                  <span className="min-w-0 truncate text-[0.8125rem] text-muted">{detail}</span>
                 </span>
                 <ChevronRight size={15} aria-hidden className="shrink-0 text-faint" />
               </button>

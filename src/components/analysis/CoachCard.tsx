@@ -26,9 +26,9 @@ export function CoachCard({ facts, commentary, status, titled = false }: { facts
   const [picked, setPicked] = useState<CoachQuestion | null>(null)
   const question = picked && questions.includes(picked) ? picked : null
   return (
-    <section aria-label="Explanation" data-testid="coach" data-pending={commentary?.pending ?? false} className="p-3">
+    <section aria-label="Explanation" data-testid="coach" data-pending={commentary?.pending ?? false} className={titled ? 'px-3 pt-1.5 pb-3' : 'p-3'}>
       <div className="flex gap-2.5 text-sm" aria-live="polite">
-        <MessageCircleQuestion size={17} aria-hidden className="mt-0.5 shrink-0 text-muted" />
+        {!titled && <MessageCircleQuestion size={17} aria-hidden className="mt-0.5 shrink-0 text-muted" />}
         <div className="min-w-0 flex-1 space-y-1.5">
           {question || !commentary ? <Answer question={question ?? questions[0]!} facts={facts} /> : <MoveExplanation commentary={commentary} status={status} titled={titled} />}
         </div>
