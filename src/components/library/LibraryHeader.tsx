@@ -1,10 +1,8 @@
-import type { GameSource } from "@/types";
-import { SOURCE_LABELS } from "@/features/chess/library";
+import type { GameSource, Speed } from "@/types";
+import { SOURCE_LABELS, SPEED_LABELS } from "@/features/chess/library";
 import { PlatformBadge } from "@/components/ui/Avatar";
 import { OutcomeBar } from "@/components/ui";
-import { SPEED_LABELS } from "@/features/chess/library";
 import type { PlayerSummary } from "@/features/games/view";
-import type { Speed } from "@/types";
 import { cx, plural } from "@/utils";
 
 interface Props {
