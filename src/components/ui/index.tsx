@@ -127,24 +127,17 @@ export type Hue = 'play' | 'analysis' | 'train' | 'puzzle' | 'open' | 'report' |
 /** Sets --hue to a section colour. Class names built at run time would never reach the stylesheet. */
 export const hueStyle = (hue: Hue): CSSProperties => ({ '--hue': `var(--hue-${hue})` }) as CSSProperties
 
-/** A rounded tile that carries an icon in the colour of its section. */
+/** A section icon in a quiet square. `solid` marks the one that is active or matters most. */
 export function IconTile({ icon: Icon, hue = 'play', size = 'md', solid, className }: { icon: LucideIcon; hue?: Hue; size?: 'sm' | 'md' | 'lg'; solid?: boolean; className?: string }) {
-  const box = { sm: 'size-7 rounded-lg pointer-coarse:size-11', md: 'size-9 rounded-[11px] pointer-coarse:size-11', lg: 'size-12 rounded-2xl' }[size]
-  const glyph = { sm: 15, md: 18, lg: 24 }[size]
+  const box = { sm: 'size-7 rounded-md', md: 'size-8 rounded-md', lg: 'size-10 rounded-lg' }[size]
+  const glyph = { sm: 15, md: 17, lg: 20 }[size]
   return (
     <span
       aria-hidden
       style={hueStyle(hue)}
-      className={cx(
-        'flex shrink-0 items-center justify-center',
-        box,
-        solid
-          ? 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--hue)_92%,white),var(--hue))] text-on-accent shadow-[0_2px_0_color-mix(in_srgb,var(--hue)_55%,black)]'
-          : 'bg-[color-mix(in_srgb,var(--hue)_16%,transparent)] text-(--hue) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--hue)_28%,transparent)]',
-        className,
-      )}
+      className={cx('flex shrink-0 items-center justify-center border', box, solid ? 'border-accent/40 bg-accent-soft text-accent-text' : 'border-line bg-raised text-muted', className)}
     >
-      <Icon size={glyph} strokeWidth={2.1} />
+      <Icon size={glyph} strokeWidth={1.9} />
     </span>
   )
 }
@@ -222,7 +215,6 @@ export function Ring({ value, size = 72, stroke = 8, label, children, tone = 'ac
 
 /** A line with no axes, for a trend inside a card. Values are drawn as given. */
 export function Sparkline({ values, label, className, height = 40 }: { values: readonly number[]; label: string; className?: string; height?: number }) {
-  const id = useId()
   if (values.length < 2) return null
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -233,20 +225,14 @@ export function Sparkline({ values, label, className, height = 40 }: { values: r
   const [lx, ly] = points[points.length - 1]!
   return (
     <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className={cx('block w-full overflow-visible', className)} style={{ height }}>
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.35" />
-          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${w} ${height} L0 ${height} Z`} fill={`url(#${id})`} />
       <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       <circle cx={lx} cy={ly} r="3" fill="var(--accent)" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
 
-export function PageHeader({ title, intro, actions, eyebrow, icon, hue = 'play' }: { title: string; intro?: ReactNode; actions?: ReactNode; eyebrow?: string; icon?: LucideIcon; hue?: Hue }) {
+/** One slim row: the title, what the page holds, and its actions. */
+export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode; eyebrow?: string; icon?: LucideIcon; hue?: Hue }) {
   useEffect(() => {
     const before = document.title
     document.title = `${title} | FoundyChess`
@@ -255,14 +241,10 @@ export function PageHeader({ title, intro, actions, eyebrow, icon, hue = 'play' 
     }
   }, [title])
   return (
-    <header className="ui-header mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="flex max-w-2xl items-center gap-4">
-        {icon && <IconTile icon={icon} hue={hue} size="lg" className="hidden sm:flex" />}
-        <div>
-          {eyebrow && <p className="eyebrow mb-1 text-accent-text">{eyebrow}</p>}
-          <h1 className="display text-[1.6rem] sm:text-[1.875rem]">{title}</h1>
-          {intro && <p className="mt-1.5 text-sm text-muted">{intro}</p>}
-        </div>
+    <header className="ui-header mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+      <div className="min-w-0 max-w-3xl">
+        <h1 className="display text-[1.375rem] sm:text-2xl">{title}</h1>
+        {intro && <p className="mt-0.5 text-sm text-muted">{intro}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -301,13 +283,47 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cx('skeleton', className)} />
 }
 
-export function Loading({ label = 'Loading' }: { label?: string }) {
+export type LoadingShape = 'page' | 'board' | 'table'
+
+/** A page outline in the shape of what is coming, so nothing jumps when it arrives. */
+export function Loading({ label = 'Loading', shape = 'page' }: { label?: string; shape?: LoadingShape }) {
   return (
-    <div role="status" className="space-y-3">
+    <div role="status" data-shape={shape} className="space-y-4">
       <span className="sr-only">{label}</span>
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-24" />
-      <Skeleton className="h-24" />
+      <Skeleton className="h-7 w-44" />
+      {shape === 'board' ? (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+          <Skeleton className="mx-auto aspect-square w-full max-w-[calc(100dvh-14rem)]" />
+          <div className="space-y-3">
+            <Skeleton className="h-12" />
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-8" />
+            ))}
+            <Skeleton className="h-64 max-lg:hidden" />
+          </div>
+        </div>
+      ) : shape === 'table' ? (
+        <>
+          <Skeleton className="h-11" />
+          <div className="panel divide-y divide-line">
+            {Array.from({ length: 9 }, (_, row) => (
+              <div key={row} className="flex h-12 items-center gap-4 px-4">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-3.5 flex-1" />
+                <Skeleton className="h-3.5 w-16" />
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <Skeleton className="h-24" />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Skeleton className="h-72" />
+            <Skeleton className="h-72" />
+          </div>
+        </>
+      )}
     </div>
   )
 }

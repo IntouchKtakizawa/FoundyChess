@@ -24,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, Outlet, useLocation } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAccount } from '@/contexts/AccountContext'
+import { preloadPage } from '@/pageModules'
 import { cx } from '@/utils'
 import { LogoMark, Wordmark } from './Logo'
 
@@ -126,12 +127,14 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
     <Link
       to={item.to}
       onClick={onNavigate}
+      onPointerEnter={() => preloadPage(item.to)}
+      onFocus={() => preloadPage(item.to)}
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       aria-current={current ? 'page' : undefined}
       className={cx('rail-link', collapsed && 'rail-icon')}
     >
-      <item.icon size={18} strokeWidth={1.8} aria-hidden />
+      <item.icon size={16} strokeWidth={1.9} aria-hidden />
       {!collapsed && <span>{item.label}</span>}
     </Link>
   )
@@ -323,7 +326,7 @@ export function AppShell() {
       <aside
         className={cx(
           'rail sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar lg:flex',
-          collapsed ? 'w-16' : 'w-60',
+          collapsed ? 'w-14' : 'w-52',
         )}
       >
         <div className={cx('rail-brand flex items-center justify-between', collapsed && 'flex-col')}>
@@ -365,7 +368,7 @@ export function AppShell() {
             <Settings size={19} aria-hidden />
           </Link>
         </header>
-        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-8 lg:pb-12" key={pathname}>
+        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-6 lg:pt-5 lg:pb-10" key={pathname}>
           <ErrorBoundary key={pathname}>
             <Outlet />
           </ErrorBoundary>
