@@ -164,27 +164,37 @@ function bucketStart(at: number, unit: BucketUnit, step = 0): number {
 /**
  * Errors of the user over time: all errors of a stretch over all reviewed moves of that stretch, not
  * a mean of game rates. Stretches without games stay in the list, so the axis is true to time.
- * Undated games are left out. The unit is chosen to give a readable number of stretches.
+ * Undated games are left out. The unit follows the span, and grows when most stretches would have too
+ * few moves for a rate.
  */
 export function errorsOverTime(games: readonly StoredGame[], reviews: Map<string, StoredReview>): { unit: BucketUnit; buckets: ErrorBucket[]; undated: number } {
   const reviewed = games.filter((game) => ownMoves(reviews.get(game.id), game.userSide).length > 0)
   const dated = reviewed.filter((game) => game.playedAt !== 0 && Number.isFinite(game.playedAt)).sort((a, b) => a.playedAt - b.playedAt)
   const undated = reviewed.length - dated.length
   if (!dated.length) return { unit: 'month', buckets: [], undated }
+  const days = (dated.at(-1)!.playedAt - dated[0]!.playedAt) / 86_400_000
+  const units: BucketUnit[] = days <= 100 ? ['week', 'month'] : days <= 750 ? ['month', 'quarter'] : ['quarter']
+  const readable = (buckets: ErrorBucket[]) => {
+    const used = buckets.filter((bucket) => bucket.games > 0)
+    return used.filter((bucket) => bucket.moves >= CONSISTENCY_MINIMUM.bucketMoves).length * 2 >= used.length
+  }
+  const options = units.map((unit) => ({ unit, buckets: fillBuckets(dated, reviews, unit), undated }))
+  return options.find((option) => readable(option.buckets)) ?? options[0]!
+}
+
+/** One bucket per stretch from the first game to the last. */
+function fillBuckets(dated: readonly StoredGame[], reviews: Map<string, StoredReview>, unit: BucketUnit): ErrorBucket[] {
   const first = dated[0]!.playedAt
   const last = dated.at(-1)!.playedAt
-  const days = (last - first) / 86_400_000
-  const unit: BucketUnit = days <= 100 ? 'week' : days <= 750 ? 'month' : 'quarter'
   const buckets = new Map<number, ErrorBucket>()
   const end = bucketStart(last, unit)
   // A library with one stray game from long ago would need hundreds of empty bars, so then only stretches in use are kept.
-  const sparse = days > 3650
-  if (!sparse) for (let step = 0, start = bucketStart(first, unit); start <= end; start = bucketStart(first, unit, (step += 1))) buckets.set(start, { start, ...none() })
+  if (last - first <= 3650 * 86_400_000) for (let step = 0, start = bucketStart(first, unit); start <= end; start = bucketStart(first, unit, (step += 1))) buckets.set(start, { start, ...none() })
   for (const game of dated) {
     const start = bucketStart(game.playedAt, unit)
     const bucket = buckets.get(start) ?? { start, ...none() }
     addErrors(bucket, game, reviews.get(game.id))
     buckets.set(start, bucket)
   }
-  return { unit, buckets: [...buckets.values()], undated }
+  return [...buckets.values()]
 }

@@ -29,7 +29,7 @@ export function Heatmap({ weeks, period = `in the last ${weeks.length} weeks` }:
         </div>
         <div className="grid min-w-0 flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
           {weeks.map((week, w) => (
-            <div key={week[0]!.key} className="grid grid-rows-[1rem_repeat(7,1fr)] gap-1">
+            <div key={week[0]!.key} className="grid min-w-0 grid-cols-1 grid-rows-[1rem_repeat(7,1fr)] gap-1">
               <span className="overflow-visible text-[0.6875rem] leading-4 whitespace-nowrap text-faint">{monthAt[w]}</span>
               {week.map((day) => {
                 const l = level(day.games)
@@ -37,7 +37,7 @@ export function Heatmap({ weeks, period = `in the last ${weeks.length} weeks` }:
                   <span
                     key={day.key}
                     title={`${formatDate(day.date)}: ${plural(day.games, 'game')}`}
-                    className={cx('aspect-square rounded-[3px]', l === 0 && 'bg-well')}
+                    className={cx('aspect-square w-full self-center rounded-[3px]', l === 0 && 'bg-well')}
                     style={l ? { background: `color-mix(in oklab, var(--accent) ${LEVELS[l]}%, var(--well))` } : undefined}
                   />
                 )

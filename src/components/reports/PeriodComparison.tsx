@@ -61,7 +61,7 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
     { label: 'Score', key: 'score', good: 'up', show: percent, delta: (value) => `${signed(value * 100, 1)} pts`, unit: 'finished' },
     { label: 'Accuracy', key: 'accuracy', good: 'up', show: (value) => value.toFixed(1), delta: (value) => signed(value, 1), unit: 'reviewed' },
     { label: 'Errors per 100 moves', key: 'errors', good: 'down', show: (value) => value.toFixed(1), delta: (value) => signed(value, 1), unit: 'moves' },
-    { label: 'Opponent minus you, rating', key: 'gap', show: (value) => signed(value), delta: (value) => signed(value), unit: 'games' },
+    { label: 'Rating, opponent minus you', key: 'gap', show: (value) => signed(value), delta: (value) => signed(value), unit: 'games' },
   ]
   // An average of opponents' ratings means something only inside one pool, and the same pool both times.
   const pool = current.opponent && previous.opponent && current.opponent.pool === previous.opponent.pool ? current.opponent.pool.split('|') : null
@@ -71,16 +71,10 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
       <TableBox label="This period against the one before">
         <thead>
           <tr>
-            <th className="align-bottom">Measure</th>
-            <th>
-              Before
-              <span className="block font-normal">
-                {formatDate(before.from)} to {formatDate(before.to)}
-              </span>
-            </th>
-            <th className="align-bottom">This period</th>
-            <th className="align-bottom">Change</th>
-            <th className="align-bottom">Reading</th>
+            <th>Measure</th>
+            <th>Before</th>
+            <th>This period</th>
+            <th>Change</th>
           </tr>
         </thead>
         <tbody>
@@ -89,7 +83,6 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
             <td>{previous.games}</td>
             <td>{current.games}</td>
             <td>{signed(current.games - previous.games)}</td>
-            <td />
           </tr>
           {lines.map((line) => {
             const { change, verdict } = compareMeasures(current[line.key], previous[line.key], line.good)
@@ -98,8 +91,10 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
                 <td>{line.label}</td>
                 <Cell measure={previous[line.key]} show={line.show} unit={line.unit} />
                 <Cell measure={current[line.key]} show={line.show} unit={line.unit} />
-                <td>{change === null || verdict === 'few' ? '–' : line.delta(change)}</td>
-                <td className={cx(VERDICTS[verdict].tone)}>{VERDICTS[verdict].text}</td>
+                <td>
+                  {change === null || verdict === 'few' ? '–' : line.delta(change)}
+                  <span className={cx('block text-[0.75rem]', VERDICTS[verdict].tone)}>{VERDICTS[verdict].text}</span>
+                </td>
               </tr>
             )
           })}
@@ -111,12 +106,13 @@ export function PeriodComparison({ games, data, filter, now, onFilter }: { games
               <td>{Math.round(previous.opponent!.value)}</td>
               <td>{Math.round(current.opponent!.value)}</td>
               <td>{signed(current.opponent!.value - previous.opponent!.value)}</td>
-              <td />
             </tr>
           )}
         </tbody>
       </TableBox>
-      {filter.period === 0 && <p className="mt-2 text-[0.8125rem] text-muted">All time has no earlier period. Choose another period above to compare that one.</p>}
+      <p className="mt-2 text-[0.8125rem] text-muted">
+        Before: {formatDate(before.from)} to {formatDate(before.to)}.{filter.period === 0 && ' All time has no earlier period, so choose another period above to compare that one.'}
+      </p>
       <Method>
         <p>
           Both periods use the same filters and have the same length. A value needs at least {PROGRESS_MINIMUM.games} finished games for the score, {PROGRESS_MINIMUM.reviews} reviewed games for accuracy, and {PROGRESS_MINIMUM.moves} of your reviewed moves

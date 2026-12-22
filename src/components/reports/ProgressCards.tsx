@@ -95,7 +95,9 @@ export function RatingPools({ histories }: { histories: RatingHistory[] }) {
         <thead>
           <tr>
             {['Pool', 'Games', 'First', 'Latest', 'Change', 'Peak', 'Low'].map((title) => (
-              <th key={title}>{title}</th>
+              <th key={title} className={title === 'First' || title === 'Low' ? 'max-sm:hidden' : undefined}>
+                {title}
+              </th>
             ))}
           </tr>
         </thead>
@@ -106,11 +108,11 @@ export function RatingPools({ histories }: { histories: RatingHistory[] }) {
               <tr key={poolKey(row)}>
                 <td>{poolName(row)}</td>
                 <td>{summary.games}</td>
-                <td>{summary.first}</td>
+                <td className="max-sm:hidden">{summary.first}</td>
                 <td>{summary.latest}</td>
                 <td className={toneOf(summary.change)}>{signed(summary.change)}</td>
                 <td>{summary.high.rating}</td>
-                <td>{summary.low.rating}</td>
+                <td className="max-sm:hidden">{summary.low.rating}</td>
               </tr>
             )
           })}

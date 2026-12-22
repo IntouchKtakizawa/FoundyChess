@@ -204,6 +204,13 @@ describe('errors over time', () => {
     expect(unit).toBe('week')
     expect(buckets.map((bucket) => new Date(bucket.start).getDay())).toEqual([1, 1, 1, 1])
   })
+  it('moves from weeks to months when most weeks are too thin for a rate', () => {
+    const games = [2, 9, 16, 23].map((day) => storedGame({ id: `m${day}`, playedAt: on(3, day) }))
+    const moves = Array<MoveClass>(40).fill('good')
+    const { unit, buckets } = errorsOverTime(games, reviewByGame(games.map((game) => review(game.id, 80, moves))))
+    expect(unit).toBe('month')
+    expect(buckets.map((bucket) => bucket.moves)).toEqual([160])
+  })
   it('is empty without reviews', () => {
     expect(errorsOverTime([storedGame()], new Map()).buckets).toEqual([])
   })
