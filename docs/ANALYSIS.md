@@ -110,6 +110,7 @@ With a time limit per position, a search can end before depth 8. The move is the
 
 - Only one review runs at a time. One started by hand goes first. The queue keeps what it has evaluated and goes on afterwards.
 - Each review is saved as soon as it is finished. Closing the page loses the game in work and no more.
+- A game whose moves are edited meanwhile is reviewed again from the start, and saving other moves on the board removes the review of the old ones.
 - Left out are games without a result, games without moves, and games that have a review of the same or greater depth made with the current method. A review made with an older method is renewed, but never by a less deep one.
 - A game that fails is noted with the reason, and the queue goes on. After three engine failures in a row it pauses.
 - The time left is the time per position measured in this run, multiplied by the positions left. Pauses and waiting are not counted, and nothing is stated before 20 positions have been timed.
@@ -125,7 +126,7 @@ With a time limit per position, a search can end before depth 8. The move is the
 | Measure | How it is worked out | Needs |
 | --- | --- | --- |
 | Accuracy | Section 5, over all moves of a side. | One choice |
-| Phase accuracy | The same weighted mean, over the moves of one phase. **Endgame**: neither side has more than 13 points of pieces besides king and pawns. **Opening**: otherwise the first 12 moves of each side (24 half-moves, counted from the game’s real move number, so a set-up position at move 30 is never an opening). **Middlegame**: the rest. Reports uses the same split, counting from the first reviewed move. | 3 choices in the phase |
+| Phase accuracy | The same weighted mean, over the moves of one phase. **Endgame**: neither side has more than 13 points of pieces besides king and pawns. **Opening**: otherwise the first 12 moves of each side (24 half-moves, counted from the game’s real move number, so a set-up position at move 30 is never an opening). **Middlegame**: the rest. Reports and Training use the same split. | 3 choices in the phase |
 | Consistency | `100 − standard deviation` of the accuracy of each choice, unweighted, rounded, within 0 to 100. It says how even the play was, not how good: steadily poor play also scores high. | 8 choices |
 | Class distribution | Number of moves in each class per side. | |
 | Critical moments | Up to six moves, in game order: inaccuracies and worse by their loss, brilliant and great moves by `0.6 × gap + 0.05`, keeping those of 0.08 or more. Stored with the review. | |
@@ -147,7 +148,28 @@ Up to three items per side, only for the side you played when the game says whic
 
 If nothing applies, the report says that nothing points to a particular weakness.
 
-## 9. On the board
+## 9. Statistics over many games
+
+Only games in which your side is known are counted. Below its minimum a figure is a dash.
+
+| Figure | How it is worked out | Needs |
+| --- | --- | --- |
+| Score | (wins + half the draws) / finished games. | 5 games in a group |
+| Accuracy | Mean of the game accuracies of section 5. | 3 reviewed games in a group |
+| Errors per 100 moves | Inaccuracies, mistakes, missed opportunities and blunders over all your reviewed moves. "Serious" leaves out inaccuracies. | 60 moves in a phase |
+| Best or better | Brilliant, great and best moves over all moves that are not book. | |
+| Change between two periods | Score, accuracy and errors against the period of equal length before. Called better or worse only beyond the 5% point of Welch's t-test, with whole games as the units. Otherwise "within chance". | 10 finished or 5 reviewed games in both |
+| Expected score against an opponent | The Elo formula, `1 / (1 + 10^((theirs − yours) / 400))`, from the ratings stored in the same game. | Both ratings |
+| Ratings | As the site wrote them into each game. Sites and time controls are never averaged together. | |
+| Won positions | Games in which you reached an expected score of 0.80 after move 10, and how they ended. | 5 games for a rate |
+| Time per move | From the clock comments of the PGN, with increments and added stages. The first move, and moves whose time the clocks leave open, are skipped. Seconds are never mixed across time controls. | 5 games |
+| Time trouble | Less than a tenth of your starting time left, or lost on time. After a berserk the starting time is the halved one. | |
+
+### The training plan
+
+Each finding is ranked by the expected score its moves gave away per reviewed game. For a weak phase and for time trouble only the part above your own rate elsewhere counts. Findings about mostly the same moves are listed once. Findings without such an estimate (puzzle themes, opening lines due, endgame lessons) come after. It needs 5 reviewed games, and the page lists the other minimums under "How the plan is worked out". An estimate says what the engine saw, not what training will win.
+
+## 10. On the board
 
 The live best move is an arrow in the board's own colour. With the engine off, a reviewed move that lost more than 0.05 shows the better move as a green arrow. The "show best move" setting turns both off. Captured pieces are read from the moves played, so a set-up position starts with none and a promotion is not counted as a capture. The `+n` beside them is the material lead on the board, with the usual piece values.
 
@@ -158,6 +180,7 @@ The live best move is an arrow in the board's own colour. With the engine off, a
 - Threefold repetition and the fifty-move rule count as a draw only when the game ended there. If the players went on, the position is searched like any other.
 - A class is an estimate from one engine at one depth. "Hard to find" is measured by how late the engine settled on a move, which is not the same as hard for a person.
 - The same move can get another class in a quick review than in live analysis, because the depths differ.
+- When a pawn captures on the last rank, the exchange count leaves out the gain from promoting.
 - Material is counted with the usual piece values. A sacrifice that pays off only in the long run may be rated as an ordinary best move.
 
 ## Reviews made with method 1
@@ -180,4 +203,4 @@ The class rules were changed after real positions, searched by Stockfish 19 lite
 
 The size of a loss, the accuracy and the other classes work as in version 2. Their numbers can still differ a little, because the searches differ.
 
-Statistics use stored reviews of every version side by side. Reviews made with version 1 or 2 are shown as they were stored until the game is reviewed again.
+Statistics use stored reviews of every version side by side. Version 1 is counted with its flags turned into classes, as described above. Where two periods are compared and their reviews differ in depth or version, the page says so.

@@ -1,40 +1,30 @@
-# Test report
+# Test report: 0.2.0
 
-Run on 22 December 2026, branch `feat/production-overhaul`, macOS, headless Chromium only.
+Run on 22 December 2026, branch `feat/analytics-platform`, macOS, headless Chrome only.
 
-## Results
+| Check | Result |
+| --- | --- |
+| `npm run build`, `npm run lint` | pass |
+| Vitest, unit and integration (some with the real Stockfish) | 617 passed, 48 files |
+| Playwright, desktop and Pixel 7 | 137 of 138 passed. `classification.spec.ts` missed a two-second animation once on a heavily loaded machine; the file then passed five times in a row |
+| `npm run check:secrets` | clean |
+| `npm audit` | 0 vulnerabilities |
 
-| Check | Before (`main` 217f923) | After |
-| --- | --- | --- |
-| `npm run build` | pass | pass |
-| `npm run typecheck`, `npm run lint` | pass | pass |
-| `npm test` (Vitest) | 237 passed | 311 passed, 26 files |
-| `npm run test:e2e` (Playwright, desktop and Pixel 7) | 54 passed | 124 passed |
-| `npm run check:secrets` | not run | clean |
-| `npm audit` | not run | 0 vulnerabilities |
+## What is covered
 
-## What the browser tests cover
+- **Rules**: castling, en passant, promotion, mate, stalemate, repetition, set-up positions, PGN and FEN both ways.
+- **Engine**: the same review with one and with three real engines; an engine that fails, goes silent or is cancelled; the background queue through pause, page change, deleted games and edited moves.
+- **Classification**: real positions searched by Stockfish 19 lite, with the class each must and must not get.
+- **Statistics**: hand-counted examples for each figure, minimum samples, undated games, unknown sides, White and Black, clocks with increments, stages and berserk.
+- **Layout**: no sideways scrolling from 320 to 1920 px, axe WCAG A and AA checks, keyboard use, reduced motion.
+- **By eye**: home, library, analysis, reports, training, openings, puzzles and play, dark at 1440, 820 and 390 px and partly in light, with 72 games played by the engine for this purpose.
 
-Legal moves, castling, en passant, promotion and underpromotion, checkmate, stalemate, flip and drag
-orientation, keyboard play, square marks, FEN and PGN import and export, live analysis and move
-classification, piece and board preview with persistence, settings migration, reduced motion,
-Lichess search (mocked success, not found, rate limit, empty, paging), axe WCAG A/AA checks, and no
-horizontal overflow at 320, 375, 390, 430, 768, 1024, 1440 and 1920 px.
-
-## Visual review
-
-Every route was captured at those eight widths in dark and light, plus pages with imported and
-reviewed games. Problems found this way and fixed: coordinates over pieces, clipped welcome
-buttons, a cramped board at 1024 px, a wide gap at 1920 px, a rating line mixing sites.
+Two independent code reviews reported 25 findings. They were corrected, with tests for the main ones. A search for another player still becomes the account that "Get new games" uses; the button now names it.
 
 ## Not tested
 
-- Safari, Firefox, real phones and tablets, safe-area insets, audible sound.
-- Live Chess.com import (it blocks headless browsers).
-- Live Lichess rate limiting, `since` filtering and OAuth sign-in. Anonymous profile and game search,
-  unknown user and paging were checked against the live API with `curl`.
+- Safari, Firefox, real phones and tablets, audible sound, animation smoothness on weak devices.
+- Live Lichess sign-in and "Get new games", and live Chess.com import. These run against recorded and made-up replies. An anonymous Lichess game list answered 404 once during development.
+- Whether strong players agree with the brilliant and great classes.
+- How much faster reviews are with several engines: the machine was too busy for a fair measurement, so no figure is given.
 - `npm run test:rules` (Firestore rules are unchanged).
-
-## Note
-
-`npm run test:e2e` fails to start if another `vite preview` of this project is already running.

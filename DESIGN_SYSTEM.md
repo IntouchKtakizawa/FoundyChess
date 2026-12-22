@@ -9,7 +9,9 @@ file current when a token or a primitive changes.
 2. Orange marks the primary action and the current item. It is not a background colour.
 3. Depth is used only where it means something: menus, dialogs, the board.
 4. Nothing invented: a value that cannot be computed shows a dash or says why.
-5. Motion is short, uses transform and opacity, never delays input, and stops under
+5. Tables and hairlines before cards. A card holds one question, and never another card.
+6. Every figure names its sample. Below the minimum it is a dash, and a change within chance has no colour.
+7. Motion is short, uses transform and opacity, never delays input, and stops under
    `prefers-reduced-motion` or the Reduced motion setting.
 
 ## Tokens
@@ -38,8 +40,8 @@ least 44 px on coarse pointers (`pointer-coarse:min-h-11`).
 
 ## Primitives (`src/components/ui`)
 
-`Button`, `IconButton`, `Segmented`, `Tabs`, `Select`, `Switch`, `PageHeader`, `Hero`, `Section`,
-`Card`, `Stat`, `Badge`, `Tip`, `IconTile`, `Ring`, `Sparkline`, `ProgressBar`, `OutcomeBar`,
+`Button`, `IconButton`, `Segmented`, `Tabs`, `Select`, `Switch`, `PageHeader`, `Section`,
+`Card`, `Stat`, `Badge`, `IconTile`, `ProgressBar`, `OutcomeBar`,
 `ResultStrip`, `EmptyState`, `Skeleton`, `Loading`, `Notice`, `Modal`, `ConfirmModal`.
 
 ## Board
