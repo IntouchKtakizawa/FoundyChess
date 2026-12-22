@@ -37,12 +37,12 @@ export function EvalBar({ score, pending = false, orientation, vertical = true, 
       aria-label={score ? `${pending ? 'Previous evaluation' : 'Evaluation'} ${label}. ${describeScore(score)}.` : pending ? 'Analyzing this position' : 'No evaluation yet'}
       data-testid="eval-bar"
       data-pending={pending || undefined}
-      className={cx('relative flex shrink-0 overflow-hidden rounded-xl border border-line-strong shadow-[inset_0_2px_6px_rgb(0_0_0/0.45),0_1px_0_rgb(255_255_255/0.05)]', track, className)}
-      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--eval-black) 88%, black), var(--eval-black))' }}
+      className={cx('relative flex shrink-0 overflow-hidden rounded-md border border-line-strong', track, className)}
+      style={{ background: 'var(--eval-black)' }}
     >
       <div
         className={cx('absolute inset-0 transition-transform duration-500 ease-out', vertical ? (whiteFirst ? 'origin-top' : 'origin-bottom') : whiteFirst ? 'origin-left' : 'origin-right')}
-        style={{ background: 'linear-gradient(90deg, var(--eval-white), color-mix(in srgb, var(--eval-white) 86%, #b89a78))', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
+        style={{ background: 'var(--eval-white)', transform: `${vertical ? 'scaleY' : 'scaleX'}(${white / 100})` }}
       />
       {[25, 75].map((at) => (
         <span key={at} aria-hidden className={cx('absolute bg-[#8b93a1]/55', vertical ? 'right-0 h-px w-2' : 'bottom-0 h-2 w-px')} style={vertical ? { top: `${at}%` } : { left: `${at}%` }} />

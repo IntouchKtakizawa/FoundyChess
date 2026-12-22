@@ -34,8 +34,7 @@ export function ReportHero({ data }: { data: Data }) {
       `Mean of ${plural(data.trend.length, 'reviewed game')}, out of 100`
     )
   return (
-    <section aria-label="Summary" className="panel-hero p-5 sm:p-7">
-      <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
+    <section aria-label="Summary" className="panel p-4 sm:p-5">
       <div className="relative grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
           <p className="eyebrow text-accent-text">Your record</p>
@@ -46,10 +45,10 @@ export function ReportHero({ data }: { data: Data }) {
             <>
               <div className="mt-4 flex flex-wrap items-end gap-x-9 gap-y-4">
                 <div aria-hidden>
-                  <p className="stat-num heat-text text-[4rem] sm:text-[5rem]">{percent(overall.score)}</p>
+                  <p className="stat-num heat-text text-4xl sm:text-5xl">{percent(overall.score)}</p>
                   <p className="eyebrow mt-2">Score</p>
                 </div>
-                <dl className="flex gap-6 pb-1 sm:gap-8">
+                <dl className="flex flex-wrap gap-5 pb-1 sm:gap-8">
                   {(
                     [
                       ['Won', overall.win, 'text-pos'],
@@ -59,7 +58,7 @@ export function ReportHero({ data }: { data: Data }) {
                   ).map(([label, value, tone]) => (
                     <div key={label}>
                       <dt className="eyebrow">{label}</dt>
-                      <dd className={cx('stat-num mt-1.5 text-[2.25rem] sm:text-[2.75rem]', tone)}>{value}</dd>
+                      <dd className={cx('stat-num mt-1.5 text-2xl sm:text-3xl', tone)}>{value}</dd>
                     </div>
                   ))}
                 </dl>

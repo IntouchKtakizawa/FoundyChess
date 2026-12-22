@@ -53,19 +53,26 @@ export default function SettingsPage() {
   }
   return (
     <>
-      <PageHeader title="Settings" intro="Changes are saved at once." eyebrow="Make it yours" icon={SlidersHorizontal} hue="play" />
-      <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <PageHeader title="Settings" intro="Preferences save automatically on this device." icon={SlidersHorizontal} hue="play" />
+      <div className="ui-settings grid items-start gap-x-7 gap-y-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
         <SideIndex sections={SECTIONS} />
+        <nav aria-label="Jump to settings" className="flex flex-wrap gap-2 lg:hidden">
+          {SECTIONS.map(({ id, title }) => (
+            <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center border bg-surface px-3 text-sm font-medium hover:border-line-strong">
+              {title}
+            </a>
+          ))}
+        </nav>
         <div className="min-w-0 max-w-4xl space-y-9">
           <SettingsSection def={APPEARANCE}>
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(13rem,32%)]">
               <div className="panel space-y-6 p-4 sm:p-5">
                 <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
                 <BoardPicker value={settings.board} onChange={(board) => update({ board })} />
                 <PiecePicker value={settings.pieces} board={settings.board} onChange={(pieces) => update({ pieces })} />
               </div>
-              <div className="panel self-start p-3 xl:sticky xl:top-7">
-                <p className="eyebrow mb-2 px-1">Preview</p>
+              <div className="self-start xl:sticky xl:top-7">
+                <p className="eyebrow mx-auto mb-2 max-w-80">Live preview</p>
                 <div className="mx-auto max-w-80">
                   <ChessBoard fen={PREVIEW} lastMove={{ from: 'f8', to: 'c5' }} label="Preview board" />
                 </div>
@@ -131,7 +138,7 @@ export default function SettingsPage() {
                 <input ref={file} type="file" accept="application/json,.json" aria-label="Backup file" className="sr-only" tabIndex={-1} onChange={(event) => void restore(event.currentTarget)} />
               </div>
             </div>
-            <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neg/35 p-4">
               <p className="max-w-md text-sm text-muted">Reset returns every setting on this page to its default. Games and progress stay.</p>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={reset}>Reset settings</Button>

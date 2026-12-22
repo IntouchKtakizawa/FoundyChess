@@ -351,8 +351,8 @@ export default function AnalysisPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
-        <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-16rem)]">
+      <div className="game-workspace">
+        <div className="game-board mx-auto w-full min-w-0">
           {strip(orientation === 'w' ? 'b' : 'w')}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch sm:gap-3">
             <EvalBar {...analysis.bar} orientation="w" vertical={false} className="sm:hidden" />
@@ -370,7 +370,7 @@ export default function AnalysisPage() {
             </div>
           </div>
           {strip(orientation)}
-          <BoardControls game={game} onFlip={flip}>
+          <BoardControls shortcuts game={game} onFlip={flip}>
             <IconButton label="Copy PGN" icon={Copy} onClick={() => void copy(toPgn(game.tree), 'PGN')} />
             <IconButton label="Clear board" icon={Trash2} onClick={reset} />
           </BoardControls>
@@ -382,7 +382,7 @@ export default function AnalysisPage() {
           </div>
         </div>
 
-        <div className="panel flex min-h-96 min-w-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)]">
+        <div className="analysis-console panel flex min-h-96 min-w-0 flex-col">
           <EnginePanel
             fen={game.node.fen}
             enabled={engineOn}
@@ -392,7 +392,7 @@ export default function AnalysisPage() {
             onPlay={game.play}
             blocked={ended && status.over ? ENDING_TEXT[status.reason] : reviewing ? 'Busy with the review' : null}
           />
-          <div role="tablist" aria-label="Analysis views" className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-line p-1.5">
+          <div role="tablist" aria-label="Analysis views" className="analysis-tabs grid shrink-0 grid-cols-2 border-b border-line">
             {(['moves', 'review'] as const).map((value) => (
               <button
                 key={value}
@@ -403,15 +403,16 @@ export default function AnalysisPage() {
                 aria-controls="analysis-panel"
                 tabIndex={tab === value ? 0 : -1}
                 onKeyDown={(event) => {
-                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-                  const other = value === 'moves' ? 'review' : 'moves'
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+                  event.preventDefault()
+                  const other = event.key === 'Home' ? 'moves' : event.key === 'End' ? 'review' : value === 'moves' ? 'review' : 'moves'
                   setTab(other)
                   document.getElementById(`tab-${other}`)?.focus()
                 }}
                 onClick={() => setTab(value)}
                 className={cx(
-                  'flex h-10 items-center justify-center gap-2 rounded-xl text-sm transition-colors',
-                  tab === value ? 'bg-raised font-semibold shadow-[inset_0_-3px_0_var(--accent),0_1px_0_rgb(0_0_0/0.3)]' : 'text-muted hover:bg-raised/60 hover:text-text',
+                  'flex h-11 items-center justify-center gap-2 text-sm transition-colors',
+                  tab === value ? 'font-semibold text-accent-text' : 'text-muted hover:bg-raised/60 hover:text-text',
                 )}
               >
                 {value === 'moves' ? <ListOrdered size={16} aria-hidden /> : <ScanSearch size={16} aria-hidden />}
@@ -419,7 +420,7 @@ export default function AnalysisPage() {
               </button>
             ))}
           </div>
-          <div id="analysis-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex max-h-[34rem] min-h-0 flex-1 flex-col lg:max-h-none">
+          <div id="analysis-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex max-h-[34rem] min-h-52 flex-1 flex-col lg:max-h-none">
             {tab === 'moves' ? (
               <>
                 {openingName && (

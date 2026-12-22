@@ -88,7 +88,7 @@ export default function ProfilePage() {
           <div className="panel flex gap-3 p-4 text-sm text-muted" data-testid="not-configured">
             <IconTile icon={CloudOff} hue="neutral" size="md" />
             <p className="max-w-prose">
-              Accounts are not available on this site yet, because it has no Firebase project connected. Every feature works in guest mode. Use the backup in{' '}
+              Cloud sync is unavailable on this site. To move your games and progress, use the backup in{' '}
               <Link to="/settings#data" className="text-accent-text underline underline-offset-4">
                 Settings
               </Link>{' '}
@@ -102,12 +102,12 @@ export default function ProfilePage() {
 
         <section aria-labelledby="saved-here">
           <h2 id="saved-here" className="eyebrow mb-3">Saved here</h2>
-          <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul className="profile-counts stagger grid grid-cols-2 divide-x sm:grid-cols-4">
             {tiles.map((tile) => (
               <li key={tile.label}>
-                <Link to={tile.to} className="panel flex h-full flex-col gap-3 p-4 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/60">
+                <Link to={tile.to} className="flex h-full flex-col gap-2 p-4 transition-colors sm:p-5">
                   <IconTile icon={tile.icon} hue={tile.hue} size="md" />
-                  <span className="stat-num block text-[2.25rem] leading-none">{tile.list?.length ?? '–'}</span>
+                  <span className="stat-num block text-[1.875rem] leading-none">{tile.list?.length ?? '–'}</span>
                   <span className="text-[0.8125rem] text-muted">{tile.label}</span>
                 </Link>
               </li>

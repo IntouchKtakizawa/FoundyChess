@@ -1,0 +1,102 @@
+/* Play, analysis and training share one board and instrument column. */
+.game-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  max-width: 38rem;
+  margin-inline: auto;
+}
+.board-dock {
+  container: controls / inline-size;
+}
+.board-frame {
+  position: relative;
+  width: 100%;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--well);
+  box-shadow: var(--card-shadow);
+  user-select: none;
+}
+.board-controls {
+  display: flex;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 2px;
+  background: var(--surface);
+}
+.board-controls > div {
+  display: flex;
+  justify-content: space-around;
+}
+.board-controls > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.board-controls button {
+  width: clamp(2rem, 10.8cqw, 2.75rem);
+  height: 2.75rem;
+}
+.board-controls button[aria-label='Clear board']:hover {
+  color: var(--neg);
+}
+@container controls (width < 21rem) {
+  .board-controls { flex-direction: column; }
+  .board-controls > div + div { border: 0; border-top: 1px solid var(--line); }
+  .board-controls button { flex: 1; }
+}
+.analysis-console {
+  container-type: inline-size;
+  overflow: auto;
+}
+.analysis-tabs {
+  position: relative;
+}
+.analysis-tabs::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 50%;
+  height: 2px;
+  background: var(--accent);
+}
+.analysis-tabs:has(:last-child[aria-selected='true'])::after {
+  transform: translateX(100%);
+}
+.analysis-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.analysis-console kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  font-family: var(--font-mono);
+}
+.engine-preferences input { min-width: 0; }
+@container (width < 22rem) {
+  .engine-preferences > div { grid-template-columns: 1fr; gap: .25rem; }
+  .engine-preferences > label { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .analysis-tabs::after { transition: transform var(--duration-fast) var(--ease-out); }
+  .engine-preferences { animation: rise var(--duration-fast) var(--ease-out); }
+}
+@media (min-width: 64rem) {
+  .game-workspace {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) clamp(21rem, 36%, 27rem);
+    gap: clamp(1rem, 2vw, 2rem);
+  }
+  .game-board { max-width: max(23rem, 100dvh - 15rem); }
+  .analysis-console {
+    position: sticky;
+    top: 1rem;
+    height: max(28rem, 100dvh - 7rem);
+  }
+}

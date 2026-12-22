@@ -127,7 +127,7 @@ export function WeekCard({ practice, sessions }: { practice: Map<string, number>
   const active = days.filter((day) => day.done).length
   const streak = practiceStreak(practice)
   return (
-    <Card title="This week" eyebrow="Practice" action={<span className="flex items-center gap-1.5 text-[0.8125rem] text-muted"><CalendarDays size={14} aria-hidden />{active} of 7 days</span>} className="md:col-span-2 lg:col-span-1">
+    <Card title="This week" eyebrow="Practice" action={<span className="flex items-center gap-1.5 text-[0.8125rem] text-muted"><CalendarDays size={14} aria-hidden />{active} of 7 days</span>} className="md:col-span-2 xl:col-span-1">
       <div className="flex items-center gap-3">
         <span aria-hidden className={cx('flex size-12 shrink-0 items-center justify-center rounded-2xl', streak ? 'bg-accent-soft text-accent-text shadow-[inset_0_0_0_1px_rgb(255_140_50/0.35)]' : 'bg-raised text-faint')}>
           <Flame size={26} />

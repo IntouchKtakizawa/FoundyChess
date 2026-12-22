@@ -243,8 +243,8 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
           </Button>
         }
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
-        <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-15rem)]">
+      <div className="game-workspace">
+        <div className="game-board mx-auto w-full min-w-0">
           {row(opposite(orientation))}
           <ChessBoard
             fen={shownNode.fen}
@@ -256,7 +256,7 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
           {row(orientation)}
           <MoveInput onMove={play} disabled={Boolean(outcome) || computerToMove || !live} className="mt-2" />
         </div>
-        <div className="panel flex min-h-72 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-8rem)]">
+        <div className="panel flex min-w-0 min-h-72 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[max(28rem,100dvh-8rem)]">
           {outcome ? (
             <div className="border-b border-line bg-(image:--hero-bg) p-4" role="status" data-testid="game-over">
               <p className="eyebrow text-accent-text">Game over</p>

@@ -75,7 +75,7 @@ export default function OpeningsPage() {
         <OpeningSearch book={book} onPick={open} />
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,29rem)]">
-        <div className="mx-auto w-full min-w-0 lg:sticky lg:top-4 lg:max-w-[calc(100dvh-15rem)]">
+        <div className="mx-auto w-full min-w-0 lg:sticky lg:top-4 max-w-[38rem] lg:max-w-[max(22rem,100dvh-15rem)]">
           <OpeningHeader
             name={name}
             steps={game.path.slice(1).map((node) => ({ id: node.id, san: node.san }))}
@@ -91,7 +91,7 @@ export default function OpeningsPage() {
             lastMove={game.node.uci ? { from: game.node.uci.slice(0, 2), to: game.node.uci.slice(2, 4) } : null}
             label="Opening board"
           />
-          <BoardControls game={game} onFlip={flip} />
+          <BoardControls shortcuts game={game} onFlip={flip} />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <MoveInput onMove={game.play} />
             <Link to={`/analysis?fen=${encodeURIComponent(game.node.fen)}`} className={buttonClass('secondary', 'sm')}>
@@ -110,7 +110,7 @@ export default function OpeningsPage() {
               <ul className="panel scroll-thin max-h-60 overflow-y-auto" data-testid="continuations">
                 {continuations.map((move) => (
                   <li key={move.san} className="border-b border-line last:border-0">
-                    <button type="button" onClick={() => game.play(move.san)} className="grid min-h-10 w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-raised">
+                    <button type="button" onClick={() => game.play(move.san)} className="grid min-h-11 w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-raised">
                       <span className="font-mono font-semibold">{move.san}</span>
                       <span className="truncate text-muted">{move.opening?.name ?? ''}</span>
                       <span className="text-[0.75rem] text-faint">{plural(move.lines, 'line')}</span>

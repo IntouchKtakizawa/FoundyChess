@@ -12,11 +12,11 @@ export function SlimHeader({ title, subtitle, icon, hue, actions }: { title: str
     }
   }, [title])
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
       <div className="flex min-w-0 items-center gap-3.5">
-        <IconTile icon={icon} hue={hue} size="lg" solid className="hidden sm:flex" />
+        <IconTile icon={icon} hue={hue} size="md" className="hidden sm:flex" />
         <div className="min-w-0">
-          <h1 className="display text-[1.75rem] sm:text-[2rem]">{title}</h1>
+          <h1 className="display text-xl sm:text-2xl">{title}</h1>
           {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
         </div>
       </div>

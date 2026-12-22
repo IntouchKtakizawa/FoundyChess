@@ -1,12 +1,12 @@
-import { LoaderCircle, X, type LucideIcon } from 'lucide-react'
+import { CircleAlert, Info, LoaderCircle, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { cx } from '@/utils'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'tactile cta font-bold',
-  secondary: 'tactile border border-line-strong bg-[linear-gradient(180deg,var(--raised),color-mix(in_srgb,var(--raised)_82%,black))] font-medium hover:border-accent/60 hover:text-text',
+  primary: 'cta font-semibold',
+  secondary: 'border border-line-strong bg-raised font-medium hover:border-muted hover:text-text',
   ghost: 'text-muted hover:bg-raised hover:text-text font-medium',
   danger: 'border border-blunder/60 text-blunder hover:bg-blunder/10 font-medium',
 }
@@ -18,7 +18,7 @@ const SIZES: Record<Size, string> = {
 }
 
 export function buttonClass(variant: Variant = 'secondary', size: Size = 'md', extra?: string): string {
-  return cx('inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 whitespace-nowrap select-none', SIZES[size], VARIANTS[variant], extra)
+  return cx('ui-action inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 whitespace-nowrap select-none', SIZES[size], VARIANTS[variant], extra)
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -30,7 +30,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant, size, icon: Icon, busy, children, className, disabled, type = 'button', ...rest }: ButtonProps) {
   return (
-    <button type={type} className={buttonClass(variant, size, className)} disabled={disabled || busy} {...rest}>
+    <button aria-busy={busy} type={type} className={buttonClass(variant, size, className)} disabled={disabled || busy} {...rest}>
       {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : Icon && <Icon size={size === 'lg' ? 18 : 16} aria-hidden />}
       {children}
     </button>
@@ -51,7 +51,7 @@ export function IconButton({
       title={label}
       aria-pressed={active}
       className={cx(
-        'inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-35',
+        'ui-action inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-35',
         active ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-raised hover:text-text',
         className,
       )}
@@ -77,7 +77,7 @@ export function Segmented<T extends string | number>({
 }) {
   const name = useId()
   return (
-    <fieldset className={cx('flex rounded-md border border-line-strong bg-bg p-0.5', className)}>
+    <fieldset className={cx('ui-segments flex rounded-lg border border-line bg-well p-0.5', className)}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label
@@ -116,7 +116,7 @@ export function Switch({ label, hint, checked, onChange }: { label: string; hint
       <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span
         aria-hidden
-        className="relative h-6 w-10 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"
+        className="relative h-6 w-10 shrink-0 ui-switch rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-white peer-checked:after:bg-on-accent after:transition-transform peer-checked:after:translate-x-4"
       />
     </label>
   )
@@ -160,7 +160,7 @@ const BADGE: Record<BadgeTone, string> = {
 }
 export function Badge({ tone = 'neutral', icon: Icon, children, className }: { tone?: BadgeTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <span className={cx('inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-[0.6875rem] font-semibold tracking-wide whitespace-nowrap', BADGE[tone], className)}>
+    <span className={cx('inline-flex min-h-6 items-center gap-1 rounded-md border px-2 text-[0.75rem] font-semibold tracking-wide whitespace-nowrap', BADGE[tone], className)}>
       {Icon && <Icon size={12} aria-hidden />}
       {children}
     </span>
@@ -257,13 +257,13 @@ export function PageHeader({ title, intro, actions, eyebrow, icon, hue = 'play' 
     }
   }, [title])
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <header className="ui-header mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="flex max-w-2xl items-center gap-4">
         {icon && <IconTile icon={icon} hue={hue} size="lg" className="hidden sm:flex" />}
         <div>
           {eyebrow && <p className="eyebrow mb-1 text-accent-text">{eyebrow}</p>}
-          <h1 className="display text-[1.75rem] sm:text-[2.125rem]">{title}</h1>
-          {intro && <p className="mt-1.5 text-muted">{intro}</p>}
+          <h1 className="display text-[1.6rem] sm:text-[1.875rem]">{title}</h1>
+          {intro && <p className="mt-1.5 text-sm text-muted">{intro}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -288,7 +288,7 @@ export function Section({ title, action, children, className }: { title: string;
 
 export function EmptyState({ icon: Icon, title, children, action, art, className }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode; art?: ReactNode; className?: string }) {
   return (
-    <div className={cx('relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-[radial-gradient(60%_90%_at_50%_0%,rgb(255_140_50/0.07),transparent_70%)] px-5 py-9 text-center sm:py-11', className)}>
+    <div className={cx('relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface px-5 py-9 text-center sm:py-11', className)}>
       {art ? <div aria-hidden>{art}</div> : <IconTile icon={Icon} hue="neutral" size="lg" />}
       <div>
         <p className="display text-lg">{title}</p>
@@ -317,23 +317,26 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 export function Notice({ tone = 'info', children, action }: { tone?: 'info' | 'error'; children: ReactNode; action?: ReactNode }) {
   return (
     <div
-      role={tone === 'error' ? 'alert' : undefined}
+      role={tone === 'error' ? 'alert' : 'status'}
       className={cx(
         'flex flex-wrap items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm',
         tone === 'error' ? 'border-blunder/50 bg-blunder/8' : 'border-line bg-raised text-muted',
       )}
     >
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="flex min-w-0 flex-1 basis-48 gap-2">
+        {tone === 'error' ? <CircleAlert size={16} className="mt-0.5 shrink-0 text-blunder" aria-hidden /> : <Info size={16} className="mt-0.5 shrink-0" aria-hidden />}
+        <div className="min-w-0 wrap-anywhere">{children}</div>
+      </div>
       {action}
     </div>
   )
 }
 
 export function ProgressBar({ value, label }: { value: number; label: string }) {
-  const percent = Math.round(value * 100)
+  const percent = Math.round(Math.max(0, Math.min(1, value)) * 100)
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-well shadow-[inset_0_1px_3px_rgb(0_0_0/0.5)]">
-      <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent-deep),var(--accent),var(--accent-hover))] shadow-[0_0_10px_rgb(255_140_50/0.45)] transition-[width] duration-500" style={{ width: `${percent}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-well">
+      <div className="h-full origin-left rounded-full bg-accent transition-transform duration-200" style={{ transform: `scaleX(${percent / 100})` }} />
     </div>
   )
 }
@@ -354,20 +357,18 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
       aria-labelledby={id}
       onClose={onClose}
       onClick={(event) => event.target === ref.current && onClose()}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-line-strong bg-surface p-0 text-text shadow-(--shadow)"
+      className="ui-modal m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border border-line-strong bg-surface p-0 text-text shadow-(--shadow)"
     >
-      {open && (
-        <div className="p-5">
-          <div className="mb-3 flex items-start justify-between gap-4">
-            <h2 id={id} className="display text-lg">
-              {title}
-            </h2>
-            <IconButton label="Close" icon={X} onClick={onClose} className="-mt-2 -mr-2" />
-          </div>
-          {children}
-          {footer && <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div>}
+      <div className="p-5">
+        <div className="mb-3 flex items-start justify-between gap-4">
+          <h2 id={id} className="display text-lg">
+            {title}
+          </h2>
+          <IconButton label="Close" icon={X} onClick={onClose} className="-mt-2 -mr-2" />
         </div>
-      )}
+        {children}
+        {footer && <div className="-mx-5 -mb-5 mt-5 flex flex-wrap justify-end gap-2 border-t bg-bg px-5 py-3">{footer}</div>}
+      </div>
     </dialog>
   )
 }
@@ -475,7 +476,7 @@ export function Tabs<T extends string>({ label, value, options, onChange, classN
     document.getElementById(`${uid}-${next.value}`)?.focus()
   }
   return (
-    <div role="tablist" aria-label={label} className={cx('scroll-thin flex gap-1.5 overflow-x-auto pb-1', className)}>
+    <div role="tablist" aria-label={label} className={cx('ui-tabs scroll-thin flex gap-1.5 overflow-x-auto border-b', className)}>
       {options.map((option, index) => {
         const active = option.value === value
         return (
@@ -490,12 +491,14 @@ export function Tabs<T extends string>({ label, value, options, onChange, classN
             onKeyDown={(event) => {
               if (event.key === 'ArrowRight') move(index, 1)
               else if (event.key === 'ArrowLeft') move(index, -1)
+              else if (event.key === 'Home') move(index, -index)
+              else if (event.key === 'End') move(index, options.length - index - 1)
               else return
               event.preventDefault()
             }}
             className={cx(
-              'tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-sm',
-              active ? 'ring-accent bg-raised font-semibold text-text' : 'border-line bg-surface text-muted hover:text-text',
+              'relative inline-flex min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium',
+              active ? 'text-text' : 'text-muted hover:text-text',
             )}
           >
             {option.icon && <option.icon size={16} aria-hidden className={active ? 'text-accent-text' : undefined} />}

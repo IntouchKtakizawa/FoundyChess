@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useId,
   useEffect,
   useMemo,
   useRef,
@@ -27,7 +28,7 @@ import {
   Select,
   Skeleton,
 } from "@/components/ui";
-import { SourcePicker, StepHeading, type Tab } from "./SourcePicker";
+import { SourcePicker, SOURCES, StepHeading, type Tab } from "./SourcePicker";
 import { Avatar, PlatformBadge } from "@/components/ui/Avatar";
 import { BoardStrip } from "@/components/ui/ChessArt";
 import { opponentOf, userRating } from "@/features/games/view";
@@ -75,8 +76,9 @@ export function ImportPanel({
   onImported?: () => void;
 }) {
   const [params, setParams] = useSearchParams();
+  const panelId = useId();
   const [tab, setTab] = useState<Tab>(
-    (params.get("from") as Tab | null) ?? "lichess",
+    SOURCES.find((source) => source.value === params.get("from"))?.value ?? "lichess",
   );
   const [connected, setConnected] = useState(() => Boolean(lichessToken()));
   const [signInError, setSignInError] = useState<string | null>(null);
@@ -99,30 +101,32 @@ export function ImportPanel({
   return (
     <div data-testid="import-panel">
       <StepHeading step={1}>Where are your games?</StepHeading>
-      <SourcePicker value={tab} onChange={setTab} compact={compact} />
+      <SourcePicker panelId={panelId} value={tab} onChange={setTab} compact={compact} />
       {signInError && (
         <div className="mb-4">
           <Notice tone="error">{signInError}</Notice>
         </div>
       )}
-      <StepHeading step={2} hint={STEP2[tab].hint}>
-        {STEP2[tab].title}
-      </StepHeading>
-      {tab === "lichess" && (
-        <LichessImport
-          compact={compact}
-          onImported={onImported}
-          connected={connected}
-          onDisconnect={() =>
-            void disconnectLichess().then(() => setConnected(false))
-          }
-        />
-      )}
-      {tab === "chesscom" && (
-        <ChessComImport compact={compact} onImported={onImported} />
-      )}
-      {tab === "pgn" && <PgnImport />}
-      {tab === "fen" && <FenImport />}
+      <div role="tabpanel" id={panelId} aria-labelledby={panelId + tab} key={tab} className="page-in">
+        <StepHeading step={2} hint={STEP2[tab].hint}>
+          {STEP2[tab].title}
+        </StepHeading>
+        {tab === "lichess" && (
+          <LichessImport
+            compact={compact}
+            onImported={onImported}
+            connected={connected}
+            onDisconnect={() =>
+              void disconnectLichess().then(() => setConnected(false))
+            }
+          />
+        )}
+        {tab === "chesscom" && (
+          <ChessComImport compact={compact} onImported={onImported} />
+        )}
+        {tab === "pgn" && <PgnImport compact={compact} />}
+        {tab === "fen" && <FenImport />}
+      </div>
     </div>
   );
 }
@@ -259,7 +263,7 @@ function LichessImport({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className={cx("grid gap-4", !compact && "lg:grid-cols-2")}>
         <form
           className="panel space-y-3 p-4"
           onSubmit={(event) => void submitLink(event)}
@@ -854,7 +858,7 @@ function GamePicker({
           />
           Select all {open.length} new
         </label>
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+        <div className="flex min-w-0 flex-1 basis-52 flex-wrap items-center justify-end gap-3">
           {busy && (
             <div className="min-w-24 flex-1 space-y-1" role="status">
               <ProgressBar value={progress} label="Import progress" />
@@ -878,7 +882,7 @@ function GamePicker({
   );
 }
 
-function PgnImport() {
+function PgnImport({ compact }: { compact: boolean }) {
   const store = useStore();
   const notify = useToast();
   const navigate = useNavigate();
@@ -928,7 +932,7 @@ function PgnImport() {
   };
   return (
     <form
-      className="panel grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+      className={cx("panel grid gap-4 p-4 sm:p-5", !compact && "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}
       onSubmit={(event) => {
         event.preventDefault();
         void run(text);
@@ -991,7 +995,7 @@ function PgnImport() {
         </div>
       </div>
       {report && (
-        <div className="lg:col-span-2">
+        <div className="col-span-full">
           <Notice
             tone={report.errors.length ? "error" : "info"}
             action={
@@ -1042,6 +1046,7 @@ function FenImport() {
     >
       <Field label="FEN">
         <input
+          aria-invalid={Boolean(error)}
           value={fen}
           onChange={(event) => {
             setFen(event.target.value);

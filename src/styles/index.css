@@ -4,21 +4,31 @@
 
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
+:root {
+  --radius-control: 0.55rem;
+  --radius-panel: 0.875rem;
+  --space-section: clamp(1.25rem, 2.5vw, 2rem);
+  --space-row: 0.75rem;
+  --duration-fast: 140ms;
+  --duration-enter: 190ms;
+  --ease-out: cubic-bezier(.2,.75,.25,1);
+}
+
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #141414;
-  --sidebar: #101010;
-  --surface: #1e1e1e;
-  --raised: #292929;
-  --line: #2f2f2f;
-  --line-strong: #474747;
-  --well: #101010;
+  --bg: #111215;
+  --sidebar: #0d0e10;
+  --surface: #191b1f;
+  --raised: #24272c;
+  --line: #303339;
+  --line-strong: #50545c;
+  --well: #0d0e10;
   --hl: #ffad59;
   --text: #f5f5f5;
-  --muted: #a3a3a3;
-  --faint: #8e8e8e;
-  --accent: #ff8c32;
+  --muted: #b1b6c0;
+  --faint: #969da9;
+  --accent: #ff913d;
   --accent-hover: #ffad59;
   --accent-deep: #c85b12;
   --accent-text: #ffa94d;
@@ -26,22 +36,21 @@
   --on-accent: #1a0c02;
   --pos: #45bf89;
   --neg: #e66b70;
-  --lift: 0 3px 0 #0e0e0e, 0 6px 10px rgb(0 0 0 / 0.25);
-  --lift-accent: 0 4px 0 var(--accent-deep), 0 8px 16px rgb(217 101 18 / 0.25);
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 0 rgb(0 0 0 / 0.5), 0 12px 28px -8px rgb(0 0 0 / 0.45);
-  --card-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent 38%);
-  --hero-bg: radial-gradient(90% 140% at 100% 0%, rgb(255 140 50 / 0.26), transparent 58%), radial-gradient(60% 90% at 0% 100%, rgb(200 91 18 / 0.14), transparent 70%), linear-gradient(135deg, #241a12, #1a1613 55%, #171717);
-  --hero-line: rgb(255 140 50 / 0.28);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.08);
+  --lift-accent: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 5px rgb(0 0 0 / .10);
+  --card-shadow: 0 2px 5px rgb(0 0 0 / .06);
+  --hero-bg: linear-gradient(106deg, var(--surface) 50%, color-mix(in srgb, var(--accent) 6%, var(--surface)));
+  --hero-line: var(--line);
   --lattice: rgb(255 173 89 / 0.07);
-  --stage: radial-gradient(70rem 28rem at 85% -8%, rgb(255 140 50 / 0.07), transparent 70%);
-  --hue-play: #ff8c32;
+  --stage: none;
+  --hue-play: #ff913d;
   --hue-analysis: #6ea8f5;
   --hue-train: #45cf86;
   --hue-puzzle: #f5c542;
   --hue-open: #d9a46f;
   --hue-report: #b794f6;
-  --hue-neutral: #a3a3a3;
-  --cta: linear-gradient(180deg, #ffb464, #ff8c32 55%, #f27a1d);
+  --hue-neutral: #b1b6c0;
+  --cta: var(--accent);
   --eval-white: #eef0f3;
   --eval-black: #31363f;
   --c-brilliant: #f5c542;
@@ -67,8 +76,8 @@
   --line-strong: #aab2be;
   --text: #14171c;
   --muted: #4d5664;
-  --faint: #626b79;
-  --accent: #ff8c32;
+  --faint: #5b6472;
+  --accent: #ff913d;
   --accent-hover: #f07a1c;
   --accent-deep: #c85b12;
   --accent-text: #a84300;
@@ -76,33 +85,25 @@
   --on-accent: #1a0c02;
   --pos: #0f7745;
   --neg: #c22b30;
-  --lift: 0 3px 0 rgb(20 23 28 / 0.14);
-  --lift-accent: 0 4px 0 var(--accent-deep);
-  --card-shadow: 0 1px 0 rgb(255 255 255), 0 2px 0 rgb(20 23 28 / 0.07), 0 10px 24px -10px rgb(20 23 28 / 0.16);
-  --card-sheen: none;
   --well: #e6e9ee;
-  --hl: #ff8c32;
-  --hero-bg: radial-gradient(90% 140% at 100% 0%, rgb(255 140 50 / 0.28), transparent 60%), linear-gradient(135deg, #fff4e8, #ffffff 65%);
-  --hero-line: rgb(200 91 18 / 0.35);
+  --hl: #ff913d;
   --lattice: rgb(200 91 18 / 0.08);
-  --stage: radial-gradient(70rem 28rem at 85% -8%, rgb(255 140 50 / 0.1), transparent 70%);
   --hue-play: #c85b12;
   --hue-analysis: #245fb3;
   --hue-train: #0f7745;
-  --hue-puzzle: #8a6100;
+  --hue-puzzle: #805700;
   --hue-open: #7c5630;
   --hue-report: #6d3fc4;
   --hue-neutral: #4d5664;
-  --cta: linear-gradient(180deg, #ffa94d, #ff8c32);
   --eval-white: #ffffff;
   --eval-black: #3a404b;
-  --c-brilliant: #8a6100;
+  --c-brilliant: #805700;
   --c-great: #245fb3;
   --c-best: #0f7745;
-  --c-excellent: #4c7a35;
+  --c-excellent: #416b2f;
   --c-good: #55684f;
-  --c-inaccuracy: #6f6500;
-  --c-mistake: #b04f09;
+  --c-inaccuracy: #665c00;
+  --c-mistake: #a54408;
   --c-blunder: #c22b30;
   --c-book: #7c5630;
   --c-missed: #6d3fc4;
@@ -178,7 +179,7 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
   ::selection {
@@ -189,16 +190,16 @@
 
 /* Archivo's width axis carries the hierarchy: expanded for titles, normal for text. */
 @utility display {
-  font-stretch: 118%;
+  font-stretch: 104%;
   font-weight: 680;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.028em;
   line-height: 1.12;
 }
 
 @utility panel {
-  background: var(--card-sheen), var(--surface);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--card-shadow);
 }
 
@@ -209,16 +210,16 @@
   overflow: hidden;
   background: var(--hero-bg);
   border: 1px solid var(--hero-line);
-  border-radius: 20px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 18px 40px -16px rgb(0 0 0 / 0.55);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--card-shadow);
 }
 
 /* A recessed area inside a panel: tracks, wells and code-like values. */
 @utility panel-well {
   background: var(--well);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.28);
+  border-radius: var(--radius-control);
+  box-shadow: none;
 }
 
 /* An 8 by 8 board lattice, faded toward one side. Decorative only. */
@@ -270,16 +271,16 @@
 /* Children rise in one after the other. */
 @utility stagger {
   & > * {
-    animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation: rise var(--duration-enter) var(--ease-out) backwards;
   }
-  & > *:nth-child(2) { animation-delay: 50ms; }
-  & > *:nth-child(3) { animation-delay: 100ms; }
-  & > *:nth-child(4) { animation-delay: 150ms; }
-  & > *:nth-child(5) { animation-delay: 200ms; }
-  & > *:nth-child(n + 6) { animation-delay: 250ms; }
+  & > *:nth-child(2) { animation-delay: 20ms; }
+  & > *:nth-child(3) { animation-delay: 40ms; }
+  & > *:nth-child(4) { animation-delay: 60ms; }
+  & > *:nth-child(5) { animation-delay: 80ms; }
+  & > *:nth-child(n + 6) { animation-delay: 40ms; }
 }
 
-/* The primary call to action: a gradient face over a deep-orange edge. */
+/* The primary call to action: a solid orange surface. */
 @utility cta {
   background: var(--cta);
   color: var(--on-accent);
@@ -295,7 +296,7 @@
 /* Large figures: heavy, expanded, tight. */
 @utility stat-num {
   font-family: var(--font-sans);
-  font-stretch: 125%;
+  font-stretch: 107%;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -318,18 +319,18 @@
   }
 }
 
-/* Tactile press: a hard bottom shadow that the button sinks into. */
+/* Tactile press: one pixel of travel. */
 @utility tactile {
   box-shadow: var(--lift);
   transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
   &:active:not(:disabled) {
-    transform: translateY(3px);
+    transform: translateY(1px);
     box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
   }
 }
 
 @utility page-in {
-  animation: rise 0.18s ease-out;
+  animation: rise var(--duration-enter) var(--ease-out);
 }
 
 @utility field {
@@ -424,6 +425,8 @@ dialog::backdrop {
   *,
   ::before,
   ::after {
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -563,7 +566,7 @@ dialog::backdrop {
   inset: auto;
   translate: -50% -50%;
   white-space: nowrap;
-  font-stretch: 118%;
+  font-stretch: 104%;
   font-weight: 800;
   font-size: clamp(16px, 6cqw, 36px);
   color: #ffd451;

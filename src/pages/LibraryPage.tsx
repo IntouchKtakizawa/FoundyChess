@@ -303,7 +303,7 @@ export default function LibraryPage() {
             }}
           />
 
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="data-tools mb-3">
             <label className="relative min-w-48 flex-[2]">
               <span className="sr-only">Search by player or opening</span>
               <Search
@@ -318,7 +318,7 @@ export default function LibraryPage() {
                   setQuery(event.target.value);
                   setLimit(PAGE);
                 }}
-                placeholder="Search games"
+                placeholder="Player or opening"
                 className="field min-h-11 pl-9 text-sm"
               />
             </label>
@@ -397,8 +397,11 @@ export default function LibraryPage() {
               Export PGN
             </Button>
           </div>
+          <p role="status" className="mb-3 text-sm text-muted">
+            {shown.length} of {plural(games.length, "game")}
+          </p>
           {filters && (
-            <div className="panel mb-3 grid gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="panel page-in mb-3 grid gap-3 p-3 sm:grid-cols-3 xl:grid-cols-5">
               <Select
                 label="Source"
                 value={source}

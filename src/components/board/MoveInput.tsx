@@ -8,7 +8,7 @@ export function MoveInput({ onMove, disabled, className }: { onMove: (move: stri
   const [invalid, setInvalid] = useState(false)
   return (
     <form
-      className={cx('flex items-center gap-2', className)}
+      className={cx('move-entry flex min-w-0 flex-wrap items-center gap-2', className)}
       onSubmit={(event) => {
         event.preventDefault()
         if (!value.trim()) return
@@ -31,10 +31,11 @@ export function MoveInput({ onMove, disabled, className }: { onMove: (move: stri
         placeholder="Nf3 or e2e4"
         autoComplete="off"
         autoCapitalize="off"
+        enterKeyHint="go"
         spellCheck={false}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
-        className="field max-w-36 py-1.5 font-mono text-sm aria-invalid:border-blunder"
+        className="field min-w-0 max-w-36 py-1.5 font-mono text-sm aria-invalid:border-blunder"
       />
       {invalid && (
         <span id={`${id}-error`} role="alert" className="text-sm text-blunder">

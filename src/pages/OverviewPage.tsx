@@ -93,24 +93,25 @@ export default function OverviewPage() {
 
   if (!data.started) {
     return (
-      <div className="space-y-6">
-        <HomeHero started={false} name={null} source={null} unreviewed={0} action={action} />
+      <div className="workbench">
         <GuestSteps />
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-          <TrainNext steps={list} title="Or start practicing right away" eyebrow="No games needed" />
-          <Card title="Try the board" eyebrow="Nothing is saved">
-            <HeroBoard key="empty" />
-          </Card>
-        </div>
+        <section className="scratchboard panel" aria-labelledby="board-title">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="board-title" className="display text-lg">Practice board</h2>
+            <span className="text-xs text-muted">Moves aren’t saved</span>
+          </header>
+          <HeroBoard />
+        </section>
+        <TrainNext steps={list} title="Start practicing" />
       </div>
     )
   }
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <HomeHero started name={data.player.name} source={data.player.source} firstName={firstName} unreviewed={unreviewed.length} action={action} />
+      <HomeHero name={data.player.name} source={data.player.source} firstName={firstName} unreviewed={unreviewed.length} action={action} />
 
-      <div className="stagger grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="dashboard-metrics stagger grid md:grid-cols-2 xl:grid-cols-3">
         <RatingCard player={data.player} series={data.series.points} speed={data.series.speed} accounts={accounts} />
         <ResultsCard overall={data.overall} strip={data.strip} accuracy={data.accuracy} brilliants={data.brilliants} reviewed={data.map.size > 0} />
         <WeekCard practice={data.practice} sessions={data.sessionsThisWeek} />

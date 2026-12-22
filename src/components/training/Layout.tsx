@@ -5,30 +5,16 @@ import type { Side } from '@/types'
 import { cx } from '@/utils'
 
 /**
- * Board in a lit frame on the left, the task and its controls on the right.
+ * Board on the left, the task and its controls on the right.
  * Every exercise (mistakes, openings, endgames, calculation, puzzles) shares it.
  */
 export function ExerciseLayout({ board, children, size = 13 }: { board: ReactNode; children: ReactNode; size?: number }) {
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
-      <div className="mx-auto w-full min-w-0" style={{ maxWidth: `min(100%, calc(100dvh - ${size}rem))` }}>
-        <BoardFrame>{board}</BoardFrame>
+    <div className="game-workspace">
+      <div className="mx-auto w-full min-w-0" style={{ maxWidth: `min(100%, max(21rem, 100dvh - ${size}rem))` }}>
+        {board}
       </div>
-      <div className="stagger space-y-4 lg:sticky lg:top-4">{children}</div>
-    </div>
-  )
-}
-
-/** A recessed frame with an ember glow under it: the board is the hero of every exercise. */
-export function BoardFrame({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cx(
-        'rounded-[20px] border border-line-strong bg-[linear-gradient(180deg,var(--raised),var(--well))] p-2 shadow-[0_1px_0_rgb(255_255_255/0.05)_inset,0_26px_50px_-28px_rgb(255_140_50/0.35)] sm:p-3',
-        className,
-      )}
-    >
-      {children}
+      <div className="stagger min-w-0 space-y-4 lg:sticky lg:top-4">{children}</div>
     </div>
   )
 }
