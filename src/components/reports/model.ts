@@ -107,12 +107,12 @@ export function insightsFor(data: Data): Insight[] {
   const worst = [...openings].sort((a, b) => a.score! - b.score! || b.games - a.games)[0]
   if (best && best.score! >= 0.55) out.push({ id: 'best-opening', tone: 'pos', title: `${best.label} scores best`, body: `${Math.round(best.score! * 100)}% of the points in ${best.games} games.` })
   if (worst && worst !== best && worst.score! <= 0.4) out.push({ id: 'worst-opening', tone: 'neg', title: `${worst.label} scores worst`, body: `${Math.round(worst.score! * 100)}% of the points in ${worst.games} games. Worth a look in Opening trainer.` })
-  const serious = (row: Data['phases'][number]) => ((row.blunder + row.mistake) / row.moves) * 100
+  const serious = (row: Data['phases'][number]) => ((row.blunder + row.missed + row.mistake) / row.moves) * 100
   const [phase, next] = data.phases.filter((row) => row.moves >= INSIGHT_MINIMUM.phaseMoves).sort((a, b) => serious(b) - serious(a))
   // One measured phase, or two that are close, is no pattern.
   if (phase && next && serious(phase) > 0 && serious(phase) >= serious(next) * 1.2) {
     const rate = serious(phase)
-    out.push({ id: 'phase', tone: 'neg', title: `Errors are most frequent in the ${phase.phase}`, body: `${rate.toFixed(1)} mistakes and blunders per 100 moves there, from ${phase.moves.toLocaleString('en')} reviewed moves. Next is the ${next.phase} with ${serious(next).toFixed(1)}.` })
+    out.push({ id: 'phase', tone: 'neg', title: `Errors are most frequent in the ${phase.phase}`, body: `${rate.toFixed(1)} mistakes, missed chances and blunders per 100 moves there, from ${phase.moves.toLocaleString('en')} reviewed moves. Next is the ${next.phase} with ${serious(next).toFixed(1)}.` })
   }
   const { winning } = data.conversion
   if (winning.games >= INSIGHT_MINIMUM.winningGames) {
