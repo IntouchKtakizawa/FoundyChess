@@ -72,7 +72,23 @@ interface Job {
   settledDepth: number
   nodes: number
   nps: number
+  /** Stops listening to the abort signal. A review uses one signal for hundreds of searches. */
+  release: () => void
 }
+
+export interface EngineTimeouts {
+  startMs?: number
+  /**
+   * A search without any output for this long has failed. A worker can die without an error
+   * event, and nothing else would ever end the search. Stockfish reports every few seconds.
+   */
+  silenceMs?: number
+}
+
+/** The silence is counted in steps, so that a computer waking from sleep does not fail a search. */
+const SILENCE_STEPS = 12
+/** An engine told to stop answers at once, so it gets fewer steps. */
+const STOP_STEPS = 3
 
 /**
  * Speaks UCI to one engine. Only one search runs at a time: a new request cancels
@@ -91,14 +107,18 @@ export class EngineClient {
   private options = new Map<string, string>()
   private dead: Error | null = null
   private initTimer: ReturnType<typeof setTimeout>
+  private watch: ReturnType<typeof setInterval> | null = null
+  private quietSteps = 0
+  private silenceMs: number
 
-  constructor(transport: EngineTransport, initTimeoutMs = 60_000) {
+  constructor(transport: EngineTransport, { startMs = 60_000, silenceMs = 180_000 }: EngineTimeouts = {}) {
     this.transport = transport
+    this.silenceMs = silenceMs
     this.ready = new Promise((resolve, reject) => {
       this.settleReady = { resolve, reject }
     })
     this.ready.catch(() => {})
-    this.initTimer = setTimeout(() => this.fail(new EngineError('Stockfish took too long to start.')), initTimeoutMs)
+    this.initTimer = setTimeout(() => this.fail(new EngineError('Stockfish took too long to start.')), startMs)
     transport.onmessage = (event) => {
       if (typeof event.data !== 'string') return
       for (const line of event.data.split('\n')) if (line.trim()) this.receive(line.trim())
@@ -136,8 +156,10 @@ export class EngineClient {
         settledDepth: 0,
         nodes: 0,
         nps: 0,
+        release: () => signal?.removeEventListener('abort', abort),
       }
-      signal?.addEventListener('abort', () => this.cancel(job), { once: true })
+      const abort = () => this.cancel(job)
+      signal?.addEventListener('abort', abort, { once: true })
       if (this.queued) this.cancel(this.queued)
       if (this.running) this.cancel(this.running)
       this.queued = job
@@ -152,9 +174,12 @@ export class EngineClient {
   private cancel(job: Job): void {
     if (job.cancelled) return
     job.cancelled = true
+    job.release()
     job.reject(new SearchCancelled())
     if (this.queued === job) this.queued = null
-    if (this.running === job) this.send('stop')
+    if (this.running !== job) return
+    this.quietSteps = 0
+    this.send('stop')
   }
 
   private next(): void {
@@ -162,6 +187,8 @@ export class EngineClient {
     const job = this.queued
     this.queued = null
     this.running = job
+    this.quietSteps = 0
+    this.watch ??= setInterval(() => this.checkSilence(), this.silenceMs / SILENCE_STEPS)
     const { request } = job
     const strength = request.strength
     this.option('MultiPV', request.lines ?? 1)
@@ -184,8 +211,19 @@ export class EngineClient {
     this.send(`setoption name ${name} value ${text}`)
   }
 
+  private checkSilence(): void {
+    this.quietSteps += 1
+    if (this.running && this.quietSteps >= (this.running.cancelled ? STOP_STEPS : SILENCE_STEPS)) this.fail(new EngineError('Stockfish stopped responding.'))
+  }
+
+  private unwatch(): void {
+    if (this.watch) clearInterval(this.watch)
+    this.watch = null
+  }
+
   private receive(line: string): void {
     const job = this.running
+    this.quietSteps = 0
     const message = parseUci(line, job ? sideToMove(job.request.fen) : 'w')
     switch (message.type) {
       case 'id':
@@ -219,11 +257,14 @@ export class EngineClient {
       case 'bestmove': {
         if (!job) break
         this.running = null
+        job.release()
         // A very short search can end before its first whole iteration.
         if (!job.lines.length) job.lines = [...job.incoming.values()].sort((a, b) => a.rank - b.rank)
         if (!job.cancelled) job.resolve({ ...snapshot(job), bestMove: message.move, settledDepth: job.settledDepth })
         this.next()
-        if (!this.busy) this.onIdle?.()
+        if (this.busy) break
+        this.unwatch()
+        this.onIdle?.()
         break
       }
       case 'other':
@@ -239,9 +280,14 @@ export class EngineClient {
     if (this.dead) return
     this.dead = error
     clearTimeout(this.initTimer)
+    this.unwatch()
     this.transport.terminate()
     this.settleReady.reject(error)
-    for (const job of [this.running, this.queued]) if (job && !job.cancelled) job.reject(error)
+    for (const job of [this.running, this.queued]) {
+      if (!job || job.cancelled) continue
+      job.release()
+      job.reject(error)
+    }
     this.running = null
     this.queued = null
   }

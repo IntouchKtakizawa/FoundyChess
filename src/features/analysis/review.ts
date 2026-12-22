@@ -1,50 +1,88 @@
 import { isClaimable, positionStatus } from '@/features/chess/position'
-import { SearchCancelled, type SearchRequest, type SearchResult, type SearchUpdate } from '@/features/engine/client'
+import { EngineError, SearchCancelled, type SearchRequest, type SearchResult } from '@/features/engine/client'
 import { identify, type PathStep } from '@/features/engine/identity'
+import type { Search } from '@/features/engine/pool'
 import type { ReviewDepth, ReviewedMove, StoredReview } from '@/types'
 import { finalEval, judgeMove, round, type PlayedPly, type PositionEval } from './judge'
 import { gameAccuracy, isError, METHOD_VERSION, moveAccuracy, moveWeight } from './method'
+import { REVIEW_PRESETS } from './presets'
 
 export type { PlayedPly } from './judge'
-
-export const REVIEW_PRESETS: Record<ReviewDepth, { label: string; depth: number; hint: string }> = {
-  quick: { label: 'Quick', depth: 10, hint: 'Depth 10. Finds clear mistakes.' },
-  standard: { label: 'Standard', depth: 13, hint: 'Depth 13. A good balance.' },
-  deep: { label: 'Deep', depth: 16, hint: 'Depth 16. Slower, most reliable.' },
-}
-
-type Search = (request: SearchRequest, onUpdate?: (update: SearchUpdate) => void, signal?: AbortSignal) => Promise<SearchResult>
+export { REVIEW_PRESETS } from './presets'
 
 export interface ReviewInput {
   gameId: string
   startFen: string
   moves: readonly PlayedPly[]
   preset: ReviewDepth
-  search: Search
+  /** One search function per engine. They share the work, and their number never changes the result. */
+  search: Search | readonly Search[]
   engineName: () => string
   isTheory?: (fen: string) => boolean
+  /**
+   * Finished evaluations by position. Pass the same array again to go on with an interrupted
+   * review of the same game at the same depth.
+   */
+  found?: (PositionEval | undefined)[]
   onProgress?: (done: number, total: number) => void
   signal?: AbortSignal
 }
 
+/** Failed searches that are repeated in one review, on a new engine, before the review fails. */
+const RETRIES = 1
+
 /**
  * Evaluates every position at a fixed depth and turns the results into a review.
- * Fixed depth, one thread and a cleared hash table make it reproducible: the same
- * game, preset and engine version always give the same numbers.
+ *
+ * Every search starts with a cleared hash table and one thread, so its result depends on the
+ * position and the depth alone. It does not matter which engine searches it, in which order,
+ * or what that engine did before: the same game, preset and engine version always give the
+ * same numbers, on one engine or on four.
  */
 export async function reviewGame(input: ReviewInput): Promise<StoredReview> {
-  const { startFen, moves, preset, search, signal } = input
+  const { startFen, moves, preset, search, signal, found = [] } = input
   const { depth } = REVIEW_PRESETS[preset]
   const path: PathStep[] = [{ fen: startFen, uci: '', san: '' }, ...moves]
-  const evals: PositionEval[] = []
-  for (const index of path.keys()) {
-    if (signal?.aborted) throw new SearchCancelled()
-    input.onProgress?.(index, path.length)
-    const sofar = path.slice(0, index + 1)
-    evals.push(await evaluate(sofar, index === path.length - 1, (request) => search({ ...request, depth, lines: 2, hash: 16, newGame: index === 0 }, undefined, signal)))
+  const todo = [...path.keys()].filter((index) => !found[index])
+  const total = path.length
+  let done = total - todo.length
+  let retries = RETRIES
+  let failure: { error: unknown } | null = null
+  const stop = new AbortController()
+  const abort = () => stop.abort()
+  signal?.addEventListener('abort', abort, { once: true })
+  if (signal?.aborted) abort()
+
+  const evaluateAt = (index: number, run: Search) =>
+    evaluate(path.slice(0, index + 1), index === total - 1, (request) => run({ ...request, depth, lines: 2, hash: 16, newGame: true }, undefined, stop.signal))
+  const work = async (run: Search) => {
+    try {
+      while (!stop.signal.aborted && todo.length) {
+        const index = todo.shift()!
+        found[index] = await evaluateAt(index, run).catch((error: unknown) => {
+          if (!(error instanceof EngineError) || retries < 1) throw error
+          retries -= 1
+          return evaluateAt(index, run)
+        })
+        done += 1
+        if (!stop.signal.aborted) input.onProgress?.(done, total)
+      }
+    } catch (error) {
+      // The first failure is the real one. The searches it stops only report that they were stopped.
+      failure ??= { error }
+      abort()
+    }
   }
-  input.onProgress?.(path.length, path.length)
-  return assembleReview(input, depth, path, evals)
+
+  if (!stop.signal.aborted) input.onProgress?.(done, total)
+  try {
+    await Promise.all((typeof search === 'function' ? [search] : search).map(work))
+  } finally {
+    signal?.removeEventListener('abort', abort)
+  }
+  if (signal?.aborted) throw new SearchCancelled()
+  if (failure) throw (failure as { error: unknown }).error
+  return assembleReview(input, depth, path, found as PositionEval[])
 }
 
 async function evaluate(path: readonly PathStep[], isLast: boolean, run: (request: SearchRequest) => Promise<SearchResult>): Promise<PositionEval> {

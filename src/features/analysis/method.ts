@@ -6,7 +6,7 @@ import { ANALYSIS_CONFIG, type AnalysisConfig } from './config'
  * The FoundyChess review method. docs/ANALYSIS.md explains it.
  * Increase METHOD_VERSION when a change would alter existing results.
  */
-export const METHOD_VERSION = 2
+export const METHOD_VERSION = 3
 
 const DECAY = 4
 
@@ -20,11 +20,16 @@ export interface MoveFacts {
   isEngineChoice: boolean
   /** Depth at which the engine settled on its first choice. */
   settledDepth: number
+  /**
+   * Expected score by which the search after the engine's own choice came out worse than the
+   * search before it. It never adds to the loss, but a move in doubt gets no special praise.
+   */
+  doubt: number
   legalMoves: number
   /** Net pawns offered: positive when the move gives up material the opponent can take. */
   offered: number
-  /** Material the move wins outright, after recaptures. */
-  captureGain: number
+  /** Material the move wins outright by a capture or by making a queen, after recaptures. */
+  easyGain: number
   /** The move recaptures on the square where a piece was just taken. */
   isRecapture: boolean
   /** The position after the move is in the opening book, and so was every one before it. */
@@ -62,6 +67,7 @@ function byLoss(loss: number, limits: AnalysisConfig['loss']): MoveClass {
 
 function isBrilliant(facts: MoveFacts, gap: number, { brilliant: rule }: AnalysisConfig): boolean {
   if (!facts.isEngineChoice || facts.isRecapture || facts.second === null || facts.legalMoves < rule.minLegalMoves) return false
+  if (gap < rule.minNeed || facts.doubt > rule.maxDoubt) return false
   if (facts.offered < rule.minOffered || facts.after < rule.minExpected || facts.second >= rule.maxSecond) return false
   const hard = facts.settledDepth >= rule.minSettledDepth || (gap >= rule.minGap && facts.settledDepth >= rule.seenDepth)
   return hard
@@ -69,8 +75,8 @@ function isBrilliant(facts: MoveFacts, gap: number, { brilliant: rule }: Analysi
 
 function isGreat(facts: MoveFacts, gap: number, { great: rule }: AnalysisConfig): boolean {
   if (!facts.isEngineChoice || facts.isRecapture || facts.second === null || facts.legalMoves < rule.minLegalMoves) return false
-  if (facts.captureGain >= rule.obviousCapture || facts.before <= rule.minExpected || facts.second >= rule.maxSecond) return false
-  return gap >= rule.minGap && facts.settledDepth >= rule.minSettledDepth
+  if (facts.easyGain >= rule.obviousGain || facts.before <= rule.minExpected || facts.second >= rule.maxSecond) return false
+  return gap >= rule.minGap && facts.doubt <= rule.maxDoubt && facts.settledDepth >= rule.minSettledDepth
 }
 
 /**
