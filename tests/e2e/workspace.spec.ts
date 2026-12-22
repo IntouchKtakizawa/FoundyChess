@@ -29,6 +29,7 @@ test('plays an engine line into the game as a variation, up to the chosen move',
 test('lets the user look for a better move without showing the answer', async ({ page }) => {
   test.setTimeout(150_000)
   await importPgn(page, `${OPERA}\n\n${SCHOLAR}`, 'paul morphy')
+  await expect(page.getByText('2 games added.')).toBeVisible()
   await page.goto('library')
   await page.getByText('Anna').click()
   await page.getByRole('tab', { name: 'Game review' }).click()
