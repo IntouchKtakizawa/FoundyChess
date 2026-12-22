@@ -63,7 +63,7 @@ export function TimeLeftTable({ rows }: { rows: readonly Checkpoint[] }) {
 
 export function PhaseTable({ rows, unit }: { rows: readonly PhaseTime[]; unit: TimeUnit }) {
   return (
-    <Table label="Time by phase" head={['Phase', 'Share of your time', 'Median per move', 'Moves']}>
+    <Table label="Time by phase" head={['Phase', 'Share of time', 'Median per move', 'Moves']}>
       {rows.map((row) => (
         <tr key={row.phase}>
           <td>{PHASE_LABELS[row.phase]}</td>

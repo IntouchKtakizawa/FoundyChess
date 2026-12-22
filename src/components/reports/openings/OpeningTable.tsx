@@ -12,9 +12,9 @@ const COLUMNS: { id: OpeningSort; title: string; hint: string }[] = [
   { id: 'score', title: 'Score', hint: 'Share of the points in finished games, a draw counts half' },
   { id: 'rating', title: 'Opponents', hint: 'Average of the opponent\'s rating minus yours, game by game' },
   { id: 'accuracy', title: 'Accuracy', hint: 'Average accuracy of your reviewed games' },
-  { id: 'openingAccuracy', title: 'In the opening', hint: 'Average accuracy over the opening phase of your reviewed games' },
-  { id: 'after', title: 'After it', hint: 'Average expected score after the last move of the opening phase' },
-  { id: 'theory', title: 'Theory', hint: 'Average number of moves that stayed in named theory' },
+  { id: 'openingAccuracy', title: 'Opening accuracy', hint: 'Average accuracy over the opening phase of your reviewed games' },
+  { id: 'after', title: 'After opening', hint: 'Average expected score after the last move of the opening phase' },
+  { id: 'theory', title: 'Theory moves', hint: 'Average number of moves that stayed in named theory' },
   { id: 'form', title: 'Last 5', hint: 'Score in the last five games and the change against all earlier ones, from ten dated games' },
   { id: 'last', title: 'Last played', hint: 'Date of the latest game' },
 ]
@@ -36,7 +36,7 @@ function Cells({ row, min }: { row: OpeningStats; min: number }) {
     <>
       <td>{row.list.length}</td>
       <td>
-        <ResultBar row={row} thin className="ml-auto w-24" />
+        <ResultBar row={row} thin className="ml-auto w-12 sm:w-24" />
         <span className="mt-1 block text-[0.75rem] leading-none text-muted">
           {row.win}/{row.draw}/{row.loss}
         </span>
@@ -87,7 +87,11 @@ export function OpeningTable({ rows, min, reviews, book }: { rows: readonly Open
           <tr>
             {header('name', 'Opening')}
             {header('games', COLUMNS[0]!.title, COLUMNS[0]!.hint)}
-            <th scope="col">Won/drawn/lost</th>
+            <th scope="col">
+              <abbr title="Won, drawn, lost" className="no-underline">
+                W/D/L
+              </abbr>
+            </th>
             {COLUMNS.slice(1).map((column) => header(column.id, column.title, column.hint))}
           </tr>
         </thead>
@@ -99,7 +103,7 @@ export function OpeningTable({ rows, min, reviews, book }: { rows: readonly Open
             const several = row.variations.length > 1
             return (
               <Fragment key={row.key}>
-                <tr className="hover:bg-raised/60">
+                <tr>
                   <td className="sticky left-0 z-1 bg-surface">
                     <button
                       type="button"

@@ -143,7 +143,7 @@ function TimeReport({ clocks, reviews }: { clocks: GameClocks[]; reviews: Data['
                 {option.label} ({plural(option.games, 'game')})
               </option>
             ))}
-            {options.length > 1 && <option value={ALL}>All time controls, as % of the starting time</option>}
+            {options.length > 1 && <option value={ALL}>All, as % of starting time</option>}
           </Select>
           <p className="max-w-xl text-[0.8125rem] text-muted">
             {unit === 'seconds' ? 'Seconds are never mixed across time controls.' : 'Time is shown as a share of each game\'s starting time, so that different time controls can be counted together.'}

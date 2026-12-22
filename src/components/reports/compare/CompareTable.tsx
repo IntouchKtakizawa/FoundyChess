@@ -14,7 +14,7 @@ export const COLORS = { a: 'var(--accent-text)', b: 'var(--hue-analysis)' } as c
 
 /** The line style of a game in the chart, repeated above its column. */
 export const LineKey = ({ game }: { game: 'a' | 'b' }) => (
-  <svg aria-hidden width="22" height="4" className="inline-block shrink-0 align-middle">
+  <svg aria-hidden width="22" height="4" className="mr-1.5 inline-block shrink-0 align-middle">
     <line x1="1" x2="21" y1="2" y2="2" stroke={COLORS[game]} strokeWidth="2.5" strokeDasharray={game === 'b' ? '5 4' : undefined} strokeLinecap="round" />
   </svg>
 )
@@ -59,8 +59,8 @@ export function CompareTable({ a, b }: { a: GameFigures; b: GameFigures }) {
           </th>
           {([['a', a], ['b', b]] as const).map(([key, { game }]) => (
             <th key={key} scope="col" className="whitespace-normal! text-text!">
-              <LineKey game={key} /> <span className="font-semibold">Game {key.toUpperCase()}</span>
-              <Link to={`/analysis?game=${encodeURIComponent(game.id)}`} className="ml-2 text-accent-text underline underline-offset-4">
+              <span className="inline-block font-semibold whitespace-nowrap"><LineKey game={key} />Game {key.toUpperCase()}</span>
+              <Link to={`/analysis?game=${encodeURIComponent(game.id)}`} className="ml-2 inline-block text-accent-text underline underline-offset-4">
                 Open
               </Link>
             </th>
