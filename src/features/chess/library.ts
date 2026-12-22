@@ -9,10 +9,12 @@ import { mainline, type GameTree } from './tree'
  */
 export function speedOf(timeControl: string | undefined): Speed {
   if (!timeControl || timeControl === '-' || timeControl === '?') return 'untimed'
-  if (timeControl.includes('/')) return 'correspondence'
-  const match = /^(\d+)(?:\+(\d+(?:\.\d+)?))?$/.exec(timeControl)
+  // "1/259200" is days per move. "40/5400:1800" is a control over the board, judged by the time for the first 40 moves.
+  const match = /^(?:(\d+)\/)?(\d+)(?:\+(\d+(?:\.\d+)?))?(?::.+)?$/.exec(timeControl)
   if (!match) return 'untimed'
-  const estimate = Number(match[1]) + 40 * Number(match[2] ?? 0)
+  const moves = match[1] === undefined ? null : Number(match[1])
+  if (moves !== null && moves <= 1) return 'correspondence'
+  const estimate = Number(match[2]) * (moves === null ? 1 : 40 / moves) + 40 * Number(match[3] ?? 0)
   if (estimate < 180) return 'bullet'
   if (estimate < 480) return 'blitz'
   if (estimate < 1500) return 'rapid'
