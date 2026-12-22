@@ -1,3 +1,4 @@
+import { capturedPieces } from '@/features/chess/material'
 import { Cpu, Flag, FlipVertical2, Handshake, Plus, ScanSearch, Swords, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -6,6 +7,7 @@ import { MoveInput } from '@/components/board/MoveInput'
 import { PlayerStrip } from '@/components/board/PlayerStrip'
 import { SlimHeader } from '@/components/board/SlimHeader'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
+import { TOUCH } from '@/components/layout/touch'
 import { Setup } from '@/components/play/Setup'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { Button, ConfirmModal, IconButton, IconTile, Notice } from '@/components/ui'
@@ -90,7 +92,7 @@ export default function PlayPage() {
           <div className="mb-5">
             <Notice>
               You have an unfinished game.{' '}
-              <button type="button" className="link" onClick={() => open(unfinished)}>
+              <button type="button" className="link min-h-[44px] px-1" onClick={() => open(unfinished)}>
                 Continue it
               </button>
             </Notice>
@@ -218,6 +220,11 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
   }
   useShortcuts({ ArrowLeft: () => step(-1), ArrowRight: () => step(1), f: () => setOrientation(opposite) })
 
+  // The setup form is long on phones. A new game starts at the board.
+  useEffect(() => {
+    window.scrollTo?.(0, 0)
+  }, [])
+
   const flag = useCallback(() => setState((current) => current && checkFlag(current)), [setState])
   const row = (side: Side) => (
     <PlayerBar
@@ -254,15 +261,15 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
             lastMove={shownNode.uci ? { from: shownNode.uci.slice(0, 2), to: shownNode.uci.slice(2, 4) } : null}
           />
           {row(orientation)}
-          <MoveInput onMove={play} disabled={Boolean(outcome) || computerToMove || !live} className="mt-2" />
+          <MoveInput onMove={play} disabled={Boolean(outcome) || computerToMove || !live} className="mt-2 max-lg:[&_input]:min-h-[44px]" />
         </div>
         <div className="panel flex min-w-0 min-h-72 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[max(28rem,100dvh-8rem)]">
           {outcome ? (
-            <div className="border-b border-line bg-(image:--hero-bg) p-4" role="status" data-testid="game-over">
-              <p className="eyebrow text-accent-text">Game over</p>
-              <p className="stat-num mt-1 text-[2.5rem]">{result}</p>
+            <div className="border-b border-line p-4" role="status" data-testid="game-over">
+              <p className="eyebrow">Game over</p>
+              <p className="stat-num mt-1 text-[1.75rem]">{result}</p>
               <p className="mt-1.5">{outcome.text}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className={cx('mt-3 flex flex-wrap gap-2', TOUCH)}>
                 <Button variant="primary" icon={ScanSearch} disabled={!state.saved} onClick={() => void navigate(`/analysis?game=${encodeURIComponent(state.id)}&review`)}>
                   Review game
                 </Button>
@@ -273,7 +280,7 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
           ) : (
             computer && (
               <div className="flex items-center gap-3 border-b border-line p-3">
-                <IconTile icon={Cpu} hue="play" solid />
+                <IconTile icon={Cpu} hue="neutral" />
                 <div className="min-w-0 flex-1 leading-tight">
                   <p className="truncate text-sm font-semibold">{level.name}</p>
                   <p className="truncate text-[0.75rem] text-muted">{level.description}</p>
@@ -307,13 +314,13 @@ function Game({ state, setState, onLeave }: { state: PlayState; setState: React.
             }
           />
           {!live && (
-            <div className="border-t border-line p-2">
+            <div className={cx('border-t border-line p-2', TOUCH)}>
               <Button size="sm" className="w-full" onClick={() => setViewing(null)}>
                 Back to the current position
               </Button>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-1 border-t border-line bg-raised/40 p-2">
+          <div className={cx('flex flex-wrap items-center gap-1 border-t border-line bg-raised/40 p-2 max-sm:[&_button]:px-2', TOUCH)}>
             <Button size="sm" variant="ghost" icon={Undo2} disabled={!canTakeBack} title={config.baseMs ? 'Not available in timed games' : undefined} onClick={() => setState(takeBack(state))}>
               Take back
             </Button>
@@ -361,17 +368,18 @@ function PlayerBar({ state, side, name, thinking, onFlag }: { state: PlayState; 
       name={name}
       side={side}
       active={active}
+      captured={capturedPieces(allFens(state))[side]}
+      advantage={Math.max(0, lead)}
       sub={thinking ?? (state.config.mode === 'computer' && side === state.config.userSide && name !== 'You' ? 'You' : undefined)}
     >
-      {lead > 0 && <span className="font-mono text-[0.8125rem] text-muted">+{lead}</span>}
       {timed && (
         <span
           role="timer"
           aria-label={`${side === 'w' ? 'White' : 'Black'} clock`}
           className={cx(
-            'rounded-lg px-3 py-1 font-mono text-lg font-semibold shadow-[inset_0_1px_3px_rgb(0_0_0/0.4)]',
-            active ? 'bg-(image:--cta) text-on-accent shadow-[0_2px_0_var(--accent-deep)]' : 'bg-well text-muted',
-            running && left < 20_000 && 'bg-none! bg-blunder text-white',
+            'rounded-md px-3 py-1 font-mono text-lg font-semibold',
+            active ? 'bg-accent text-on-accent' : 'bg-well text-muted',
+            running && left < 20_000 && 'bg-blunder text-white',
           )}
         >
           {formatClock(left)}

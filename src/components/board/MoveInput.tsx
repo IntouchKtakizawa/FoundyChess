@@ -35,7 +35,7 @@ export function MoveInput({ onMove, disabled, className }: { onMove: (move: stri
         spellCheck={false}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
-        className="field min-w-0 max-w-36 py-1.5 font-mono text-sm aria-invalid:border-blunder"
+        className="pointer-coarse:min-h-11 field max-w-36 py-1.5 font-mono text-sm aria-invalid:border-blunder"
       />
       {invalid && (
         <span id={`${id}-error`} role="alert" className="text-sm text-blunder">

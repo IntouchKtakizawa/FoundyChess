@@ -1,184 +1,247 @@
-import { BookOpen, Brain, Crosshair, Lightbulb, Puzzle, ScanSearch, Trophy } from 'lucide-react'
-import { useMemo } from 'react'
-import { Link } from 'react-router'
-import { GameCard } from '@/components/games/GameCard'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { GameRow } from '@/components/GameRow'
+import { ratingPools, recentForm, type Period } from '@/components/home/form'
 import { GuestSteps } from '@/components/home/GuestSteps'
-import { HeroBoard } from '@/components/home/HeroBoard'
-import { RatingCard, ResultsCard, WeekCard } from '@/components/home/FormCards'
-import { HomeHero } from '@/components/home/HomeHero'
-import { OpeningShelf } from '@/components/home/OpeningShelf'
-import { ProgressTiles } from '@/components/home/ProgressTiles'
-import { TrainNext } from '@/components/home/TrainNext'
-import type { Step } from '@/components/home/types'
-import { buttonClass, Card, IconTile, Loading } from '@/components/ui'
+import { NextUp } from '@/components/home/NextUp'
+import { practiceDays, practiceStreak } from '@/components/home/practice'
+import { QuickAnalysis } from '@/components/home/QuickAnalysis'
+import { RecentGames } from '@/components/home/RecentGames'
+import { HomeSkeleton } from '@/components/home/Skeleton'
+import { Summary } from '@/components/home/Summary'
+import { AccuracyCard, more, PerformanceCard, RatingHistoryCard } from '@/components/home/Trends'
+import { Week } from '@/components/home/Week'
+import { NotEnough } from '@/components/reports/common'
+import { MissingList, PlanItem } from '@/components/training/Plan'
+import { buttonClass, Card, Skeleton } from '@/components/ui'
 import { useAccount, useCollection } from '@/contexts/AccountContext'
-import { recentResults, summarisePlayer } from '@/features/games/view'
-import { savedAccounts } from '@/features/imports/accounts'
-import { isDue } from '@/features/openings/repertoire'
+import { SPEED_LABELS } from '@/features/chess/library'
+import { opponentOf } from '@/features/games/view'
 import { puzzleProgress } from '@/features/puzzles/level'
-import { accuracyTrend, classCounts, ownGames, results, reviewByGame } from '@/features/stats/aggregate'
-import { weaknesses } from '@/features/stats/insights'
-import { ratingSeries } from '@/features/stats/reports'
-import { ENDGAMES } from '@/features/training/endgames'
-import { mistakeExercises } from '@/features/training/mistakes'
-import { useBook } from '@/hooks/useBook'
-import { dayKey, plural } from '@/utils'
+import { accuracyTrend, byOpening, bySpeed, ownGames, reviewByGame } from '@/features/stats/aggregate'
+import { describeSources, ratingHistories, recentAnalyses } from '@/features/stats/reports'
+import { trainingPlan } from '@/features/training/recommend'
+import type { StoredGame } from '@/types'
+import { formatDate, plural } from '@/utils'
 
-const DAY = 86_400_000
-const more = 'text-sm font-medium text-accent-text underline underline-offset-4'
+// Returning players never see this board, so they do not download it.
+const HeroBoard = lazy(() => import('@/components/home/HeroBoard').then((module) => ({ default: module.HeroBoard })))
+
+const PRACTICE = [
+  { to: '/puzzles?mode=daily', title: 'Daily puzzle', note: 'The same one for everybody today' },
+  { to: '/puzzles', title: 'Puzzles', note: 'Tactics near your level' },
+  { to: '/training?section=endgames', title: 'Endgame lessons', note: 'Theory positions against Stockfish' },
+  { to: '/training?section=calculation', title: 'Calculate a line', note: 'In your head, then compare' },
+]
 
 export default function OverviewPage() {
   const { user } = useAccount()
+  const navigate = useNavigate()
   const games = useCollection('games')
   const reviews = useCollection('reviews')
   const attempts = useCollection('attempts')
   const lines = useCollection('repertoire')
   const sessions = useCollection('sessions')
+  const [period, setPeriod] = useState<Period>(30)
   const data = useMemo(() => {
     if (!games || !reviews || !attempts || !lines || !sessions) return null
-    const recent = [...games].sort((a, b) => b.playedAt - a.playedAt)
+    // Undated games come last, whatever sign the other dates have.
+    const recent = [...games].sort((a, b) => Number(b.playedAt !== 0) - Number(a.playedAt !== 0) || b.playedAt - a.playedAt)
     const map = reviewByGame(reviews)
     const own = ownGames(games)
-    const trend = accuracyTrend(own, map)
-    const solvedMistakes = new Set(sessions.filter((item) => item.kind === 'mistake' && item.success).map((item) => item.refId))
-    const doneEndgames = new Set(sessions.filter((item) => item.kind === 'endgame' && item.success).map((item) => item.refId))
-    const mistakes = mistakeExercises(games, reviews, sessions).filter((item) => !solvedMistakes.has(item.id)).length
-    // Days with any practice, from puzzle attempts and training sessions.
-    const practice = new Map<string, number>()
-    for (const time of [...attempts.map((item) => item.attemptedAt), ...sessions.map((item) => item.at)]) practice.set(dayKey(time), (practice.get(dayKey(time)) ?? 0) + 1)
     return {
       recent,
       map,
-      analysed: recent.filter((game) => map.has(game.id)),
-      overall: results(own),
-      accuracy: trend.at(-1)?.average ?? null,
-      puzzles: puzzleProgress(attempts),
-      attempts: attempts.length,
-      dailyDone: attempts.some((item) => item.mode === 'daily' && dayKey(item.attemptedAt) === dayKey()),
-      due: lines.filter((line) => isDue(line)).length,
-      mistakes,
-      solvedMistakes: solvedMistakes.size,
-      endgamesDone: doneEndgames.size,
-      nextEndgame: ENDGAMES.find((item) => !doneEndgames.has(item.id)),
-      sessionsThisWeek: sessions.filter((item) => item.at > Date.now() - 7 * DAY).length,
-      practice,
-      player: summarisePlayer(games),
       own,
-      series: ratingSeries(own, 'all'),
-      brilliants: classCounts(own, map).brilliant ?? 0,
-      insights: weaknesses(games, reviews, attempts).slice(0, 3),
-      strip: recentResults(own, 12),
+      analysed: recentAnalyses(games, reviews),
+      // Undated games have no place in the order, so they must not enter the average either.
+      trend: accuracyTrend(own.filter((game) => game.playedAt !== 0), map),
+      level: attempts.length ? puzzleProgress(attempts).level : null,
+      // A puzzle solved again is still one puzzle.
+      solved: new Set(attempts.filter((item) => item.solved).map((item) => item.puzzleId)).size,
+      unassigned: recent.filter((game) => !game.userSide),
+      waiting: recent.filter((game) => game.userSide && !map.has(game.id)),
+      practice: practiceDays(attempts, sessions),
+      histories: ratingHistories(own),
+      speeds: bySpeed(own, map, SPEED_LABELS),
+      openings: byOpening(own, map),
+      plan: trainingPlan({ games, reviews, attempts, lines, sessions }),
       started: games.length + attempts.length + lines.length + sessions.length > 0,
     }
   }, [attempts, games, lines, reviews, sessions])
-  const { book } = useBook()
-  if (!data) return <Loading />
+  const form = useMemo(() => data && { form: recentForm(data.own, data.map, period), pools: ratingPools(data.histories, period) }, [data, period])
+  if (!data || !form) return <HomeSkeleton />
+  if (!data.started) return <GuestHome signedIn={Boolean(user)} />
 
-  // Estimates are rough and say so. They come from how many items are waiting, not from a model.
-  const steps: (Step & { show: boolean })[] = [
-    { id: 'daily', show: !data.dailyDone, to: '/puzzles?mode=daily', title: 'Solve the daily puzzle', note: data.puzzles.dailyStreak ? `${plural(data.puzzles.dailyStreak, 'day')} in a row so far` : 'A new one every day', minutes: 3, icon: Puzzle, hue: 'puzzle' },
-    { id: 'openings', show: data.due > 0, to: '/training?section=openings', title: 'Drill your openings', note: `${plural(data.due, 'line')} due`, minutes: Math.min(15, Math.max(2, data.due * 2)), icon: BookOpen, hue: 'open' },
-    { id: 'mistakes', show: data.mistakes > 0, to: '/training?section=mistakes', title: 'Fix your own mistakes', note: `${plural(data.mistakes, 'position')} from reviewed games`, minutes: Math.min(15, Math.max(3, data.mistakes)), icon: Crosshair, hue: 'analysis' },
-    { id: 'endgame', show: Boolean(data.nextEndgame), to: `/training?section=endgames&id=${data.nextEndgame?.id}`, title: `Endgame: ${data.nextEndgame?.name}`, note: data.nextEndgame?.goal === 'win' ? 'Win it against Stockfish' : 'Hold the draw against Stockfish', minutes: 8, icon: Trophy, hue: 'train' },
-    { id: 'calc', show: true, to: '/training?section=calculation', title: 'Calculate a line', note: 'In your head, then compare', minutes: 6, icon: Brain, hue: 'train' },
-  ]
-  const unreviewed = data.recent.filter((game) => game.userSide && !data.map.has(game.id))
-  const list = steps.filter((item) => item.show).slice(0, 4)
-  // Until a first review exists, reviewing is the most useful thing to do: it feeds everything else.
-  const first = unreviewed[0] && data.map.size === 0 ? { id: 'review', to: `/analysis?game=${encodeURIComponent(unreviewed[0].id)}`, title: 'Review your latest game', note: 'See where it was decided', icon: ScanSearch, hue: 'analysis' as const } : null
-  const action: Step = first ?? list[0]!
   const firstName = user?.name?.split(' ')[0]
-  const accounts = savedAccounts()
-  const hasOpenings = data.own.some((game) => game.opening)
-
-  if (!data.started) {
-    return (
-      <div className="workbench">
-        <GuestSteps />
-        <section className="scratchboard panel" aria-labelledby="board-title">
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="board-title" className="display text-lg">Practice board</h2>
-            <span className="text-xs text-muted">Moves aren’t saved</span>
-          </header>
-          <HeroBoard />
-        </section>
-        <TrainNext steps={list} title="Start practicing" />
-      </div>
-    )
-  }
+  const openGame = (id: string) => void navigate(`/analysis?game=${encodeURIComponent(id)}`)
+  const streak = practiceStreak(data.practice)
+  const [first, ...others] = data.plan.items
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <HomeHero name={data.player.name} source={data.player.source} firstName={firstName} unreviewed={unreviewed.length} action={action} />
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div>
+          <h1 className="display text-2xl">{firstName ? `Welcome back, ${firstName}` : 'Overview'}</h1>
+          <p className="text-[0.8125rem] text-muted">
+            {plural(data.recent.length, 'game')} saved, {plural(data.analysed.length, 'game')} analysed
+          </p>
+        </div>
+        <div className="min-w-0 flex-1 basis-72 lg:ml-auto lg:max-w-[46rem]">
+          <QuickAnalysis compact />
+        </div>
+      </header>
 
-      <div className="dashboard-metrics stagger grid md:grid-cols-2 xl:grid-cols-3">
-        <RatingCard player={data.player} series={data.series.points} speed={data.series.speed} accounts={accounts} />
-        <ResultsCard overall={data.overall} strip={data.strip} accuracy={data.accuracy} brilliants={data.brilliants} reviewed={data.map.size > 0} />
-        <WeekCard practice={data.practice} sessions={data.sessionsThisWeek} />
-      </div>
-
-      <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          <TrainNext steps={list} title="Train next" eyebrow="From your own data" />
-          {hasOpenings && (
-            <Card title="Your openings" eyebrow="Most played" action={<Link to="/statistics?tab=openings" className={more}>All openings</Link>}>
-              <OpeningShelf games={data.own} book={book} />
-            </Card>
-          )}
-          {data.recent.length > 0 && (
-            <Card title="Recent games" action={<Link to="/library" className={more}>Game library</Link>}>
-              <ul className="grid gap-2" data-testid="recent-games">
-                {data.recent.slice(0, 5).map((game) => (
-                  <GameCard key={game.id} game={game} review={data.map.get(game.id)} detailed={false} />
-                ))}
-              </ul>
-            </Card>
-          )}
-          {data.analysed.length > 0 && (
-            <Card title="Saved analyses">
-              <ul className="grid gap-2" data-testid="saved-analyses">
-                {data.analysed.slice(0, 4).map((game) => (
-                  <GameCard key={game.id} game={game} review={data.map.get(game.id)} detailed={false} />
-                ))}
-              </ul>
-            </Card>
-          )}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <div className="contents min-w-0 xl:block xl:space-y-4">
+          <Summary
+            form={form.form}
+            pools={form.pools}
+            period={period}
+            onPeriod={setPeriod}
+            sources={describeSources(data.own)}
+            unassigned={data.unassigned.length}
+            unassignedId={data.unassigned[0]?.id}
+            level={data.level}
+            solved={data.solved}
+          />
+          <section aria-labelledby="recent-title" className="panel overflow-hidden max-xl:order-3">
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
+              <h2 id="recent-title" className="text-base font-semibold">
+                Recent games
+              </h2>
+              {data.recent.length > 0 && (
+                <Link to="/library" className={more}>
+                  All games
+                </Link>
+              )}
+            </div>
+            {data.recent.length > 0 ? (
+              <RecentGames games={data.recent.slice(0, 8)} reviews={data.map} />
+            ) : (
+              <div className="border-t border-line px-4 py-3">
+                <NotEnough>
+                  No games yet.{' '}
+                  <Link to="/import" className={more}>
+                    Import some
+                  </Link>{' '}
+                  or{' '}
+                  <Link to="/play" className={more}>
+                    play one here
+                  </Link>
+                  .
+                </NotEnough>
+              </div>
+            )}
+          </section>
         </div>
 
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          <Card title="Latest game" eyebrow={data.recent[0] ? 'Replay it' : undefined}>
-            <div className="mx-auto max-w-[30rem] xl:max-w-none">
-              <HeroBoard key={data.recent[0]?.id ?? 'empty'} game={data.recent[0]} review={data.recent[0] && data.map.get(data.recent[0].id)} />
+        <div className="contents min-w-0 xl:block xl:space-y-4">
+          <section aria-labelledby="next-title" className="panel overflow-hidden max-xl:order-2" data-testid="next-step">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
+              <h2 id="next-title" className="text-base font-semibold">
+                Do this next
+              </h2>
+              <Link to="/training" className={more}>
+                Full plan
+              </Link>
             </div>
-          </Card>
-          <ProgressTiles
-            level={data.attempts ? data.puzzles.level : null}
-            endgames={data.endgamesDone}
-            endgameTotal={ENDGAMES.length}
-            solved={data.solvedMistakes}
-            openMistakes={data.mistakes}
-            due={data.due}
-          />
-          {data.insights.length > 0 && (
-            <Card title="Insights from your games">
-              <ul className="grid gap-2.5" data-testid="insights">
-                {data.insights.map((item) => (
-                  <li key={item.id} className="panel-well flex gap-3 p-3">
-                    <IconTile icon={Lightbulb} hue="puzzle" size="sm" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold">{item.title}</p>
-                      <p className="mt-0.5 text-[0.8125rem] text-muted">{item.detail}</p>
-                      <Link to={item.action.to} className={buttonClass('primary', 'sm', 'mt-2.5')}>
-                        {item.action.label}
-                      </Link>
-                    </div>
+            {first ? <PlanItem item={first} lead narrow /> : <MissingList missing={data.plan.missing} />}
+            {others.length > 0 && (
+              <ol start={2} className="divide-y divide-line border-t border-line">
+                {others.slice(0, 2).map((item) => (
+                  <li key={item.id}>
+                    <Link to={item.task.to} className="flex items-baseline justify-between gap-4 px-4 py-2 text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-[44px] pointer-coarse:items-center">
+                      <span className="min-w-0 truncate font-medium">{item.finding}</span>
+                      <span className="shrink-0 text-muted tabular-nums">{item.pointsPerGame === null ? 'no estimate' : `${item.pointsPerGame.toFixed(2)} a game`}</span>
+                    </Link>
                   </li>
                 ))}
-              </ul>
-            </Card>
-          )}
+              </ol>
+            )}
+          </section>
+          {data.waiting.length > 0 && <Waiting games={data.waiting} />}
+          <div className="max-xl:order-4">
+            <Week practice={data.practice} title="Practice" note={streak ? `${plural(streak, 'day')} in a row` : undefined} />
+          </div>
         </div>
       </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <RatingHistoryCard histories={data.histories} />
+        <AccuracyCard trend={data.trend} onOpen={openGame} />
+        <PerformanceCard title="By time control" first="Time control" rows={data.speeds} to="/statistics" empty="Unavailable until a game with your side known is saved." />
+        <PerformanceCard title="Most played openings" first="Opening" rows={data.openings} to="/statistics?tab=openings" empty="Unavailable until a game with a recognised opening and your side is saved." />
+      </div>
+      <Card title="Recent analyses">
+        {data.analysed.length > 0 ? (
+          <ul data-testid="saved-analyses" className="grid gap-x-8 lg:grid-cols-2">
+            {data.analysed.slice(0, 4).map(({ game, review }) => (
+              <GameRow key={game.id} game={game} review={review} analysed />
+            ))}
+          </ul>
+        ) : (
+          <NotEnough>Nothing analysed yet. Finished game reviews are listed here.</NotEnough>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** The user's own games without a review, which no accuracy or finding includes. */
+function Waiting({ games }: { games: StoredGame[] }) {
+  return (
+    <section aria-labelledby="waiting-title" className="panel overflow-hidden max-xl:order-4" data-testid="not-analysed">
+      <div className="flex items-baseline justify-between gap-3 px-4 py-2">
+        <h2 id="waiting-title" className="text-base font-semibold">
+          Not analysed yet
+        </h2>
+        <span className="text-[0.8125rem] text-muted">{plural(games.length, 'game')}</span>
+      </div>
+      <ul className="divide-y divide-line border-t border-line">
+        {games.slice(0, 3).map((game) => (
+          <li key={game.id} className="flex items-center justify-between gap-3 px-4 py-1.5 text-[0.8125rem]">
+            <span className="min-w-0 truncate">
+              <span className="text-muted">vs </span>
+              {opponentOf(game)?.name}
+              <span className="text-muted">, {formatDate(game.playedAt)}</span>
+            </span>
+            <Link to={`/analysis?game=${encodeURIComponent(game.id)}&review`} aria-label={`Review the game vs ${opponentOf(game)?.name}, ${formatDate(game.playedAt)}`} className={buttonClass('secondary', 'sm')}>
+              Review
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-line px-4 py-2 text-[0.75rem] text-muted">Accuracy and your plan leave these out.</p>
+    </section>
+  )
+}
+
+function GuestHome({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="workbench">
+      <div className="space-y-6">
+        <header>
+          <h1 className="display max-w-[22ch] text-[1.75rem] sm:text-[2.125rem]">Find out where your games are decided</h1>
+          <p className="mt-2 max-w-[56ch] text-sm text-muted">
+            Stockfish grades each move and shows a stronger line. The numbers you will see here come only from your own games and practice.{!signedIn && ' No account needed; your data stays on this device.'}
+          </p>
+        </header>
+        <QuickAnalysis />
+        <GuestSteps />
+        <NextUp steps={PRACTICE} title="Practise without any games" />
+      </div>
+      <section className="scratchboard" aria-labelledby="board-title">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 id="board-title" className="text-base font-semibold">
+            Practice board
+          </h2>
+          <span className="text-[0.8125rem] text-muted">Moves aren’t saved</span>
+        </div>
+        <Suspense fallback={<Skeleton className="aspect-square w-full" />}>
+          <HeroBoard />
+        </Suspense>
+      </section>
     </div>
   )
 }

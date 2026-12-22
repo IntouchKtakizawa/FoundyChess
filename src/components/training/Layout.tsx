@@ -1,6 +1,7 @@
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Badge, hueStyle, IconTile, type Hue } from '@/components/ui'
+import { TOUCH } from '@/components/layout/touch'
+import { Badge, hueStyle, IconTile, Skeleton, type Hue } from '@/components/ui'
 import type { Side } from '@/types'
 import { cx } from '@/utils'
 
@@ -10,11 +11,24 @@ import { cx } from '@/utils'
  */
 export function ExerciseLayout({ board, children, size = 13 }: { board: ReactNode; children: ReactNode; size?: number }) {
   return (
-    <div className="game-workspace">
-      <div className="mx-auto w-full min-w-0" style={{ maxWidth: `min(100%, max(21rem, 100dvh - ${size}rem))` }}>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
+      <div className="mx-auto w-full min-w-0" style={{ maxWidth: `min(100%, calc(100dvh - ${size}rem))` }}>
         {board}
       </div>
-      <div className="stagger min-w-0 space-y-4 lg:sticky lg:top-4">{children}</div>
+      <div className="min-w-0 space-y-4 lg:sticky lg:top-4">{children}</div>
+    </div>
+  )
+}
+
+/** The same two columns while an exercise loads. */
+export function ExerciseSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status">
+      <span className="sr-only">{label}</span>
+      <ExerciseLayout board={<Skeleton className="aspect-square w-full" />}>
+        <Skeleton className="h-32" />
+        <Skeleton className="h-36" />
+      </ExerciseLayout>
     </div>
   )
 }
@@ -34,10 +48,10 @@ export function TaskHeader({ icon, hue, eyebrow, title, side, children }: { icon
   return (
     <div className="panel p-4">
       <div className="flex items-center gap-3">
-        <IconTile icon={icon} hue={hue} size="lg" solid />
+        <IconTile icon={icon} hue={hue} />
         <div className="min-w-0">
           <p className="eyebrow">{eyebrow}</p>
-          <p className="display truncate text-xl">{title}</p>
+          <p className="display truncate text-lg">{title}</p>
         </div>
       </div>
       {(side || children) && (
@@ -67,7 +81,7 @@ export function StatusPanel({ tone = 'neutral', hue = 'train', stage, testId, li
   return (
     <div className="panel relative overflow-hidden p-4 pl-5" style={hueStyle(hue)} aria-live={live ? 'polite' : undefined} data-testid={testId}>
       <span aria-hidden className={cx('pointer-events-none absolute inset-0', TINT[tone])} />
-      <span aria-hidden className={cx('absolute inset-y-0 left-0 w-1', EDGE[tone])} />
+      <span aria-hidden className={cx('absolute inset-y-0 left-0 w-0.5', EDGE[tone])} />
       <div key={stage} className="relative animate-[rise_0.34s_cubic-bezier(0.2,0.7,0.3,1)]">
         {children}
       </div>
@@ -88,5 +102,5 @@ export function Verdict({ success, children }: { success: boolean; children: Rea
 
 /** A row of action buttons that sits under the status text. */
 export function Actions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex flex-wrap gap-2">{children}</div>
+  return <div className={cx('mt-4 flex flex-wrap gap-2', TOUCH)}>{children}</div>
 }

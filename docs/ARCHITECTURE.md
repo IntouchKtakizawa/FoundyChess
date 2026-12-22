@@ -22,7 +22,10 @@ Pages depend on features and services, never the other way round. `features/` ca
 
 ## Engine
 
-[`service.ts`](../src/features/engine/service.ts) owns **one** Stockfish worker for the whole app. The newest request wins, and a search that is no longer needed is stopped first. The worker is released after 90 seconds without use. Scores are converted to White's point of view at the UCI boundary, so no other code has to think about orientation.
+Two groups of Stockfish workers never share work:
+
+- **Live**: [`service.ts`](../src/features/engine/service.ts) owns one worker for the board, the computer opponent and training. The newest request wins, and a search that is no longer needed is stopped first. The worker is released after 90 seconds without use. Scores are converted to White's point of view at the UCI boundary, so no other code has to think about orientation.
+- **Reviews**: [`runner.ts`](../src/features/analysis/runner.ts) runs one review at a time on a [pool](../src/features/engine/pool.ts) of one to four workers, started for the review and shut down after it. [`queue.ts`](../src/features/analysis/queue.ts) feeds it many games in the background; a review started by hand goes first. The queue lives in `ReviewQueueContext`, so it survives a change of page but not a reload.
 
 The single-threaded build is used because GitHub Pages cannot send the headers that shared memory needs. [`device.ts`](../src/features/engine/device.ts) picks lower defaults on weak devices.
 
@@ -64,9 +67,13 @@ Guest data is copied into an account only when the user asks for it.
 | Service | Used for | Sign-in |
 | --- | --- | --- |
 | Lichess opening explorer | Master and player statistics | Players dataset only |
-| Lichess games | Import | For a player's game list; not for a single game |
+| Lichess games and public profile | Import and current ratings | No; sign-in is optional |
 | Lichess tablebase | Checking endgame lessons | No |
 | Chess.com public API | Import | No |
 | Firebase | Accounts and sync | Google |
 
-Lichess sign-in uses OAuth with PKCE and asks for no permissions. Passwords are only ever typed on the provider's own site. After a rate-limit answer the app tells the user to wait and does not retry by itself.
+Lichess sign-in uses OAuth with PKCE and asks for no permissions. Passwords are only ever typed on the provider's own site. Requests to one site run one after the other ([`http.ts`](../src/features/imports/http.ts)). After a rate-limit answer the app shows how long to wait, remembers it across reloads ([`cooldown.ts`](../src/features/imports/cooldown.ts)) and does not retry by itself. Closed Chess.com months are cached ([`cache.ts`](../src/features/imports/cache.ts)). "Get new games" ([`sync.ts`](../src/features/imports/sync.ts)) starts from the newest stored game and stores games while they arrive.
+
+## Statistics
+
+`features/stats/` holds one file per question: `progress`, `consistency`, `opponents`, `openings`, `time`, `compare`, `reports`. All read reviews through `reviewByGame`, which turns the flags of old reviews into classes, and phases through `phaseOfMove`, so that two pages cannot count the same move differently. `features/training/recommend.ts` builds the training plan from the same parts. Formulas and minimum samples are in [ANALYSIS.md](ANALYSIS.md#9-statistics-over-many-games).

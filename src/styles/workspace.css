@@ -1,40 +1,18 @@
-/* The board sits alongside today's practice when both have enough space. */
-.workbench {
-  display: grid;
-  gap: var(--space-section);
-  max-width: 40rem;
-  margin-inline: auto;
-}
-.workbench > *, .dashboard-metrics > * { min-width: 0; }
-.welcome { align-self: center; padding-block: var(--space-row); }
-.welcome h1 {
-  margin-block: 1.1rem;
-  font-size: clamp(2rem, 3.35vw, 3rem);
-  max-width: 20ch;
-  line-height: 1.06;
-  letter-spacing: -.045em;
-}
-.welcome h1 span { color: var(--accent-text); }
-.welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-row);
-  margin: 1.5rem 0 .4rem;
-}
-.scratchboard { padding: clamp(.7rem, 1.4vw, 1.25rem); }
-.scratchboard [data-testid='hero-board'] { display: grid; gap: .45rem; grid-template-columns: minmax(0,1fr); }
-.dashboard-metrics, .profile-counts {
+/* Home before there is any data: what to do on the left, a board to play on at the right. */
+.workbench { display: grid; gap: var(--space-section); }
+.workbench > * { min-width: 0; }
+.scratchboard { width: 100%; max-width: 36rem; margin-inline: auto; }
+.profile-counts {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
 }
-.dashboard-metrics > section, .profile-counts > li {
+.profile-counts > li {
   border: 0;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
 }
-.dashboard-metrics > section + section { border-top: 1px solid var(--line); }
 .profile-counts a { border-radius: var(--radius-panel); }
 .profile-counts a:hover { background: var(--raised); }
 .data-tools {
@@ -47,34 +25,61 @@
 }
 .data-tools > * { max-width: 100%; }
 .data-tools [aria-label='Result'] { flex-wrap: wrap; }
+/* The help below the search field needs the whole width of the row. */
+.library-search { flex: 2 1 18rem; min-width: 0; }
+.library-search:has(section) { flex-basis: 100%; }
+.library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .5rem;
+  min-height: 2.75rem;
+  margin-top: .5rem;
+}
+.game-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.game-table :is(th, td) {
+  height: 2.25rem;
+  padding: 0 .75rem 0 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.game-table :is(th, td).text-right { text-align: right; }
+.game-table thead th { font-weight: 500; color: var(--muted); border-bottom-color: var(--line-strong); }
+.game-table tbody tr { cursor: pointer; }
+.game-table tbody tr:hover { background: var(--raised); }
+.game-table tbody tr[data-selected] { background: var(--accent-soft); }
+.game-table .game-name { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+/* The only column that may shrink: it takes what the others leave. */
+.game-table .game-opening { width: 99%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.game-sort { display: inline-flex; align-items: center; gap: .2rem; min-height: 2.25rem; }
+.game-sort:hover { color: var(--text); }
+.game-check { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; cursor: pointer; }
+.game-delete { width: 2rem; height: 2rem; min-height: 0; opacity: 0; }
+.game-table tr:is(:hover, :focus-within) .game-delete { opacity: 1; }
+@media (hover: none) { .game-delete { opacity: 1; } }
+@media (pointer: coarse) {
+  .game-table :is(th, td), .game-sort, .game-check { height: 2.75rem; }
+  .game-check, .game-delete { width: 2.75rem; height: 2.75rem; }
+}
 .data-tools [aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
 @media (max-width: 40rem) {
-  .welcome-actions > * { flex: 1 1 10rem; }
-  .data-tools > label:first-child { flex-basis: 100%; min-width: 0; }
+  .library-search { flex-basis: 100%; }
   .data-tools [aria-label='Result'] { width: 100%; }
   .data-tools [aria-label='Result'] button { flex: auto; padding-inline: .5rem; }
   .data-tools select { font-size: 1rem; }
 }
-@media (min-width: 48rem) {
-  .dashboard-metrics > section:nth-child(2) { border-top: 0; border-left: 1px solid var(--line); }
-}
-@media (min-width: 52rem) {
+@media (min-width: 64rem) {
   .workbench {
-    max-width: 78rem;
-    grid-template-columns: minmax(0,1fr) minmax(22rem, 48%);
-    column-gap: clamp(1.5rem, 4vw, 4.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 46%);
+    column-gap: clamp(1.5rem, 3vw, 3rem);
     align-items: start;
-    grid-template-rows: auto 1fr;
   }
-  .scratchboard { grid-column: 2; grid-row: 1 / span 2; }
-}
-@media (min-width: 80rem) {
-  .dashboard-metrics > section:last-child { border-top: 0; border-left: 1px solid var(--line); }
-  .returning .returning-content {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) minmax(26rem,1.1fr);
-    gap: .25rem 2rem;
-    align-items: center;
-  }
-  .returning-content > .panel-well { grid-area: 1 / 2 / 5 / 3; margin-top: 0; }
+  /* The whole board and its controls fit the window. */
+  .scratchboard { max-width: min(36rem, calc(100dvh - 15rem)); }
 }

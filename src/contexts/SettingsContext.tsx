@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCollection, useStore } from './AccountContext'
-import { defaultSettings, loadSettings, sanitizeSettings, saveSettings, SYNCED_SETTINGS, type Settings } from './settings'
+import { defaultSettings, loadSettings, sanitizeSettings, saveSettings, SYNCED_SETTINGS, mergeSynced, type Settings } from './settings'
 
 interface SettingsValue {
   settings: Settings
@@ -38,7 +38,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!record || record.updatedAt <= applied.current) return
     applied.current = record.updatedAt
     setSettings((current) => {
-      const next = sanitizeSettings({ ...current, ...record.value }, current)
+      const next = mergeSynced(current, record.value)
       saveSettings(next)
       return next
     })
@@ -47,8 +47,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const resolvedTheme = settings.theme === 'system' ? (systemLight ? 'light' : 'dark') : settings.theme
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme
+    document.documentElement.toggleAttribute('data-reduce-motion', settings.reduceMotion)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolvedTheme === 'dark' ? '#0D0F12' : '#EFF1F4')
-  }, [resolvedTheme])
+  }, [resolvedTheme, settings.reduceMotion])
 
   const update = useCallback(
     (patch: Partial<Settings>) => {

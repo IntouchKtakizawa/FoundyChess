@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reviewByGame } from '@/features/stats/aggregate'
-import { activity, bySide, conversion, ratingSeries, timeUse } from '@/features/stats/reports'
+import { activity, bySide, conversion, ratingSeries } from '@/features/stats/reports'
 import { reviewedMove, storedGame, storedReview } from '../helpers'
 
 const games = [
@@ -54,17 +54,5 @@ describe('conversion', () => {
   })
   it('ignores games without a review', () => {
     expect(conversion([storedGame()], new Map()).reviewed).toBe(0)
-  })
-})
-
-describe('timeUse', () => {
-  it('reads spent time from clock comments and reports missing clocks honestly', () => {
-    const clocks = storedGame({ id: 'c', timeControl: '60+0', userSide: 'w', result: '1-0', pgn: '1. e4 {[%clk 0:00:58]} e5 {[%clk 0:00:55]} 2. Nf3 {[%clk 0:00:50]} Nc6 {[%clk 0:00:52]} 1-0' })
-    const bare = storedGame({ id: 'n', timeControl: '60+0', pgn: '1. e4 e5 1-0' })
-    const out = timeUse([clocks, bare])
-    expect(out.withClocks).toBe(1)
-    expect(out.total).toBe(2)
-    expect(out.perMove[0]).toMatchObject({ moves: 2, seconds: 5 })
-    expect(out.perMove[2]!.moves).toBe(0)
   })
 })

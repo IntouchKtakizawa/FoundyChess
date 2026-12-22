@@ -30,6 +30,8 @@ export interface StoredGame extends SyncRecord {
   result: GameResult
   playedAt: number
   timeControl?: string
+  /** Whether it counted for rating, when the site it came from said so. */
+  rated?: boolean
   speed: Speed
   opening?: OpeningName
   /** Which side the account owner played. Null when nobody was identified. */

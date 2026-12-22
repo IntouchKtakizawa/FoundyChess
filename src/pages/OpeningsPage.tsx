@@ -1,8 +1,8 @@
-import { BookOpen } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { BoardControls } from '@/components/board/BoardControls'
+import { TOUCH } from '@/components/layout/touch'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
 import { ExplorerPanel } from '@/components/openings/ExplorerPanel'
@@ -18,7 +18,7 @@ import { useBook } from '@/hooks/useBook'
 import { useGameTree } from '@/hooks/useGameTree'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import type { Side } from '@/types'
-import { plural } from '@/utils'
+import { cx, plural } from '@/utils'
 
 function treeFrom(moves: readonly string[]) {
   let tree = createTree(START_FEN)
@@ -59,9 +59,6 @@ export default function OpeningsPage() {
     <>
       <PageHeader
         title="Openings"
-        eyebrow="Opening explorer"
-        icon={BookOpen}
-        hue="open"
         intro={book ? `Explore ${book.size.toLocaleString('en')} named lines, compare results, and save the ones you want to play.` : undefined}
       />
       {error && (
@@ -91,9 +88,11 @@ export default function OpeningsPage() {
             lastMove={game.node.uci ? { from: game.node.uci.slice(0, 2), to: game.node.uci.slice(2, 4) } : null}
             label="Opening board"
           />
-          <BoardControls shortcuts game={game} onFlip={flip} />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <MoveInput onMove={game.play} />
+          <div className={TOUCH}>
+            <BoardControls shortcuts game={game} onFlip={flip} />
+          </div>
+          <div className={cx('mt-2 flex flex-wrap items-center justify-between gap-3', TOUCH)}>
+            <MoveInput onMove={game.play} className="max-lg:[&_input]:min-h-[44px]" />
             <Link to={`/analysis?fen=${encodeURIComponent(game.node.fen)}`} className={buttonClass('secondary', 'sm')}>
               Analyze this position
             </Link>
@@ -110,7 +109,7 @@ export default function OpeningsPage() {
               <ul className="panel scroll-thin max-h-60 overflow-y-auto" data-testid="continuations">
                 {continuations.map((move) => (
                   <li key={move.san} className="border-b border-line last:border-0">
-                    <button type="button" onClick={() => game.play(move.san)} className="grid min-h-11 w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-raised">
+                    <button type="button" onClick={() => game.play(move.san)} className="grid min-h-[44px] w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-raised">
                       <span className="font-mono font-semibold">{move.san}</span>
                       <span className="truncate text-muted">{move.opening?.name ?? ''}</span>
                       <span className="text-[0.75rem] text-faint">{plural(move.lines, 'line')}</span>
@@ -144,7 +143,7 @@ export default function OpeningsPage() {
       {yours.some((item) => item.opening) && (
         <section aria-label="Your openings" className="mt-8">
           <div className="mb-3">
-            <p className="eyebrow mb-0.5 text-accent-text">From your games</p>
+            <p className="eyebrow mb-0.5">From your games</p>
             <h2 className="display text-xl">Your openings</h2>
           </div>
           <OpeningCards games={yours} book={book} limit={3} />

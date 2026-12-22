@@ -20,16 +20,16 @@ interface Props {
   onReplay?: () => void
 }
 
-/** Fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
+/** Fills a box of fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
 export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay }: Props) {
   return (
-    <div className="scroll-thin h-44 shrink-0 overflow-y-auto border-t border-line bg-[linear-gradient(180deg,color-mix(in_srgb,var(--raised)_55%,transparent),transparent)] xl:h-48" data-testid="commentary">
+    <div className="scroll-thin min-h-0 flex-1 overflow-y-auto border-t border-line" data-testid="commentary">
       {move ? (
         <div className="animate-rise">
           <MoveHeader move={move} onReplay={onReplay} />
           <CoachCard facts={facts} commentary={commentary} status={status} titled />
         </div>
-      ) : commentary || hasLive ? (
+      ) : commentary || (hasLive && !(analyzing && !facts.mainLine.length)) ? (
         <CoachCard facts={facts} commentary={commentary} status={status} />
       ) : analyzing ? (
         <div role="status" className="space-y-2.5 p-3">
@@ -48,11 +48,11 @@ export function MoveCommentary({ facts, move, commentary, status, analyzing, has
 function MoveHeader({ move, onReplay }: { move: MoveJudgement; onReplay?: () => void }) {
   const info = DISPLAY_INFO[move.classification]
   return (
-    <div className="flex items-center gap-2.5 px-3 pt-3 text-sm">
-      <ClassIcon kind={move.classification} size={28} />
-      <div className="min-w-0 flex-1">
+    <div className="flex items-center gap-2.5 px-3 pt-2 text-sm">
+      <ClassIcon kind={move.classification} size={24} />
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
         <p className="font-mono font-bold">{moveLabel(move.fenBefore, move.san)}</p>
-        <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }}>
+        <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }} title={info.meaning}>
           {info.label}
         </p>
       </div>

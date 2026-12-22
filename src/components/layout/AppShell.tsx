@@ -20,10 +20,12 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ReviewQueueStatus } from '@/components/library/ReviewQueueStatus'
 import { useAccount } from '@/contexts/AccountContext'
+import { preloadPage } from '@/pageModules'
 import { cx } from '@/utils'
 import { LogoMark, Wordmark } from './Logo'
 
@@ -126,18 +128,20 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
     <Link
       to={item.to}
       onClick={onNavigate}
+      onPointerEnter={() => preloadPage(item.to)}
+      onFocus={() => preloadPage(item.to)}
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       aria-current={current ? 'page' : undefined}
       className={cx('rail-link', collapsed && 'rail-icon')}
     >
-      <item.icon size={18} strokeWidth={1.8} aria-hidden />
+      <item.icon size={16} strokeWidth={1.9} aria-hidden />
       {!collapsed && <span>{item.label}</span>}
     </Link>
   )
 }
 
-function Groups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function Groups({ collapsed, onNavigate, columns }: { collapsed: boolean; onNavigate?: () => void; columns?: boolean }) {
   const [closed, setClosed] = useState(readClosedGroups)
   const toggle = (id: string) =>
     setClosed((list) => {
@@ -163,7 +167,7 @@ function Groups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: ()
               </button>
             )}
             {open && (
-              <div className="rail-links">
+              <div className={cx('rail-links', columns && 'grid grid-cols-2 gap-0.5')}>
                 {group.items.map((item) => (
                   <SideLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
                 ))}
@@ -208,14 +212,14 @@ function AccountFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
   )
 }
 
-/** Phone navigation: the four places people go most, and the full menu. */
+/** Phone navigation: the places people go most, and the full menu. */
 const TABS: NavItem[] = [GROUPS[0]!.items[0]!, GROUPS[0]!.items[1]!, GROUPS[0]!.items[3]!, GROUPS[1]!.items[0]!]
-function TabBar({ onMenu }: { onMenu: () => void }) {
+function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { pathname, search } = useLocation()
   // Keep the training tab selected for its nested drills.
   const index = TABS.findIndex((item) => item.to === '/training' ? pathname === item.to : isCurrent(item, pathname, search))
   return (
-    <nav aria-label="Primary" className="rail-tabs fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Primary" className="rail-tabs fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-sidebar pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden">
       <span
         aria-hidden
         className="absolute top-0 left-0 flex w-1/5 justify-center transition-transform duration-200"
@@ -229,7 +233,7 @@ function TabBar({ onMenu }: { onMenu: () => void }) {
           {item.label === 'Training' ? 'Train' : item.label}
         </Link>
       ))}
-      <button type="button" onClick={onMenu} aria-haspopup="dialog" data-active={index < 0}>
+      <button type="button" onClick={onMenu} aria-haspopup="dialog" aria-expanded={menuOpen} data-active={index < 0}>
         <Menu size={20} aria-hidden />
         More
       </button>
@@ -237,40 +241,76 @@ function TabBar({ onMenu }: { onMenu: () => void }) {
   )
 }
 
+/** Width at which the sidebar replaces the phone navigation. Matches the lg breakpoint. */
+const DESKTOP = '(min-width: 1024px)'
+
+/**
+ * The full menu as a bottom sheet. A native modal dialog keeps focus inside, closes on Escape,
+ * returns focus to the button that opened it and keeps page shortcuts from firing behind it.
+ */
+function MenuSheet({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', '')
+    return () => {
+      if (typeof dialog.close === 'function') dialog.close()
+    }
+  }, [])
+  // Widening the window hides the sheet, which must not leave the page behind it blocked.
+  useEffect(() => {
+    const media = window.matchMedia?.(DESKTOP)
+    const change = () => media?.matches && onClose()
+    media?.addEventListener('change', change)
+    return () => media?.removeEventListener('change', change)
+  }, [onClose])
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Menu"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+      className="animate-rise mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg rounded-t-xl border border-b-0 border-line-strong bg-sidebar p-0 text-text shadow-(--shadow) lg:hidden"
+    >
+      <div className="scroll-thin max-h-[85dvh] overflow-y-auto overscroll-contain px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-sidebar py-2 pl-2.5">
+          <h2 className="display text-base">Menu</h2>
+          <button type="button" aria-label="Close menu" onClick={onClose} className="flex size-[44px] items-center justify-center rounded-md text-muted hover:bg-raised hover:text-text">
+            <X size={20} aria-hidden />
+          </button>
+        </div>
+        <Groups collapsed={false} columns onNavigate={onClose} />
+        <AccountFooter collapsed={false} onNavigate={onClose} />
+      </div>
+    </dialog>
+  )
+}
+
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [drawer, setDrawer] = useState(false)
-  const { pathname, search } = useLocation()
+  const { pathname, search, hash } = useLocation()
   const main = useRef<HTMLElement>(null)
-  const drawerRef = useRef<HTMLDialogElement>(null)
   const first = useRef(true)
+  const closeDrawer = useCallback(() => setDrawer(false), [])
   const here = ALL.find((item) => isCurrent(item, pathname, search))?.to
 
+  const anchor = useRef(hash)
+  anchor.current = hash
   useEffect(() => {
-    // Release native dialog modality before moving focus outside the drawer.
-    if (drawerRef.current?.open) drawerRef.current.close()
     setDrawer(false)
     // Announces the new page to screen readers without stealing focus on first load.
     if (first.current) first.current = false
     else {
       main.current?.focus({ preventScroll: true })
-      window.scrollTo(0, 0)
+      // A link to a part of the page scrolls itself, once the page is there.
+      if (!anchor.current) window.scrollTo(0, 0)
     }
   }, [pathname, here])
-
-  useEffect(() => {
-    const dialog = drawerRef.current
-    if (!dialog) return
-    if (!drawer) {
-      if (dialog.open) dialog.close()
-      return
-    }
-    if (!dialog.open) dialog.showModal()
-    const desktop = window.matchMedia('(min-width: 64rem)')
-    const close = () => setDrawer(false)
-    desktop.addEventListener('change', close)
-    return () => desktop.removeEventListener('change', close)
-  }, [drawer])
 
   const toggle = () =>
     setCollapsed((value) => {
@@ -287,11 +327,11 @@ export function AppShell() {
       <aside
         className={cx(
           'rail sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar lg:flex',
-          collapsed ? 'w-16' : 'w-60',
+          collapsed ? 'w-14' : 'w-52',
         )}
       >
         <div className={cx('rail-brand flex items-center justify-between', collapsed && 'flex-col')}>
-          <Link to="/" className="flex items-center gap-2" aria-label="FoundyChess">
+          <Link to="/" className="flex items-center gap-2" aria-label={collapsed ? 'FoundyChess' : undefined}>
             <LogoMark />
             {!collapsed && <Wordmark />}
           </Link>
@@ -306,11 +346,12 @@ export function AppShell() {
           </button>
         </div>
         <Groups collapsed={collapsed} />
+        <ReviewQueueStatus compact={collapsed} className={collapsed ? 'justify-center px-0 text-xs' : 'mx-2'} />
         <AccountFooter collapsed={collapsed} />
       </aside>
 
-      <div className="min-w-0 flex-1 bg-(image:--stage) bg-no-repeat">
-        <header className="sticky top-0 z-30 flex h-[56px] items-center justify-between gap-3 border-b bg-sidebar px-3 lg:hidden">
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b bg-sidebar pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] lg:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -325,42 +366,23 @@ export function AppShell() {
             <LogoMark size={26} />
             <Wordmark compact />
           </Link>
-          <Link to="/settings" aria-label="Settings" className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
-            <Settings size={19} aria-hidden />
-          </Link>
+          <div className="flex items-center">
+            <ReviewQueueStatus compact />
+            <Link to="/settings" aria-label="Settings" className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
+              <Settings size={19} aria-hidden />
+            </Link>
+          </div>
         </header>
-        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12" key={pathname}>
+        <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-6 lg:pt-5 lg:pb-10" key={pathname}>
           <ErrorBoundary key={pathname}>
             <Outlet />
           </ErrorBoundary>
         </main>
       </div>
 
-      <TabBar onMenu={() => setDrawer(true)} />
+      <TabBar onMenu={() => setDrawer(true)} menuOpen={drawer} />
 
-      <dialog
-        ref={drawerRef}
-        aria-label="Menu"
-        onClose={() => setDrawer(false)}
-        onClick={(event) => event.target === drawerRef.current && setDrawer(false)}
-        className="rail-drawer m-0 h-dvh max-h-dvh w-[min(19rem,85vw)] max-w-none border-r bg-sidebar p-0 text-text"
-      >
-        {drawer && (
-          <div className="rail flex h-full flex-col">
-            <div className="rail-brand flex items-center justify-between">
-              <Link to="/" className="flex items-center gap-2" onClick={() => setDrawer(false)}>
-                <LogoMark />
-                <Wordmark />
-              </Link>
-              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
-                <X size={18} aria-hidden />
-              </button>
-            </div>
-            <Groups collapsed={false} onNavigate={() => setDrawer(false)} />
-            <AccountFooter collapsed={false} onNavigate={() => setDrawer(false)} />
-          </div>
-        )}
-      </dialog>
+      {drawer && <MenuSheet onClose={closeDrawer} />}
     </div>
   )
 }

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SPEED_LABELS } from '@/features/chess/library'
 import { START_FEN } from '@/features/chess/position'
-import { accuracyTrend, ALL_GAMES, byOpening, bySpeed, byTheme, importedRatings, mistakesByPhase, openingFamily, ownGames, phaseOf, results, reviewByGame } from '@/features/stats/aggregate'
-import { MINIMUM, weaknesses } from '@/features/stats/insights'
+import { accuracyTrend, ALL_GAMES, byOpening, bySpeed, byTheme, importedRatings, mistakesByPhase, openingFamily, ownGames, phaseOf, results, reviewByGame, classCounts } from '@/features/stats/aggregate'
 import { attempt, reviewedMove, storedGame, storedReview } from '../helpers'
 
 const games = [
@@ -67,37 +66,15 @@ describe('groups', () => {
     const list = [attempt({ themes: ['pin'] }), attempt({ themes: ['pin'], usedHint: true }), attempt({ themes: ['pin'], rated: false })]
     expect(byTheme(list)).toEqual([{ id: 'pin', label: 'Pins', attempts: 2, solved: 1, rate: 0.5 }])
   })
-})
 
-describe('weaknesses', () => {
-  const failing = Array.from({ length: 10 }, () => attempt({ themes: ['skewer'], solved: false }))
-  const solving = (count: number) => Array.from({ length: count }, () => attempt({ themes: ['fork'] }))
-
-  it('say nothing without enough data', () => {
-    expect(weaknesses([], [], [])).toEqual([])
-    expect(weaknesses([], [], [...failing, ...solving(MINIMUM.totalAttempts - failing.length - 1)])).toEqual([])
+  it('counts the flags of method 1 as the classes shown', () => {
+    const review = storedReview({ gameId: 'a', methodVersion: 1, moves: [reviewedMove({ classification: 'best', isTheory: true }), reviewedMove({ ply: 3, classification: 'mistake', missedOpportunity: true })] })
+    expect(classCounts([games[0]!], reviewByGame([review]))).toEqual({ book: 1, missed: 1 })
   })
 
-  it('name a theme that is clearly behind, with its numbers', () => {
-    const [found] = weaknesses([], [], [...failing, ...solving(20)])
-    expect(found).toMatchObject({ id: 'theme-skewer', action: { to: '/puzzles?theme=skewer' } })
-    expect(found!.detail).toContain('0 of 10')
-  })
-
-  it('name the weakest phase only with enough reviewed games', () => {
-    const ending = '4k3/8/8/8/8/8/4P3/4K2R w K - 0 40'
-    const moves = Array.from({ length: 40 }, (_, index) => (index < 20 ? reviewedMove({ classification: 'best' }) : reviewedMove({ ply: 81, fenBefore: ending, classification: index < 24 ? 'blunder' : 'best' })))
-    const make = (count: number) => {
-      const own = Array.from({ length: count }, (_, index) => storedGame({ id: `w${index}` }))
-      return weaknesses(own, own.map((game) => storedReview({ id: game.id, gameId: game.id, moves })), [])
-    }
-    expect(make(MINIMUM.reviewedGames - 1)).toEqual([])
-    expect(make(MINIMUM.reviewedGames)[0]).toMatchObject({ id: 'phase-endgame' })
-  })
-
-  it('name an opening that scores badly', () => {
-    const lost = Array.from({ length: 6 }, (_, index) => storedGame({ id: `l${index}`, result: '0-1', opening: { eco: 'C20', name: "King's Pawn Game" } }))
-    expect(weaknesses(lost, [], []).map((item) => item.id)).toEqual(["opening-w|King's Pawn Game"])
-    expect(weaknesses(lost.slice(1), [], [])).toEqual([])
+  it('takes the move number of a set-up position from its first move', () => {
+    const late = 'r1bq1rk1/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQ1RK1 w - - 0 30'
+    const review = storedReview({ gameId: 'a', moves: [reviewedMove({ fenBefore: late, ply: 1 })] })
+    expect(mistakesByPhase([games[0]!], reviewByGame([review])).find((row) => row.moves)!.phase).toBe('middlegame')
   })
 })

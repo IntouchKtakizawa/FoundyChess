@@ -13,6 +13,11 @@ export interface MoveNode {
   nags?: number[]
   /** Remaining clock in seconds, from a [%clk] annotation. */
   clock?: number
+  /**
+   * Bracketed commands of the source file other than the clock, such as "[%eval 0.3]" or "[%csl Ge4]",
+   * kept so that an export loses nothing. An evaluation here is a claim of the file, never our analysis.
+   */
+  commands?: string[]
 }
 
 export interface GameTree {

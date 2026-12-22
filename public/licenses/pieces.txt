@@ -1,0 +1,18 @@
+Chess pieces used by FoundyChess
+================================
+
+From https://github.com/lichess-org/lila (public/piece), commit
+223de427ffbb8149f31ff91f90f9978897fce391.
+
+Classic Staunton   Cburnett by Colin M.L. Burnett. GPL-2.0-or-later. Unmodified.
+Modern Minimal     MPChess by Maxime Chupin. GPL-3.0-or-later. Unmodified.
+Tournament         Merida by Armando Hernandez Marroquin. GPL-2.0-or-later. Unmodified.
+Wooden             Chessnut by Alexis Luengas. Apache-2.0 (see apache-2.0.txt).
+                   Modified 22 December 2026: wood gradients and edge colours.
+Foundy Signature   RhosGFX by RhosGFX. CC0-1.0. Unmodified.
+High Contrast      Cburnett by Colin M.L. Burnett. GPL-2.0-or-later.
+                   Modified 22 December 2026: thick outline of the opposite colour.
+
+GPL licence texts: https://www.gnu.org/licenses/
+Licences of the bundled JavaScript packages: bundled.md in this folder.
+FoundyChess itself is GPL-3.0-or-later. Source: https://github.com/IntouchKtakizawa/FoundyChess

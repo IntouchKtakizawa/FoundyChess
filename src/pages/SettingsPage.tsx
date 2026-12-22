@@ -1,7 +1,9 @@
-import { Cpu, Database, Download, Info, Palette, SlidersHorizontal, ToggleRight, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { ChessBoard } from '@/components/board/ChessBoard'
-import { BoardPicker, PiecePicker, ThemePicker } from '@/components/settings/Pickers'
+import { Cpu, Database, Download, Info, Keyboard, Palette, ToggleRight, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { TOUCH } from '@/components/layout/touch'
+import { Appearance } from '@/components/settings/Appearance'
+import { Shortcuts } from '@/components/settings/Shortcuts'
 import { SettingsSection, type SectionDef } from '@/components/settings/SettingsSection'
 import { SideIndex } from '@/components/settings/SideIndex'
 import { Button, ConfirmModal, PageHeader, Segmented, Switch } from '@/components/ui'
@@ -10,36 +12,49 @@ import { useSettings } from '@/contexts/SettingsContext'
 import { useToast } from '@/contexts/ToastContext'
 import { REVIEW_PRESETS } from '@/features/analysis/review'
 import { deviceProfile } from '@/features/engine/device'
+import { downloadText } from '@/features/games/export'
 import type { ReviewDepth } from '@/types'
 import { exportBackup, importBackup } from '@/services/backup'
-import { assetUrl, dayKey, errorMessage, plural } from '@/utils'
+import { assetUrl, cx, dayKey, errorMessage, plural } from '@/utils'
 
 const SECTIONS = [
-  { id: 'appearance', title: 'Appearance', note: 'Theme, board and pieces', icon: Palette, hue: 'play' },
-  { id: 'behavior', title: 'Board behavior', note: 'How moves are shown and entered', icon: ToggleRight, hue: 'analysis' },
-  { id: 'engine', title: 'Engine', note: 'Stockfish on this device', icon: Cpu, hue: 'train' },
-  { id: 'data', title: 'Data', note: 'Backup, reset and delete', icon: Database, hue: 'open' },
-  { id: 'about', title: 'About', note: 'Version and licences', icon: Info, hue: 'report' },
+  { id: 'appearance', title: 'Appearance', note: 'Theme, board and pieces', icon: Palette },
+  { id: 'behavior', title: 'Board behavior', note: 'How moves are shown, heard and entered', icon: ToggleRight },
+  { id: 'engine', title: 'Engine and analysis', note: 'Stockfish on this device', icon: Cpu },
+  { id: 'shortcuts', title: 'Keyboard shortcuts', note: 'Keys that work today', icon: Keyboard },
+  { id: 'data', title: 'Data', note: 'Backup, reset and delete', icon: Database },
+  { id: 'about', title: 'About', note: 'Version and licences', icon: Info },
 ] as const satisfies readonly SectionDef[]
-const [APPEARANCE, BEHAVIOR, ENGINE, DATA, ABOUT] = SECTIONS
+const [APPEARANCE, BEHAVIOR, ENGINE, SHORTCUTS, DATA, ABOUT] = SECTIONS
 
-const PREVIEW = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'
+/** A named choice with its explanation on the left and the control on the right, or below it on phones. */
+function Choice({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-[0.8125rem] text-muted">{hint}</span>
+      </span>
+      <div className={cx('max-w-full max-sm:w-full', TOUCH)}>{children}</div>
+    </div>
+  )
+}
 
 export default function SettingsPage() {
   const { settings, update, reset } = useSettings()
   const store = useStore()
   const notify = useToast()
   const [confirm, setConfirm] = useState(false)
+  // Counts resets, so that a look still being tried is dropped with the saved one.
+  const [resets, setResets] = useState(0)
   const device = deviceProfile()
   const file = useRef<HTMLInputElement>(null)
-  const download = async () => {
-    const url = URL.createObjectURL(new Blob([await exportBackup(store)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `foundychess-backup-${dayKey()}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-  }
+  const { hash } = useLocation()
+  // Links such as /settings#data arrive before this page exists, so it scrolls there itself.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.()
+  }, [hash])
+  const download = async () => downloadText(`foundychess-backup-${dayKey()}.json`, await exportBackup(store), 'application/json')
   const restore = async (input: HTMLInputElement) => {
     const chosen = input.files?.[0]
     input.value = ''
@@ -53,38 +68,33 @@ export default function SettingsPage() {
   }
   return (
     <>
-      <PageHeader title="Settings" intro="Preferences save automatically on this device." icon={SlidersHorizontal} hue="play" />
-      <div className="ui-settings grid items-start gap-x-7 gap-y-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
+      <PageHeader title="Settings" intro="A new board or piece set is previewed first. Everything else changes at once." />
+      <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
         <SideIndex sections={SECTIONS} />
-        <nav aria-label="Jump to settings" className="flex flex-wrap gap-2 lg:hidden">
-          {SECTIONS.map(({ id, title }) => (
-            <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center border bg-surface px-3 text-sm font-medium hover:border-line-strong">
-              {title}
-            </a>
-          ))}
-        </nav>
         <div className="min-w-0 max-w-4xl space-y-9">
           <SettingsSection def={APPEARANCE}>
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(13rem,32%)]">
-              <div className="panel space-y-6 p-4 sm:p-5">
-                <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
-                <BoardPicker value={settings.board} onChange={(board) => update({ board })} />
-                <PiecePicker value={settings.pieces} board={settings.board} onChange={(pieces) => update({ pieces })} />
-              </div>
-              <div className="self-start xl:sticky xl:top-7">
-                <p className="eyebrow mx-auto mb-2 max-w-80">Live preview</p>
-                <div className="mx-auto max-w-80">
-                  <ChessBoard fen={PREVIEW} lastMove={{ from: 'f8', to: 'c5' }} label="Preview board" />
-                </div>
-              </div>
-            </div>
+            <Appearance key={resets} />
           </SettingsSection>
 
           <SettingsSection def={BEHAVIOR}>
-            <div className="panel divide-y divide-line px-4">
+            <div className="panel divide-y divide-line px-4 max-lg:[&>label]:min-h-[44px]">
               <Switch label="Show legal moves" checked={settings.showLegalMoves} onChange={(showLegalMoves) => update({ showLegalMoves })} />
-              <Switch label="Show coordinates" checked={settings.showCoordinates} onChange={(showCoordinates) => update({ showCoordinates })} />
+              <Switch label="Show coordinates" hint="On full-size boards. Small previews never show them." checked={settings.showCoordinates} onChange={(showCoordinates) => update({ showCoordinates })} />
               <Switch label="Animate moves" checked={settings.animateMoves} onChange={(animateMoves) => update({ animateMoves })} />
+              <Choice title="Animation speed" hint={settings.animateMoves && !settings.reduceMotion ? 'How quickly a piece travels to its square.' : 'Has no effect while animation is off.'}>
+                <Segmented
+                  label="Animation speed"
+                  value={settings.animationSpeed}
+                  onChange={(animationSpeed) => update({ animationSpeed })}
+                  options={[
+                    { value: 'fast', label: 'Fast' },
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'slow', label: 'Slow' },
+                  ]}
+                />
+              </Choice>
+              <Switch label="Reduce motion" hint="Turns movement off even if your system does not ask for it." checked={settings.reduceMotion} onChange={(reduceMotion) => update({ reduceMotion })} />
+              <Switch label="Move sounds" hint="A short sound for moves, captures and checks." checked={settings.soundEffects} onChange={(soundEffects) => update({ soundEffects })} />
               <Switch label="Celebration effects" hint="The Shiba burst for brilliant moves." checked={settings.celebrationEffects} onChange={(celebrationEffects) => update({ celebrationEffects })} />
               <Switch label="Always promote to a queen" hint="Skips the piece choice. You can still type e8=N." checked={settings.autoQueen} onChange={(autoQueen) => update({ autoQueen })} />
             </div>
@@ -98,37 +108,50 @@ export default function SettingsPage() {
                   <span className="block text-sm font-medium">Live analysis depth</span>
                   <span className="block text-[0.8125rem] text-muted">Higher is stronger and uses more battery.</span>
                 </span>
-                <span className="flex items-center gap-3">
-                  <input type="range" min={6} max={30} value={settings.engineDepth} onChange={(event) => update({ engineDepth: Number(event.target.value) })} className="w-40 accent-accent" />
+                <span className="flex items-center gap-3 max-sm:w-full">
+                  <input type="range" min={6} max={30} value={settings.engineDepth} onChange={(event) => update({ engineDepth: Number(event.target.value) })} className="min-h-[44px] min-w-0 flex-1 accent-accent sm:w-40" />
                   <span className="stat-num w-8 text-right text-lg">{settings.engineDepth}</span>
                 </span>
               </label>
-              <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span>
-                  <span className="block text-sm font-medium">Memory</span>
-                  <span className="block text-[0.8125rem] text-muted">Hash table for live analysis. Reviews always use 16 MB.</span>
-                </span>
+              <Choice title="Time limit" hint="Stops a search early, however deep it is.">
+                <Segmented
+                  label="Time limit per position"
+                  value={settings.engineSeconds}
+                  onChange={(engineSeconds) => update({ engineSeconds })}
+                  options={[
+                    { value: 0, label: 'None' },
+                    { value: 3, label: '3 s' },
+                    { value: 10, label: '10 s' },
+                    { value: 30, label: '30 s' },
+                  ]}
+                />
+              </Choice>
+              <Choice title="Engine lines" hint="How many candidate moves are listed.">
+                <Segmented label="Number of engine lines" value={settings.engineLines} onChange={(engineLines) => update({ engineLines })} options={[1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }))} />
+              </Choice>
+              <Choice title="Memory" hint="Hash table for live analysis. Reviews always use 16 MB.">
                 <Segmented label="Engine memory" value={settings.engineHash} onChange={(engineHash) => update({ engineHash })} options={[16, 32, 64, 128].map((value) => ({ value, label: `${value} MB` }))} />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span>
-                  <span className="block text-sm font-medium">Game review</span>
-                  <span className="block text-[0.8125rem] text-muted">{REVIEW_PRESETS[settings.reviewDepth].hint}</span>
-                </span>
+              </Choice>
+              <Switch label="Best move arrow" hint="Draws the engine's preferred move on the analysis board." checked={settings.showBestMove} onChange={(showBestMove) => update({ showBestMove })} />
+              <Choice title="Game review" hint={REVIEW_PRESETS[settings.reviewDepth].hint}>
                 <Segmented
                   label="Game review depth"
                   value={settings.reviewDepth}
                   onChange={(reviewDepth) => update({ reviewDepth })}
                   options={(Object.keys(REVIEW_PRESETS) as ReviewDepth[]).map((value) => ({ value, label: REVIEW_PRESETS[value].label }))}
                 />
-              </div>
+              </Choice>
             </div>
+          </SettingsSection>
+
+          <SettingsSection def={SHORTCUTS}>
+            <Shortcuts />
           </SettingsSection>
 
           <SettingsSection def={DATA}>
             <div className="panel mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
               <p className="max-w-md text-sm text-muted">A backup file holds your games, reviews, puzzle history and repertoire. Restoring adds what is missing and never removes anything.</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={cx('flex flex-wrap gap-2', TOUCH)}>
                 <Button icon={Download} onClick={() => void download()}>
                   Save backup
                 </Button>
@@ -138,10 +161,17 @@ export default function SettingsPage() {
                 <input ref={file} type="file" accept="application/json,.json" aria-label="Backup file" className="sr-only" tabIndex={-1} onChange={(event) => void restore(event.currentTarget)} />
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neg/35 p-4">
+            <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
               <p className="max-w-md text-sm text-muted">Reset returns every setting on this page to its default. Games and progress stay.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={reset}>Reset settings</Button>
+              <div className={cx('flex flex-wrap gap-2', TOUCH)}>
+                <Button
+                  onClick={() => {
+                    reset()
+                    setResets((count) => count + 1)
+                  }}
+                >
+                  Reset settings
+                </Button>
                 <Button variant="danger" onClick={() => setConfirm(true)}>
                   Delete data on this device
                 </Button>
@@ -157,6 +187,9 @@ export default function SettingsPage() {
               </p>
               <p>
                 Analysis by <a className="link" href={assetUrl('engine/NOTICE.txt')}>Stockfish 19</a>, also GPL-3.0. Opening names and puzzles come from the public-domain Lichess data sets. FoundyChess is not affiliated with Lichess or Chess.com.
+              </p>
+              <p>
+                Chess pieces are by Colin M.L. Burnett, Maxime Chupin, Armando Hernandez Marroquin, Alexis Luengas and RhosGFX. <a className="link" href={assetUrl('licenses/pieces.txt')}>Piece licences</a>.
               </p>
             </div>
           </SettingsSection>

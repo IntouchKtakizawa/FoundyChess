@@ -3,9 +3,11 @@ import { Link } from 'react-router'
 import { Button, IconButton, IconTile } from '@/components/ui'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { useToast } from '@/contexts/ToastContext'
+import { TOUCH } from '@/components/layout/touch'
 import { numberedLine, START_FEN } from '@/features/chess/position'
 import { createLine, isDue, sameLine } from '@/features/openings/repertoire'
 import type { Side } from '@/types'
+import { cx } from '@/utils'
 
 /** Saving the line on the board for training, and the saved lines. */
 export function RepertoirePanel({ sans, name, eco, side, onOpen }: { sans: string[]; name: string | null; eco?: string; side: Side; onOpen: (line: { side: Side; moves: string[] }) => void }) {
@@ -15,7 +17,7 @@ export function RepertoirePanel({ sans, name, eco, side, onOpen }: { sans: strin
   const saved = lines?.some((line) => sameLine(line, { side, moves: sans })) ?? false
   const due = lines?.filter((line) => isDue(line)).length ?? 0
   return (
-    <section aria-labelledby="repertoire-title" className="panel p-4 sm:p-5">
+    <section aria-labelledby="repertoire-title" className={cx('panel p-4 sm:p-5', TOUCH)}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <IconTile icon={BookMarked} hue="train" />

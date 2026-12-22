@@ -9,10 +9,12 @@ import { mainline, type GameTree } from './tree'
  */
 export function speedOf(timeControl: string | undefined): Speed {
   if (!timeControl || timeControl === '-' || timeControl === '?') return 'untimed'
-  if (timeControl.includes('/')) return 'correspondence'
-  const match = /^(\d+)(?:\+(\d+(?:\.\d+)?))?$/.exec(timeControl)
+  // "1/259200" is days per move. "40/5400:1800" is a control over the board, judged by the time for the first 40 moves.
+  const match = /^(?:(\d+)\/)?(\d+)(?:\+(\d+(?:\.\d+)?))?(?::.+)?$/.exec(timeControl)
   if (!match) return 'untimed'
-  const estimate = Number(match[1]) + 40 * Number(match[2] ?? 0)
+  const moves = match[1] === undefined ? null : Number(match[1])
+  if (moves !== null && moves <= 1) return 'correspondence'
+  const estimate = Number(match[2]) * (moves === null ? 1 : 40 / moves) + 40 * Number(match[3] ?? 0)
   if (estimate < 180) return 'bullet'
   if (estimate < 480) return 'blitz'
   if (estimate < 1500) return 'rapid'
@@ -62,6 +64,8 @@ export interface GameDetails {
   id?: string
   externalId?: string
   url?: string
+  speed?: Speed
+  rated?: boolean
   userSide?: Side | null
   opening?: OpeningName | null
   now?: number
@@ -86,8 +90,9 @@ export function toStoredGame(tree: GameTree, details: GameDetails): StoredGame {
     white: headers.White && headers.White !== '?' ? headers.White : 'White',
     black: headers.Black && headers.Black !== '?' ? headers.Black : 'Black',
     result: headerResult(headers),
-    playedAt: Number.isFinite(played) ? played : now,
-    speed: details.source === 'local' || details.source === 'computer' || headers.TimeControl ? speedOf(headers.TimeControl) : 'untimed',
+    // An undated PGN stays undated rather than looking as if it was played today.
+    playedAt: Number.isFinite(played) ? played : details.source === 'pgn' ? 0 : now,
+    speed: details.speed ?? speedOf(headers.TimeControl),
     userSide: details.userSide ?? null,
     plies: line.length - 1,
   }
@@ -98,6 +103,7 @@ export function toStoredGame(tree: GameTree, details: GameDetails): StoredGame {
   const blackRating = rating(headers.BlackElo)
   if (whiteRating) game.whiteRating = whiteRating
   if (blackRating) game.blackRating = blackRating
+  if (details.rated !== undefined) game.rated = details.rated
   if (details.opening) game.opening = details.opening
   return game
 }

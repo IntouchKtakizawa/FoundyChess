@@ -36,20 +36,19 @@
   --on-accent: #1a0c02;
   --pos: #45bf89;
   --neg: #e66b70;
-  --lift: 0 1px 2px rgb(0 0 0 / 0.08);
-  --lift-accent: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 5px rgb(0 0 0 / .10);
-  --card-shadow: 0 2px 5px rgb(0 0 0 / .06);
-  --hero-bg: linear-gradient(106deg, var(--surface) 50%, color-mix(in srgb, var(--accent) 6%, var(--surface)));
+  --lift: 0 1px 2px rgb(0 0 0 / 0.18);
+  --lift-accent: 0 1px 2px rgb(0 0 0 / 0.25);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+  --card-sheen: linear-gradient(transparent, transparent);
+  --hero-bg: var(--surface);
   --hero-line: var(--line);
-  --lattice: rgb(255 173 89 / 0.07);
-  --stage: none;
-  --hue-play: #ff913d;
+  --hue-play: #ff8c32;
   --hue-analysis: #6ea8f5;
   --hue-train: #45cf86;
   --hue-puzzle: #f5c542;
   --hue-open: #d9a46f;
   --hue-report: #b794f6;
-  --hue-neutral: #b1b6c0;
+  --hue-neutral: #a3a3a3;
   --cta: var(--accent);
   --eval-white: #eef0f3;
   --eval-black: #31363f;
@@ -83,11 +82,16 @@
   --accent-text: #a84300;
   --accent-soft: rgb(249 115 22 / 0.12);
   --on-accent: #1a0c02;
-  --pos: #0f7745;
+  --pos: #0a6238;
   --neg: #c22b30;
+  --lift: 0 1px 2px rgb(0 0 0 / 0.18);
+  --lift-accent: 0 1px 2px rgb(0 0 0 / 0.25);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+  --card-sheen: linear-gradient(transparent, transparent);
   --well: #e6e9ee;
-  --hl: #ff913d;
-  --lattice: rgb(200 91 18 / 0.08);
+  --hl: #ff8c32;
+  --hero-bg: var(--surface);
+  --hero-line: var(--line);
   --hue-play: #c85b12;
   --hue-analysis: #245fb3;
   --hue-train: #0f7745;
@@ -95,6 +99,7 @@
   --hue-open: #7c5630;
   --hue-report: #6d3fc4;
   --hue-neutral: #4d5664;
+  --cta: var(--accent);
   --eval-white: #ffffff;
   --eval-black: #3a404b;
   --c-brilliant: #805700;
@@ -190,10 +195,10 @@
 
 /* Archivo's width axis carries the hierarchy: expanded for titles, normal for text. */
 @utility display {
-  font-stretch: 104%;
-  font-weight: 680;
-  letter-spacing: -0.028em;
-  line-height: 1.12;
+  font-stretch: 105%;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
 }
 
 @utility panel {
@@ -218,15 +223,7 @@
 @utility panel-well {
   background: var(--well);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  box-shadow: none;
-}
-
-/* An 8 by 8 board lattice, faded toward one side. Decorative only. */
-@utility lattice {
-  background-image: conic-gradient(var(--lattice) 25%, transparent 0 50%, var(--lattice) 0 75%, transparent 0);
-  background-size: 56px 56px;
-  mask-image: linear-gradient(100deg, transparent 20%, #000 95%);
+  border-radius: 8px;
 }
 
 /* Small caps label that sits above a title or a figure. */
@@ -288,17 +285,14 @@
   &:hover:not(:disabled) {
     filter: brightness(1.06);
   }
-  &:active:not(:disabled) {
-    box-shadow: 0 1px 0 var(--accent-deep);
-  }
 }
 
 /* Large figures: heavy, expanded, tight. */
 @utility stat-num {
   font-family: var(--font-sans);
-  font-stretch: 107%;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-stretch: 108%;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -322,7 +316,7 @@
 /* Tactile press: one pixel of travel. */
 @utility tactile {
   box-shadow: var(--lift);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
   &:active:not(:disabled) {
     transform: translateY(1px);
     box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
@@ -421,6 +415,15 @@ dialog::backdrop {
   background: rgb(5 6 8 / 0.62);
 }
 
+[data-reduce-motion] *,
+[data-reduce-motion] ::before,
+[data-reduce-motion] ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -434,14 +437,6 @@ dialog::backdrop {
   }
 }
 
-.foundry-piece [data-line] {
-  fill: none;
-  stroke: var(--detail);
-}
-.foundry-piece [data-detail] {
-  fill: var(--detail);
-  stroke: none;
-}
 
 @layer components {
   .link {
@@ -528,52 +523,28 @@ dialog::backdrop {
   animation-name: fx-book;
   animation-duration: 0.8s;
 }
-.fx-gold-pulse {
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 222 110 / 0.9), rgb(245 180 20 / 0.35) 55%, transparent 72%);
-  animation-name: fx-gold-pulse;
-  animation-duration: 0.8s;
-}
 .fx-gold-ring {
-  border: 3px solid #ffd451;
+  border: 2px solid #ffd451;
   border-radius: 50%;
   animation-name: fx-ripple-wide;
-  animation-duration: 0.85s;
+  animation-duration: 0.6s;
 }
 .fx-bit {
   --fx: #ffd451;
-  animation-duration: 1.15s;
-}
-.fx-bit-1 {
-  width: 9%;
-  height: 9%;
-  clip-path: circle();
-  --fx: #fff1b8;
-}
-.fx-bit-2 {
-  width: 23%;
-  height: 23%;
-  --fx: #f7b718;
+  width: 12%;
+  height: 12%;
+  animation-duration: 0.7s;
 }
 .fx-doge {
-  inset: auto;
-  margin: 0;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+  inset: 6%;
   animation-name: fx-doge;
-  animation-duration: 1.2s;
+  animation-duration: 1s;
+  animation-timing-function: linear;
 }
-.fx-label {
-  inset: auto;
-  translate: -50% -50%;
-  white-space: nowrap;
-  font-stretch: 104%;
-  font-weight: 800;
-  font-size: clamp(16px, 6cqw, 36px);
-  color: #ffd451;
-  -webkit-text-stroke: 4px #2a1a02;
-  paint-order: stroke fill;
-  animation-name: fx-label;
-  animation-duration: 1.25s;
+.fx-gold-ring,
+.fx-bit,
+.fx-doge {
+  will-change: transform, opacity;
 }
 .fx-badge {
   animation: fx-badge 0.34s cubic-bezier(0.3, 1.6, 0.5, 1) var(--fx-delay, 0ms) backwards;
@@ -590,21 +561,11 @@ dialog::backdrop {
 }
 @keyframes fx-ripple-wide {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.7);
     opacity: 1;
   }
   100% {
-    transform: scale(3.6);
-    opacity: 0;
-  }
-}
-@keyframes fx-gold-pulse {
-  0% {
-    transform: scale(0.4);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(3);
+    transform: scale(1.9);
     opacity: 0;
   }
 }
@@ -621,39 +582,39 @@ dialog::backdrop {
     opacity: 0;
   }
 }
+/* Up with a small overshoot, a nod, and back down behind the piece. */
 @keyframes fx-doge {
   0% {
-    transform: translate(0, 0) scale(0.2);
+    transform: translateY(var(--from)) scale(0.35);
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
-  12% {
+  10% {
     opacity: 1;
   }
-  55% {
-    transform: translate(var(--dx), var(--dy)) scale(1.08) rotate(var(--turn));
+  24% {
+    transform: translateY(var(--dy)) scale(1.1);
+    animation-timing-function: ease-in-out;
+  }
+  36% {
+    transform: translateY(var(--dy)) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  52% {
+    transform: translateY(var(--dy)) rotate(-9deg);
+    animation-timing-function: ease-in-out;
+  }
+  68% {
+    transform: translateY(var(--dy)) rotate(5deg);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: translateY(var(--dy));
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
   }
   100% {
-    transform: translate(var(--dx), var(--dy)) translateY(30%) scale(0.85) rotate(var(--turn));
-    opacity: 0;
-  }
-}
-@keyframes fx-label {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  18% {
-    transform: scale(1.12);
-    opacity: 1;
-  }
-  30%,
-  78% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-30%);
+    transform: translateY(var(--from)) scale(0.5);
     opacity: 0;
   }
 }

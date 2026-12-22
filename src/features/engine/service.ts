@@ -1,5 +1,5 @@
 import { assetUrl } from '@/utils'
-import { EngineClient, type EngineTransport, type SearchRequest, type SearchResult, type SearchUpdate } from './client'
+import { EngineClient, EngineError, type EngineTransport, type SearchRequest, type SearchResult, type SearchUpdate } from './client'
 
 const IDLE_MS = 90_000
 
@@ -58,7 +58,7 @@ export class EngineService {
   private ensure(): EngineClient {
     if (this.client?.alive) return this.client
     this.setPhase('loading')
-    const client = new EngineClient(this.createTransport())
+    const client = this.connect()
     this.client = client
     // A cancelled search ends for its caller at once but for the engine a little later.
     client.onIdle = () => this.client === client && this.scheduleRelease()
@@ -67,6 +67,16 @@ export class EngineService {
       () => this.client === client && this.setPhase('failed'),
     )
     return client
+  }
+
+  /** The browser can refuse to create a worker at all. That is a failure like any other. */
+  private connect(): EngineClient {
+    try {
+      return new EngineClient(this.createTransport())
+    } catch {
+      this.setPhase('failed')
+      throw new EngineError('Your browser did not allow Stockfish to start.')
+    }
   }
 
   private scheduleRelease(): void {
@@ -83,6 +93,6 @@ export class EngineService {
   }
 }
 
-export const engine = new EngineService(
-  () => new Worker(assetUrl('engine/stockfish-19-lite-single.js')) as unknown as EngineTransport,
-)
+export const createEngineWorker = () => new Worker(assetUrl('engine/stockfish-19-lite-single.js')) as unknown as EngineTransport
+
+export const engine = new EngineService(createEngineWorker)

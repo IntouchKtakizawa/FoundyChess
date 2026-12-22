@@ -5,6 +5,7 @@ import { CalculationTrainer } from '@/components/training/CalculationTrainer'
 import { EndgameTrainer } from '@/components/training/EndgameTrainer'
 import { MistakeReview } from '@/components/training/MistakeReview'
 import { OpeningDrill } from '@/components/training/OpeningDrill'
+import { TOUCH } from '@/components/layout/touch'
 import { SECTIONS, type SectionId } from '@/components/training/sections'
 import { TrainingHub } from '@/components/training/TrainingHub'
 import { buttonClass, PageHeader } from '@/components/ui'
@@ -20,21 +21,20 @@ export default function TrainingPage() {
   const [params] = useSearchParams()
   const id = params.get('section')
   if (!id || !Object.hasOwn(SECTIONS, id)) return <TrainingHub />
-  const { title, intro, icon, hue } = SECTIONS[id as SectionId]
+  const { title, intro } = SECTIONS[id as SectionId]
   const View = VIEWS[id as SectionId]
   return (
     <>
       <PageHeader
         title={title}
         intro={intro}
-        icon={icon}
-        hue={hue}
-        eyebrow="Training"
         actions={
-          <Link to="/training" className={buttonClass('secondary')}>
-            <ChevronLeft size={16} aria-hidden />
-            All training
-          </Link>
+          <div className={TOUCH}>
+            <Link to="/training" className={buttonClass('secondary')}>
+              <ChevronLeft size={16} aria-hidden />
+              All training
+            </Link>
+          </div>
         }
       />
       <View />

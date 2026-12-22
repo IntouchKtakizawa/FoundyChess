@@ -42,15 +42,12 @@ it('keeps keyboard-accessible labels when the sidebar collapses', async () => {
 
 it('opens the menu by keyboard and dismisses it when a destination is chosen', async () => {
   const user = userEvent.setup()
-  // jsdom has no native dialog lifecycle. Focus trapping and Escape require a browser.
-  const menu = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement
-  menu.showModal = () => { menu.open = true }
-  menu.close = () => { menu.open = false }
   screen.getByRole('button', { name: 'Open menu' }).focus()
   await user.keyboard('{Enter}')
-  expect(menu.open).toBe(true)
+  // jsdom has no native dialog lifecycle. Focus trapping and Escape are covered in the browser tests.
+  const menu = screen.getByRole('dialog', { name: 'Menu' })
   within(menu).getByRole('link', { name: 'Play' }).focus()
   await user.keyboard('{Enter}')
-  expect(menu.open).toBe(false)
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull()
   expect(screen.getByRole('main')).toHaveFocus()
 })

@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
 import { MiniBoard } from '@/components/board/MiniBoard'
-import { Badge, Button, buttonClass, EmptyState, Loading, ProgressBar } from '@/components/ui'
+import { TOUCH } from '@/components/layout/touch'
+import { Badge, Button, buttonClass, EmptyState, ProgressBar, Skeleton } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { numberedLine, playMove, START_FEN } from '@/features/chess/position'
@@ -14,12 +15,26 @@ import type { RepertoireLine } from '@/types'
 import { cx, formatDate, plural } from '@/utils'
 import { Actions, ExerciseLayout, SideSwatch, StatusPanel, TaskHeader, Verdict } from './Layout'
 
+function LinesSkeleton() {
+  return (
+    <div role="status" className="space-y-5">
+      <span className="sr-only">Loading your lines</span>
+      <Skeleton className="h-20" />
+      <div className="grid gap-3 md:grid-cols-2">
+        {[0, 1, 2, 3].map((item) => (
+          <Skeleton key={item} className="h-28" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function OpeningDrill() {
   const lines = useCollection('repertoire')
   const [current, setCurrent] = useState<RepertoireLine | null>(null)
   const [round, setRound] = useState(0)
   const sorted = useMemo(() => [...(lines ?? [])].sort((a, b) => a.dueAt - b.dueAt), [lines])
-  if (!lines) return <Loading />
+  if (!lines) return <LinesSkeleton />
   if (!lines.length) {
     return (
       <EmptyState
@@ -27,7 +42,7 @@ export function OpeningDrill() {
         art={<EmptyArt kind="openings" />}
         title="No lines to practice yet"
         action={
-          <Link to="/openings" className={buttonClass('primary')}>
+          <Link to="/openings" className={buttonClass('primary', 'md', 'max-lg:min-h-[44px]')}>
             Open the explorer
           </Link>
         }
@@ -51,16 +66,15 @@ export function OpeningDrill() {
   }
   return (
     <div className="space-y-5">
-      <div className="panel-hero flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
-        <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
-        <div className="flex items-center gap-5">
-          <p className="stat-num text-[3rem] text-accent-text">{due.length}</p>
+      <div className={cx('panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-5', TOUCH)}>
+        <div className="flex min-w-0 items-center gap-4">
+          <p className="stat-num text-[1.75rem]">{due.length}</p>
           <div>
             <p className="display text-lg">{due.length === 1 ? 'line due today' : 'lines due today'}</p>
             <p className="text-sm text-muted">{due.length ? `${plural(due.length, 'line')} due today.` : `Nothing due. The next line comes up on ${formatDate(sorted[0]!.dueAt)}.`}</p>
           </div>
         </div>
-        <Button variant="primary" size="lg" icon={Play} onClick={() => setCurrent(due[0] ?? sorted[0]!)}>
+        <Button variant="primary" icon={Play} onClick={() => setCurrent(due[0] ?? sorted[0]!)}>
           {due.length ? 'Start drill' : 'Practice early'}
         </Button>
       </div>
@@ -158,7 +172,7 @@ function Drill({ line: latest, onClose, onAgain, onNext }: { line: RepertoireLin
             arrows={expected ? [{ from: expected.from, to: expected.to }] : []}
             label="Opening drill board"
           />
-          <MoveInput onMove={onMove} disabled={!own} className="mt-3" />
+          <MoveInput onMove={onMove} disabled={!own} className="mt-3 max-lg:[&_input]:min-h-[44px]" />
         </>
       }
     >

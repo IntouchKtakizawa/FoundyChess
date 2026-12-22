@@ -2,7 +2,9 @@ import { CalendarDays, CircleCheck, CircleX, Flame, Puzzle, RotateCcw, Shuffle }
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PuzzleBoard } from '@/components/board/PuzzleBoard'
-import { Badge, Button, EmptyState, hueStyle, Loading, Notice, PageHeader, Ring, Section, Select, Skeleton } from '@/components/ui'
+import { TOUCH } from '@/components/layout/touch'
+import { ExerciseSkeleton } from '@/components/training/Layout'
+import { Badge, Button, EmptyState, hueStyle, Notice, PageHeader, Section, Select } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
 import { PUZZLE_THEMES, puzzleLibrary, themeLabel, type PuzzleData } from '@/features/puzzles/data'
@@ -73,7 +75,7 @@ export default function PuzzlesPage() {
     [mode, puzzle, record],
   )
 
-  if (!attempts) return <Loading />
+  if (!attempts) return <ExerciseSkeleton label="Loading puzzles" />
   const choose = (next: Record<string, string>) => setParams(next)
   const dailyDone = attempts.some((attempt) => attempt.mode === 'daily' && dayKey(attempt.attemptedAt) === dayKey())
 
@@ -84,11 +86,8 @@ export default function PuzzlesPage() {
       <PageHeader
         title={mode === 'daily' ? 'Daily puzzle' : mode === 'retry' ? 'Retry failed puzzles' : theme ? themeLabel(theme) : 'Puzzles'}
         intro={theme ? PUZZLE_THEMES.find((item) => item.id === theme)!.description : undefined}
-        icon={Puzzle}
-        hue="puzzle"
-        eyebrow="Tactics"
         actions={
-          <>
+          <div className={cx('flex flex-wrap gap-2', TOUCH)}>
             <Button icon={Shuffle} aria-pressed={mode === 'random' || mode === 'theme'} className={modeButton(mode === 'random')} onClick={() => choose({})}>
               Random
             </Button>
@@ -115,7 +114,7 @@ export default function PuzzlesPage() {
                 ))}
               </Select>
             )}
-          </>
+          </div>
         }
       />
 
@@ -138,16 +137,7 @@ export default function PuzzlesPage() {
           {mode === 'retry' ? 'You have no failed puzzles left to retry.' : 'You have seen every puzzle with this theme. Choose another theme or retry failed puzzles.'}
         </EmptyState>
       )}
-      {!puzzle && !error && !empty && (
-        <div role="status" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
-          <span className="sr-only">Loading puzzle</span>
-          <Skeleton className="mx-auto aspect-square w-full rounded-[20px] lg:max-w-[calc(100dvh-11rem)]" />
-          <div className="space-y-4">
-            <Skeleton className="h-44 rounded-2xl" />
-            <Skeleton className="h-36 rounded-2xl" />
-          </div>
-        </div>
-      )}
+      {!puzzle && !error && !empty && <ExerciseSkeleton label="Loading puzzle" />}
       {puzzle && (
         <PuzzleBoard
           key={`${puzzle.id}-${round}`}
@@ -172,13 +162,12 @@ const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-
 
 function LevelCard({ progress, change }: { progress: ReturnType<typeof puzzleProgress>; change: { before: number; after: number; rated: boolean } | null }) {
   const delta = change?.rated ? change.after - change.before : null
-  const rate = progress.rated ? progress.solved / progress.rated : 0
   return (
     <div className="panel p-4" data-testid="puzzle-progress" style={hueStyle('puzzle')}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="eyebrow">Puzzle level</p>
-          <p className="stat-num mt-1.5 text-[2.75rem] text-(--hue)">{progress.level}</p>
+          <p className="stat-num mt-1.5 text-[1.75rem]">{progress.level}</p>
         </div>
         <div className="flex items-center gap-2.5 pb-1">
           {delta !== null && (
@@ -186,9 +175,10 @@ function LevelCard({ progress, change }: { progress: ReturnType<typeof puzzlePro
               {signed(delta)}
             </Badge>
           )}
-          <Ring value={rate} size={52} stroke={6} tone="pos" label="First-try solve rate">
-            <span className="text-[0.6875rem]">{progress.rated ? `${Math.round(rate * 100)}%` : '–'}</span>
-          </Ring>
+          <p className="text-right text-[0.8125rem] text-muted">
+            {progress.rated ? `${progress.solved} of ${progress.rated} solved` : 'No puzzle tried yet'}
+            {progress.rated > 0 && <span className="block">first try, {Math.round((progress.solved / progress.rated) * 100)}%</span>}
+          </p>
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 divide-x divide-line border-t border-line pt-3 text-sm">

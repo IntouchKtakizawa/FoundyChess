@@ -11,7 +11,7 @@ const PATTERNS = {
   'Anthropic key': /\bsk-ant-[A-Za-z0-9_-]{20,}/,
   'OpenAI key': /\bsk-(?:proj-)?[A-Za-z0-9]{32,}/,
   'GitHub token': /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})/,
-  'Lichess token': /\blip_[A-Za-z0-9]{20,}/,
+  'Lichess token': /\bli[po]_[A-Za-z0-9]{20,}/,
   'AWS key': /\bAKIA[0-9A-Z]{16}\b/,
 }
 const SOURCE_ONLY = { 'Google API key': /\bAIza[0-9A-Za-z_-]{35}\b/ }

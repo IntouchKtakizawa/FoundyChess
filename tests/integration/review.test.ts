@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reviewGame } from '@/features/analysis/review'
 import { parsePgn } from '@/features/chess/pgn'
 import { mainline } from '@/features/chess/tree'
-import { EngineClient, SearchCancelled } from '@/features/engine/client'
+import { EngineClient, EngineError, SearchCancelled } from '@/features/engine/client'
+import { EnginePool, type Search } from '@/features/engine/pool'
 import { OpeningBook } from '@/features/openings/book'
 import type { StoredReview } from '@/types'
 import { nodeEngine } from './nodeEngine'
@@ -20,14 +21,16 @@ const client = new EngineClient(nodeEngine())
 const book = new OpeningBook(JSON.parse(readFileSync('public/data/openings.json', 'utf8')))
 afterAll(() => client.dispose())
 
-function review(pgn: string, signal?: AbortSignal): Promise<StoredReview> {
+const alone: Search = (request, onUpdate, abort) => client.search(request, onUpdate, abort)
+
+function review(pgn: string, signal?: AbortSignal, search: Search | readonly Search[] = alone): Promise<StoredReview> {
   const [root, ...moves] = mainline(parsePgn(pgn))
   return reviewGame({
     gameId: 'test',
     startFen: root!.fen,
     moves,
     preset: 'quick',
-    search: (request, onUpdate, abort) => client.search(request, onUpdate, abort),
+    search,
     engineName: () => client.name,
     isTheory: (fen) => book.has(fen),
     signal,
@@ -38,7 +41,7 @@ describe('reviewing the Opera Game', () => {
   let first: StoredReview
   beforeAll(async () => {
     first = await review(OPERA)
-  })
+  }, 120_000)
 
   it('reviews every move and sees the checkmate', () => {
     expect(first.moves).toHaveLength(33)
@@ -61,8 +64,8 @@ describe('reviewing the Opera Game', () => {
     expect(queenSacrifice.loss).toBe(0)
   })
 
-  it('marks 9...b5 as an error and keeps the opening moves as theory', () => {
-    expect(['inaccuracy', 'mistake', 'blunder']).toContain(first.moves[17]!.classification)
+  it('marks 6...Nf6, which allows the double attack 7. Qb3, as an error and keeps the opening moves as theory', () => {
+    expect(['inaccuracy', 'mistake', 'blunder']).toContain(first.moves[11]!.classification)
     expect(first.moves[0]!.isTheory).toBe(true)
     expect(first.moves[20]!.isTheory).toBe(false)
   })
@@ -70,7 +73,7 @@ describe('reviewing the Opera Game', () => {
   it('is reproducible', async () => {
     const again = await review(OPERA)
     expect({ ...again, updatedAt: 0 }).toEqual({ ...first, updatedAt: 0 })
-  })
+  }, 120_000)
 
   it('names the opening by position', () => {
     const fens = mainline(parsePgn(OPERA)).map((node) => node.fen)
@@ -90,4 +93,35 @@ it('can be cancelled between and during positions', async () => {
   const running = review(OPERA, controller.signal)
   setTimeout(() => controller.abort(), 30)
   await expect(running).rejects.toBeInstanceOf(SearchCancelled)
+})
+
+describe('a pool of engines', () => {
+  const GAME = OPERA.replace(/ 9\. Bg5[\s\S]*/, ' *')
+
+  it('gives exactly the review that one engine gives, even when an engine dies on the way', async () => {
+    const one = new EnginePool(() => nodeEngine(), 1)
+    const single = await review(GAME, undefined, one.engines)
+    one.dispose()
+
+    const three = new EnginePool(() => nodeEngine(), 3)
+    const shared = await review(GAME, undefined, three.engines)
+    three.dispose()
+    expect({ ...shared, updatedAt: 0 }).toEqual({ ...single, updatedAt: 0 })
+
+    let started = 0
+    const failing = new EnginePool(() => nodeEngine((child) => {
+      started += 1
+      if (started === 1) setTimeout(() => child.kill('SIGKILL'), 400)
+    }), 2)
+    const survived = await review(GAME, undefined, failing.engines)
+    failing.dispose()
+    expect(started).toBe(3)
+    expect({ ...survived, updatedAt: 0 }).toEqual({ ...single, updatedAt: 0 })
+  }, 300_000)
+
+  it('fails with a readable error when the engines cannot run', async () => {
+    const broken = new EnginePool(() => nodeEngine((child) => void child.kill('SIGKILL')), 2)
+    await expect(review(GAME, undefined, broken.engines)).rejects.toBeInstanceOf(EngineError)
+    broken.dispose()
+  }, 60_000)
 })

@@ -1,23 +1,41 @@
-import { FolderOpen, Grid3x3 } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { Cpu, FolderOpen, Grid3x3, ScanSearch, type LucideIcon } from 'lucide-react'
+import { Button, IconTile, type Hue } from '@/components/ui'
+import { EmptyArt } from '@/components/ui/ChessArt'
 
-/** Keep the two start actions within reach even on a short laptop display. */
+/** What fills the move list before there is a move: says what Analyze and Game review do, and how to start either. */
 export function AnalysisWelcome({ onOpen, onSetup }: { onOpen: () => void; onSetup: () => void }) {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-4 px-3 py-5 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 py-4 text-center">
+      <EmptyArt kind="analysis" className="h-14 [@media(max-height:56rem)]:hidden" />
       <div>
-        <p className="text-lg font-semibold">Start a line</p>
-        <p className="mx-auto mt-1 max-w-64 text-sm text-muted">Play a move to start exploring, or load a game for review.</p>
+        <p className="display text-lg">The board is yours</p>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Play a move, open a game or set up a position.</p>
       </div>
+      {/* The actions come first after the heading, so a short window never cuts them off. */}
       <div className="flex flex-wrap justify-center gap-2">
-        <Button variant="primary" icon={FolderOpen} onClick={onOpen}>Open a game</Button>
-        <Button icon={Grid3x3} onClick={onSetup}>Set up a position</Button>
+        <Button variant="primary" icon={FolderOpen} onClick={onOpen}>
+          Open a game
+        </Button>
+        <Button icon={Grid3x3} onClick={onSetup}>
+          Set up a position
+        </Button>
       </div>
-      <dl className="hidden flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted lg:flex">
-        <div className="flex items-center gap-1"><dt>Navigate</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
-        <div className="flex items-center gap-1"><dt>Flip</dt><dd><kbd>F</kbd></dd></div>
-        <div className="flex items-center gap-1"><dt>Engine</dt><dd><kbd>E</kbd></dd></div>
-      </dl>
+      <ul className="grid w-full gap-2 text-left">
+        <Tool icon={Cpu} hue="analysis" title="Analyze" text="Stockfish reads the position and keeps its best lines current as you move." />
+        <Tool icon={ScanSearch} hue="report" title="Game review" text="Grades every move of a game, scores both sides and finds turning points." />
+      </ul>
     </div>
+  )
+}
+
+function Tool({ icon, hue, title, text }: { icon: LucideIcon; hue: Hue; title: string; text: string }) {
+  return (
+    <li className="flex gap-3 rounded-lg border border-line p-3">
+      <IconTile icon={icon} hue={hue} />
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-0.5 text-[0.8125rem] text-muted">{text}</p>
+      </div>
+    </li>
   )
 }

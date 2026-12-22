@@ -1,4 +1,4 @@
-import { Chess, type Square } from 'chess.js'
+import { Chess, type Move, type Square } from 'chess.js'
 import { biggestThreat, exchangeGain } from '@/features/chess/exchange'
 import { lineToSan, opposite, PIECE_VALUES, sideToMove, type Ending } from '@/features/chess/position'
 import { expectedFor } from '@/features/engine/score'
@@ -62,7 +62,7 @@ export function judgeMove(input: JudgeInput, config: AnalysisConfig = ANALYSIS_C
   const expectedAfter = isEngineChoice ? expectedBefore : Math.min(expectedBefore, expectedFor(playedScore, side))
   const expectedSecond = second ? expectedFor(second.score, side) : null
   const legalMoves = new Chess(fenBefore).moves().length
-  const captured = capturedValue(fenBefore, move)
+  const won = gainOf(fenBefore, move)
   const offered = materialOffered(fenBefore, move)
   const mateBefore = mateFor(before.score, side)
   // The search before the move counts the move itself as part of a mate. The search after it does not.
@@ -74,9 +74,11 @@ export function judgeMove(input: JudgeInput, config: AnalysisConfig = ANALYSIS_C
     second: legalMoves === 1 ? null : expectedSecond,
     isEngineChoice,
     settledDepth: before.settledDepth,
+    doubt: isEngineChoice ? Math.max(0, expectedBefore - expectedFor(after.score, side)) : 0,
     legalMoves,
     offered,
-    captureGain: captured ? captured - exchangeGain(move.fen, move.uci.slice(2, 4)) : 0,
+    // A pawn that becomes a queen is as plain as a free piece. Another choice of piece is not.
+    easyGain: won && !/=[NBR]/.test(move.san) ? won - exchangeGain(move.fen, move.uci.slice(2, 4)) : 0,
     isRecapture: Boolean(previous?.san.includes('x') && previous.uci.slice(2, 4) === move.uci.slice(2, 4)),
     isTheory: input.isTheory,
     mateBefore,
@@ -84,6 +86,7 @@ export function judgeMove(input: JudgeInput, config: AnalysisConfig = ANALYSIS_C
     opponentLoss: input.beforeOpponent ? Math.max(0, expectedBefore - expectedFor(input.beforeOpponent, side)) : null,
   }
   const classification = classifyMove(facts, config)
+  // Material that is simply lost is not a sacrifice, even when the position is still fine.
   const isSacrifice = offered >= config.brilliant.minOffered && expectedAfter >= config.brilliant.minExpected
   return {
     needsOpponent: Boolean(previous) && needsOpponentLoss(facts, config),
@@ -119,28 +122,59 @@ export function judgeMove(input: JudgeInput, config: AnalysisConfig = ANALYSIS_C
 
 export const round = (value: number) => Math.round(value * 10_000) / 10_000
 
-function capturedValue(fenBefore: string, move: PlayedPly): number {
-  if (!move.san.includes('x')) return 0
+/** Points a move adds at once: the piece it takes, and what a pawn turns into. */
+function gainOf(fenBefore: string, move: PlayedPly): number {
+  const made = move.uci.length > 4 ? PIECE_VALUES[move.uci[4]!]! - PIECE_VALUES.p! : 0
+  if (!move.san.includes('x')) return made
   const target = new Chess(fenBefore).get(move.uci.slice(2, 4) as Square)
-  return target ? PIECE_VALUES[target.type]! : PIECE_VALUES.p! // an empty target square means en passant
+  return made + (target ? PIECE_VALUES[target.type]! : PIECE_VALUES.p!) // an empty target square means en passant
 }
+
+const gainOfMove = (move: Move) => (move.captured ? PIECE_VALUES[move.captured]! : 0) + (move.promotion ? PIECE_VALUES[move.promotion]! - PIECE_VALUES.p! : 0)
 
 /**
  * Pawns given up by a move: what the opponent can now win by force on one square, minus
- * what the move captured, compared with the safest legal move. Leaving an attacked piece
+ * what the move itself won, compared with the safest legal move. Leaving an attacked piece
  * where it is therefore counts as an offer, but a piece that cannot be saved does not.
  */
 export function materialOffered(fenBefore: string, move: PlayedPly): number {
-  const given = biggestThreat(move.fen).gain - capturedValue(fenBefore, move)
+  const given = takeable(move.fen, gainOf(fenBefore, move))
   if (given <= 0) return 0
   const chess = new Chess(fenBefore)
   let least = given
   for (const other of chess.moves({ verbose: true })) {
-    const captured = other.captured ? PIECE_VALUES[other.captured]! : 0
-    least = Math.min(least, Math.max(0, biggestThreat(other.after).gain - captured))
+    least = Math.min(least, Math.max(0, biggestThreat(other.after).gain - gainOfMove(other)))
     if (least === 0) break
   }
   return given - least
+}
+
+/**
+ * The most the side to move can win with one capture, after `won` points it has just lost.
+ * A capture that lets the other side take at least as much elsewhere is a trade and wins nothing.
+ */
+function takeable(fen: string, won: number): number {
+  if (biggestThreat(fen).gain <= won) return 0
+  let most = 0
+  for (const capture of new Chess(fen).moves({ verbose: true })) {
+    if (!capture.captured) continue
+    const gain = PIECE_VALUES[capture.captured]! - exchangeGain(capture.after, capture.to)
+    if (gain - won > most && winsBack(capture) < gain) most = gain - won
+  }
+  return most
+}
+
+/**
+ * The most the other side can win at once by a capture on another square. A quiet promotion
+ * does not count: giving a piece to get a pawn through is a sacrifice, not a trade.
+ */
+function winsBack(capture: Move): number {
+  let most = 0
+  for (const reply of new Chess(capture.after).moves({ verbose: true })) {
+    if (reply.to === capture.to || !reply.captured) continue
+    most = Math.max(most, gainOfMove(reply) - exchangeGain(reply.after, reply.to))
+  }
+  return most
 }
 
 /** The same position with the other side to move. Null in check, because a check cannot be passed. */

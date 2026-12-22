@@ -47,9 +47,68 @@
   .board-controls > div + div { border: 0; border-top: 1px solid var(--line); }
   .board-controls button { flex: 1; }
 }
+/*
+ * Analysis. Below 64rem the stage dissolves, so that its parts and the console share one column:
+ * board, engine lines, explanation, moves, and the step buttons always within reach above the navigation.
+ */
+.analysis-page > header {
+  margin-bottom: .65rem;
+  row-gap: .5rem;
+}
+.analysis-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .6rem;
+}
+.analysis-stage { display: contents; }
+.analysis-stage [data-side] { min-height: 2.7rem; }
+.analysis-board {
+  width: 100%;
+  max-width: max(20rem, 100dvh - 27rem);
+  margin-inline: auto;
+  scroll-margin-top: 4.2rem;
+}
+.analysis-dock {
+  position: sticky;
+  bottom: calc(4.4rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  order: 3;
+}
+.analysis-dock .board-controls { box-shadow: 0 0 0 .3rem var(--bg); }
+.analysis-entry { order: 4; }
 .analysis-console {
-  container-type: inline-size;
-  overflow: auto;
+  container: console / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.analysis-console > .engine-tools { flex-shrink: 0; }
+.analysis-insight {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  height: 12.5rem;
+}
+.analysis-insight[data-compact] { height: 10rem; }
+.analysis-panel {
+  max-height: 32rem;
+  min-height: 13rem;
+}
+@media (max-width: 63.99rem) {
+  .analysis-insight { order: 1; border-bottom: 1px solid var(--line); }
+  .analysis-insight > :first-child { border-top: 0; }
+  /* The question and the verdict belong right under the board. */
+  .analysis-insight[data-trial] { order: -1; height: 11rem; }
+  .analysis-tabs { order: 2; }
+  .analysis-trace { order: 3; }
+  .analysis-panel { order: 4; }
+}
+@container console (width < 22rem) {
+  .move-time { display: none; }
+}
+@container console (width < 19rem) {
+  .move-score { display: none; }
 }
 .analysis-tabs {
   position: relative;
@@ -94,9 +153,35 @@
     gap: clamp(1rem, 2vw, 2rem);
   }
   .game-board { max-width: max(23rem, 100dvh - 15rem); }
+  .analysis-page {
+    /* The shell pads every page for reading. This one is a workspace and fills the window. */
+    --analysis-top: 5.2rem;
+    margin-block: -.75rem -2.4rem;
+  }
+  .analysis-page > header { min-height: 2.6rem; }
+  .analysis-page > header > div:first-child > div {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+  }
+  .analysis-workspace {
+    /* The board takes the height that is left, and the console the width that is left. */
+    grid-template-columns: min(100dvh - 12.1rem, 100% - 21rem) minmax(0, 34rem);
+    justify-content: center;
+    align-items: start;
+    gap: 1.1rem;
+  }
+  .analysis-stage { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+  .analysis-board { max-width: none; }
+  .analysis-dock { position: static; flex: 1 1 21rem; }
+  .analysis-dock .board-controls { box-shadow: none; }
+  .analysis-dock .board-controls button { height: 2.25rem; }
+  .analysis-entry label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .analysis-entry input { max-width: 8.5rem; }
   .analysis-console {
     position: sticky;
-    top: 1rem;
-    height: max(28rem, 100dvh - 7rem);
+    top: .75rem;
+    height: max(30rem, 100dvh - var(--analysis-top));
   }
+  .analysis-panel { max-height: none; min-height: 0; }
 }
