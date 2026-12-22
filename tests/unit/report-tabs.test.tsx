@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { configure, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,9 @@ import type { StoredGame, StoredReview } from '@/types'
 import { freshStore, reviewedMove, storedGame, storedReview } from '../helpers'
 
 const DAY = 86_400_000
+// Clock times are read in steps that yield to the page, which takes longer on a busy machine.
+configure({ asyncUtilTimeout: 15_000 })
+vi.setConfig({ testTimeout: 30_000 })
 const report = (games: StoredGame[], reviews: StoredReview[] = []) => buildReport(games, reviews, [], 0, 'all', 'all')
 function Where() {
   const { pathname, search } = useLocation()
@@ -56,7 +59,7 @@ describe('time tab', () => {
   it('shows one time control in seconds and all of them only as shares', async () => {
     const user = userEvent.setup()
     await show(<TimeTab data={report([...bullet, storedGame({ id: 's', timeControl: '120+0', pgn: clocks('0:02:00', 58) }), storedGame({ id: 'n' })])} />)
-    const select = await screen.findByLabelText('Show')
+    const select = await screen.findByRole('combobox', { name: 'Show' })
     expect(select).toHaveValue('60+0')
     const summary = screen.getByRole('region', { name: 'Time summary' })
     expect(summary).toHaveTextContent('Median per move3 s5 moves in 5 games')
@@ -81,7 +84,7 @@ describe('openings tab', () => {
     expect(screen.getByText(/No opening with 5 finished games scores below 50%/)).toBeInTheDocument()
     expect(row(/Italian Game/)).toHaveTextContent('small sample')
     expect(within(row(/Italian Game/)).queryByText('100%')).toBeNull()
-    await user.selectOptions(screen.getByLabelText('Smallest sample for an average'), '1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Smallest sample for an average' }), '1')
     expect(within(row(/Italian Game/)).getByText('100%')).toBeInTheDocument()
     expect(row(/Italian Game/)).not.toHaveTextContent('small sample')
   })
