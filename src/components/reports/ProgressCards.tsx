@@ -66,7 +66,7 @@ export function RatingCard({ data }: { data: Data }) {
       </Headline>
       <TrendChart
         points={chart}
-        label="Line chart of your rating after each game"
+        label="Line chart of your rating in each game"
         valueName="rating"
         table={
           <DataTable head={['Date', 'Rating']}>

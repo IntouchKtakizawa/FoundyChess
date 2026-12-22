@@ -62,6 +62,7 @@ export interface GameDetails {
   id?: string
   externalId?: string
   url?: string
+  speed?: Speed
   userSide?: Side | null
   opening?: OpeningName | null
   now?: number
@@ -86,8 +87,9 @@ export function toStoredGame(tree: GameTree, details: GameDetails): StoredGame {
     white: headers.White && headers.White !== '?' ? headers.White : 'White',
     black: headers.Black && headers.Black !== '?' ? headers.Black : 'Black',
     result: headerResult(headers),
-    playedAt: Number.isFinite(played) ? played : now,
-    speed: details.source === 'local' || details.source === 'computer' || headers.TimeControl ? speedOf(headers.TimeControl) : 'untimed',
+    // An undated PGN stays undated rather than looking as if it was played today.
+    playedAt: Number.isFinite(played) ? played : details.source === 'pgn' ? 0 : now,
+    speed: details.speed ?? speedOf(headers.TimeControl),
     userSide: details.userSide ?? null,
     plies: line.length - 1,
   }

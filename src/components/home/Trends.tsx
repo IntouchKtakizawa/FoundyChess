@@ -10,7 +10,7 @@ import { formatDate, plural } from '@/utils'
 
 export const more = 'text-sm font-medium text-accent-text underline underline-offset-4'
 
-/** Rating after each imported game, one site and time control at a time. */
+/** Rating recorded in each imported game, one site and time control at a time. */
 export function RatingHistoryCard({ histories }: { histories: RatingHistory[] }) {
   const [chosen, setChosen] = useState('')
   const key = (row: RatingHistory) => `${row.source}|${row.speed}`
@@ -39,7 +39,7 @@ export function RatingHistoryCard({ histories }: { histories: RatingHistory[] })
             <TrendChart
               height={180}
               points={points.map((point) => ({ title: formatDate(point.at), tick: shortDate(point.at), value: point.rating }))}
-              label={`Your ${name(series)} rating after each game`}
+              label={`Your ${name(series)} rating in each game`}
               valueName="rating"
               table={
                 <DataTable head={['Date', 'Rating']}>

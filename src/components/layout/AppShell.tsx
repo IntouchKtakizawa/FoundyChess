@@ -125,7 +125,7 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
       onClick={onNavigate}
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
-      aria-current={current ? 'page' : undefined}
+      aria-current={current ? 'page' : 'false'}
       className={cx(
         'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[0.8667rem] leading-tight transition-colors max-lg:min-h-[44px] pointer-coarse:min-h-[44px]',
         collapsed && 'justify-center px-0',
@@ -221,7 +221,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
       {TABS.map((item) => {
         const current = isCurrent(item, pathname, search)
         return (
-          <NavLink key={item.to} to={item.to} end aria-current={current ? 'page' : undefined} className={cx(TAB, current ? 'text-text' : 'text-muted')}>
+          <NavLink key={item.to} to={item.to} end aria-current={current ? 'page' : 'false'} className={cx(TAB, current ? 'text-text' : 'text-muted')}>
             <item.icon size={20} aria-hidden strokeWidth={current ? 2.3 : 1.9} className={current ? 'text-accent-text' : undefined} />
             {item.label === 'Training' ? 'Train' : item.label}
           </NavLink>

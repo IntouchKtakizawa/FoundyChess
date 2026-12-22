@@ -33,12 +33,20 @@ export const SUMMARY_RULES = {
 export const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame']
 
 /** A move that offered no choice says nothing about the player. */
+/** Half moves already played before the reviewed line began, read from its first position. */
+function plyOffset(review: StoredReview): number {
+  const [, side, , , , full] = review.moves[0]?.fenBefore.split(' ') ?? []
+  return Number(full) >= 1 ? (Number(full) - 1) * 2 + (side === 'b' ? 1 : 0) : 0
+}
+
+const phaseIn = (review: StoredReview, move: ReviewedMove): Phase => phaseOf(move.fenBefore, move.ply + plyOffset(review))
+
 const chosen = (moves: readonly ReviewedMove[], side: Side) => moves.filter((move) => move.side === side && move.weight > 0)
 
 export function phaseAccuracy(review: StoredReview, side: Side): Record<Phase, number | null> {
   const moves = chosen(review.moves, side)
   const of = (phase: Phase) => {
-    const own = moves.filter((move) => phaseOf(move.fenBefore, move.ply) === phase)
+    const own = moves.filter((move) => phaseIn(review, move) === phase)
     return own.length < SUMMARY_RULES.minPhaseMoves ? null : gameAccuracy(own)
   }
   return { opening: of('opening'), middlegame: of('middlegame'), endgame: of('endgame') }
@@ -128,7 +136,7 @@ export function openingSummary(review: StoredReview): OpeningSummary {
   return {
     theoryPlies,
     leftBook: theoryPlies > 0 ? (review.moves[theoryPlies] ?? null) : null,
-    last: review.moves.findLast((move) => phaseOf(move.fenBefore, move.ply) === 'opening') ?? null,
+    last: review.moves.findLast((move) => phaseIn(review, move) === 'opening') ?? null,
   }
 }
 

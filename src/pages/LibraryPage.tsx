@@ -120,9 +120,12 @@ export default function LibraryPage() {
   const own = useMemo(
     () =>
       (games ?? []).filter(
-        (game) => game.userSide && (!speed || game.speed === speed),
+        (game) =>
+          game.userSide &&
+          (!speed || game.speed === speed) &&
+          (!source || game.source === source),
       ),
-    [games, speed],
+    [games, source, speed],
   );
   const record = useMemo(() => results(own), [own]);
   const strip = useMemo(() => recentResults(own), [own]);
@@ -350,7 +353,9 @@ export default function LibraryPage() {
             total={games.length}
             reviewed={reviewedCount}
             speed={speed}
-            onSpeed={(next) => {
+            source={source}
+            onPool={(site, next) => {
+              setSource(site);
               setSpeed(next);
               setLimit(PAGE);
             }}

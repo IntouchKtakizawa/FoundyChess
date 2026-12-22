@@ -194,6 +194,9 @@ export default function SettingsPage() {
               <p>
                 Analysis by <a className="link" href={assetUrl('engine/NOTICE.txt')}>Stockfish 19</a>, also GPL-3.0. Opening names and puzzles come from the public-domain Lichess data sets. FoundyChess is not affiliated with Lichess or Chess.com.
               </p>
+              <p>
+                Chess pieces are by Colin M.L. Burnett, Maxime Chupin, Armando Hernandez Marroquin, Alexis Luengas and RhosGFX. <a className="link" href={assetUrl('licenses/pieces.txt')}>Piece licences</a>.
+              </p>
             </div>
           </SettingsSection>
         </div>

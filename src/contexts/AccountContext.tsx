@@ -1,3 +1,4 @@
+import { disconnectLichess } from '@/features/imports/lichessAuth'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { loadGateway, type AccountGateway, type AccountUser } from '@/services/gateway'
 import { GUEST_PROFILE, Store, type Collections, type Kind } from '@/services/store'
@@ -155,6 +156,8 @@ export function AccountProvider({
         }
       },
       async signOut() {
+        // The Lichess token belongs to whoever is signing out, not to the next user of this device.
+        await disconnectLichess().catch(() => {})
         await syncNow()
         await (await connect()).signOut()
       },

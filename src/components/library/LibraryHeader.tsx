@@ -1,3 +1,4 @@
+import type { GameSource } from "@/types";
 import { SOURCE_LABELS } from "@/features/chess/library";
 import { Avatar, PlatformBadge } from "@/components/ui/Avatar";
 import {
@@ -19,7 +20,8 @@ interface Props {
   total: number;
   reviewed: number;
   speed: Speed | "";
-  onSpeed: (speed: Speed | "") => void;
+  source: GameSource | "";
+  onPool: (source: GameSource | "", speed: Speed | "") => void;
 }
 
 /** The player's card at the top of the library. Every figure comes from the stored games. */
@@ -30,7 +32,8 @@ export function LibraryHeader({
   total,
   reviewed,
   speed,
-  onSpeed,
+  source,
+  onPool,
 }: Props) {
   const rate = record.games ? record.win / record.games : null;
   return (
@@ -70,13 +73,15 @@ export function LibraryHeader({
               <li key={`${item.source}:${item.speed}`}>
                 <button
                   type="button"
-                  aria-pressed={speed === item.speed}
+                  aria-pressed={speed === item.speed && source === item.source}
                   onClick={() =>
-                    onSpeed(speed === item.speed ? "" : item.speed)
+                    speed === item.speed && source === item.source
+                      ? onPool("", "")
+                      : onPool(item.source, item.speed)
                   }
                   className={cx(
                     "tactile min-h-16 min-w-28 rounded-xl border px-3.5 py-2 text-left",
-                    speed === item.speed
+                    speed === item.speed && source === item.source
                       ? "ring-accent bg-raised"
                       : "border-line bg-surface/80 hover:border-line-strong",
                   )}

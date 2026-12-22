@@ -43,6 +43,8 @@ export default defineConfig({
   build: {
       target: 'es2022',
       chunkSizeWarningLimit: 600,
+      // Writes the bundled packages' licences to dist/.vite/license.md.
+      license: true,
       // Piece files stay separate, so only the chosen set is downloaded.
       assetsInlineLimit: (file) => (file.includes('assets/pieces') ? false : undefined),
     },

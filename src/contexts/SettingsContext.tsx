@@ -38,7 +38,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!record || record.updatedAt <= applied.current) return
     applied.current = record.updatedAt
     setSettings((current) => {
-      const next = sanitizeSettings({ ...current, ...record.value }, current)
+      // Only synced keys are taken, so another device cannot change this one's engine limits.
+      const incoming = Object.fromEntries(Object.entries(record.value).filter(([key]) => (SYNCED_SETTINGS as readonly string[]).includes(key)))
+      const next = sanitizeSettings({ ...current, ...incoming }, current)
       saveSettings(next)
       return next
     })

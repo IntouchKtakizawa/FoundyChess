@@ -20,6 +20,8 @@ interface LichessGame {
   pgn?: string
 }
 
+const SPEEDS: Record<string, Speed> = { ultraBullet: 'bullet', bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'correspondence' }
+
 /** Pages of lichess.org whose names have the length of a game id. */
 const PAGES = new Set(['training', 'analysis', 'practice', 'streamer', 'variants'])
 
@@ -165,7 +167,8 @@ export async function fetchLichessGames(
         skipped += 1
         continue
       }
-      games.push({ ...fromPgn(game.pgn, game.id, username), ...(game.rated === undefined ? {} : { rated: game.rated }) })
+      const speed = SPEEDS[game.speed]
+      games.push({ ...fromPgn(game.pgn, game.id, username), ...(game.rated === undefined ? {} : { rated: game.rated }), ...(speed ? { speed } : {}) })
     } catch {
       skipped += 1
     }

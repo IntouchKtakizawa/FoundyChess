@@ -1,3 +1,4 @@
+import type { Speed } from '@/types'
 import { parsePgn } from '@/features/chess/pgn'
 import { ImportError, readBody, request } from './http'
 import { sideOf } from './lichess'
@@ -12,7 +13,11 @@ interface ChessComGame {
   end_time: number
   uuid?: string
   rated?: boolean
+  time_class?: string
 }
+
+/** Chess.com rates daily games separately and has no classical pool. */
+const SPEEDS: Record<string, Speed> = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', daily: 'correspondence' }
 
 export interface ArchiveMonth {
   url: string
@@ -66,6 +71,7 @@ export async function fetchArchive(month: ArchiveMonth, username: string, signal
         externalId: game.uuid ?? game.url.split('/').pop()!,
         url: game.url,
         ...(game.rated === undefined ? {} : { rated: game.rated }),
+        ...(game.time_class && SPEEDS[game.time_class] ? { speed: SPEEDS[game.time_class] } : {}),
         tree,
         userSide: sideOf(username, White, Black),
       })

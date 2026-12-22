@@ -110,7 +110,7 @@ With a time limit per position, a search can end before depth 8. The move is the
 | Measure | How it is worked out | Needs |
 | --- | --- | --- |
 | Accuracy | Section 5, over all moves of a side. | One choice |
-| Phase accuracy | The same weighted mean, over the moves of one phase. **Endgame**: neither side has more than 13 points of pieces besides king and pawns. **Opening**: otherwise the first 12 moves of each side (24 half-moves from the first reviewed position). **Middlegame**: the rest. Reports uses the same split. | 3 choices in the phase |
+| Phase accuracy | The same weighted mean, over the moves of one phase. **Endgame**: neither side has more than 13 points of pieces besides king and pawns. **Opening**: otherwise the first 12 moves of each side (24 half-moves, counted from the game’s real move number, so a set-up position at move 30 is never an opening). **Middlegame**: the rest. Reports uses the same split, counting from the first reviewed move. | 3 choices in the phase |
 | Consistency | `100 − standard deviation` of the accuracy of each choice, unweighted, rounded, within 0 to 100. It says how even the play was, not how good: steadily poor play also scores high. | 8 choices |
 | Class distribution | Number of moves in each class per side. | |
 | Critical moments | Up to six moves, in game order: inaccuracies and worse by their loss, brilliant and great moves by `0.6 × gap + 0.05`, keeping those of 0.08 or more. Stored with the review. | |

@@ -76,7 +76,7 @@ export function summarisePlayer(games: readonly StoredGame[]): PlayerSummary {
   const byPool = new Map<string, StoredGame[]>()
   for (const game of own) {
     const key = `${game.source}:${game.speed}`
-    if (userRating(game) !== null) byPool.set(key, [...(byPool.get(key) ?? []), game])
+    if ((game.source === 'lichess' || game.source === 'chesscom') && userRating(game) !== null) byPool.set(key, [...(byPool.get(key) ?? []), game])
   }
   const ratings = [...byPool.values()]
     .map((list) => {
