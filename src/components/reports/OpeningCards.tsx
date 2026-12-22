@@ -64,7 +64,7 @@ export function OpeningCards({ games, book, limit = 6, dense = false }: { games:
     )
   }
   return (
-    <ul className={cx('grid gap-3', !dense && 'sm:grid-cols-2 xl:grid-cols-3')} data-testid="opening-cards">
+    <ul className={cx('grid grid-cols-1 gap-3', !dense && 'sm:grid-cols-2 xl:grid-cols-3')} data-testid="opening-cards">
       {cards.map((card) => {
         const total = results(card.games)
         const recent = results(card.games.slice(0, 5))
@@ -73,7 +73,7 @@ export function OpeningCards({ games, book, limit = 6, dense = false }: { games:
         const due = saved.filter((line) => isDue(line)).length
         const win = total.games ? Math.round((total.win / total.games) * 100) : null
         return (
-          <li key={card.key} className="panel group flex gap-4 p-3.5 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/60">
+          <li key={card.key} className="panel group flex min-w-0 gap-4 p-3.5 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/60">
             <div className="relative w-24 shrink-0 self-start sm:w-28">
               <MiniBoard fen={card.fen} orientation={card.side} className="w-full -rotate-2 shadow-[0_5px_0_rgb(0_0_0/0.4),0_10px_18px_rgb(0_0_0/0.35)] transition-transform duration-200 group-hover:rotate-0" />
             </div>

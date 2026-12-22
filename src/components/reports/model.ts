@@ -35,7 +35,7 @@ export const TABS = [
 ] as const
 export type TabId = (typeof TABS)[number]['value']
 
-export const CLASS_ORDER: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']
+export const CLASS_ORDER: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'missed', 'blunder']
 
 export const percent = (value: number | null) => (value === null ? '–' : `${Math.round(value * 100)}%`)
 

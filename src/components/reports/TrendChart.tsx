@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui'
 import { cx } from '@/utils'
 
@@ -71,7 +71,6 @@ export function TrendChart({
   const [ref, width] = useWidth()
   const [active, setActive] = useState<number | null>(null)
   const [asTable, setAsTable] = useState(false)
-  const gradient = useId()
   const n = points.length
   const values = points.flatMap((p) => (p.average === undefined ? [p.value] : [p.value, p.average]))
   const lo = domain?.[0] ?? Math.min(...values)
@@ -131,12 +130,6 @@ export function TrendChart({
             onPointerLeave={() => document.activeElement !== ref.current && setActive(null)}
             onClick={(event) => onSelect?.(at(event as unknown as PointerEvent<SVGSVGElement>))}
           >
-            <defs>
-              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="var(--accent)" stopOpacity="0.32" />
-                <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={M.l} x2={width - M.r} y1={y(tick)} y2={y(tick)} stroke="var(--line)" strokeDasharray="2 4" />
@@ -150,7 +143,7 @@ export function TrendChart({
                 {points[i]?.tick}
               </text>
             ))}
-            {n > 1 && <path d={`${main} L${x(n - 1)} ${M.t + plotH} L${x(0)} ${M.t + plotH} Z`} fill={`url(#${gradient})`} />}
+            {n > 1 && <path d={`${main} L${x(n - 1)} ${M.t + plotH} L${x(0)} ${M.t + plotH} Z`} fill="var(--accent)" fillOpacity="0.08" />}
             {dots &&
               points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={i === active ? 5 : 3.5} fill="var(--faint)" opacity={i === active ? 1 : 0.75} />)}
             <path d={main} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />

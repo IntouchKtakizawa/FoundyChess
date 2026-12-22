@@ -1,13 +1,12 @@
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { Card } from '@/components/ui'
-import { SPEED_LABELS } from '@/features/chess/library'
+import { SOURCE_LABELS, SPEED_LABELS } from '@/features/chess/library'
 import { formatDate } from '@/utils'
-import { DataTable, NotEnough } from './common'
+import { DataTable, NotEnough, shortDate } from './common'
 import type { Data } from './model'
 import { TrendChart, type TrendPoint } from './TrendChart'
 
-const shortDate = (at: number) => new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short' })
 
 function Delta({ value, unit = '' }: { value: number; unit?: string }) {
   const Icon = value > 0 ? ArrowUpRight : value < 0 ? ArrowDownRight : Minus
@@ -36,8 +35,9 @@ function Headline({ value, caption, children }: { value: string; caption: string
 }
 
 export function RatingCard({ data }: { data: Data }) {
-  const { points, speed } = data.series
-  const title = speed ? `Rating, ${SPEED_LABELS[speed].toLowerCase()}` : 'Rating'
+  const { points, speed, source } = data.series
+  // Each site rates each time control separately, so the chart names both.
+  const title = source && speed ? `Rating, ${SOURCE_LABELS[source]} ${SPEED_LABELS[speed].toLowerCase()}` : 'Rating'
   if (points.length < 2) {
     return (
       <Card title={title} eyebrow="Progression">
@@ -56,7 +56,7 @@ export function RatingCard({ data }: { data: Data }) {
   }))
   return (
     <Card title={title} eyebrow="Progression">
-      <Headline value={String(last)} caption="Latest, as written by the site">
+      <Headline value={String(last)} caption="Latest imported rating, as written by the site">
         <span>
           <Delta value={last - first} /> <span className="ml-1">over {points.length} games</span>
         </span>

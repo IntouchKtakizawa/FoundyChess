@@ -4,6 +4,9 @@ import type { GroupRow, Results } from '@/features/stats/aggregate'
 import { cx } from '@/utils'
 import { percent } from './model'
 
+/** A date for a chart axis. Games with no known date get no label, never 1970. */
+export const shortDate = (at: number) => (Number.isFinite(at) && at !== 0 ? new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : '')
+
 export const NotEnough = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted">{children}</p>
 
 export const PARTS = [
@@ -74,13 +77,13 @@ export function GroupTable({ rows, first, limit = Infinity }: { rows: GroupRow[]
   const shown = all ? rows : rows.slice(0, limit)
   return (
     <>
-      <div className="scroll-thin overflow-x-auto">
+      <div className="scroll-thin overflow-x-auto" tabIndex={0} role="group" aria-label={`Results by ${first.toLowerCase()}`}>
         <table className="stats-table">
           <thead>
             <tr>
               <th>{first}</th>
               <th>Games</th>
-              <th className="w-28">Won, drawn, lost</th>
+              <th className="w-28 max-sm:hidden">Won, drawn, lost</th>
               <th>Score</th>
               <th>Accuracy</th>
             </tr>
@@ -90,7 +93,7 @@ export function GroupTable({ rows, first, limit = Infinity }: { rows: GroupRow[]
               <tr key={row.key}>
                 <td>{row.label}</td>
                 <td>{row.games}</td>
-                <td>
+                <td className="max-sm:hidden">
                   <ResultBar row={row} thin />
                 </td>
                 <td>{percent(row.score)}</td>

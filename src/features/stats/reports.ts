@@ -13,23 +13,85 @@ export interface RatingPoint {
   rating: number
 }
 
+export type RatingSite = 'lichess' | 'chesscom'
+
+export interface RatingHistory {
+  source: RatingSite
+  speed: Speed
+  points: RatingPoint[]
+}
+
 /**
- * Ratings as the sites wrote them into the games. Different time controls have different
- * ratings, so with no time control chosen the one with most games is shown, and it is named.
+ * Ratings as the sites wrote them into imported games. Every site and time control is its own
+ * rating pool, so they are never joined into one line. The busiest series comes first. Ratings in
+ * PGN files are left out, because nothing says which pool they belong to.
  */
-export function ratingSeries(games: readonly StoredGame[], speed: Speed | 'all'): { speed: Speed | null; points: RatingPoint[] } {
-  const rated = games.filter((game) => userRating(game) !== null)
-  let chosen: Speed | null = speed === 'all' ? null : speed
-  if (!chosen) {
-    const counts = new Map<Speed, number>()
-    for (const game of rated) counts.set(game.speed, (counts.get(game.speed) ?? 0) + 1)
-    chosen = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+export function ratingHistories(games: readonly StoredGame[]): RatingHistory[] {
+  const series = new Map<string, RatingHistory>()
+  for (const game of [...games].sort((a, b) => a.playedAt - b.playedAt)) {
+    const rating = userRating(game)
+    if (rating === null || (game.source !== 'lichess' && game.source !== 'chesscom')) continue
+    const key = `${game.source}|${game.speed}`
+    const row = series.get(key) ?? { source: game.source, speed: game.speed, points: [] }
+    row.points.push({ gameId: game.id, at: game.playedAt, rating })
+    series.set(key, row)
   }
-  const points = rated
-    .filter((game) => game.speed === chosen)
-    .sort((a, b) => a.playedAt - b.playedAt)
-    .map((game) => ({ gameId: game.id, at: game.playedAt, rating: userRating(game)! }))
-  return { speed: chosen, points }
+  return [...series.values()].sort((a, b) => b.points.length - a.points.length)
+}
+
+/** The busiest rating series, within one time control when one is chosen. */
+export function ratingSeries(games: readonly StoredGame[], speed: Speed | 'all'): { speed: Speed | null; source?: RatingSite; points: RatingPoint[] } {
+  const found = ratingHistories(games).find((row) => speed === 'all' || row.speed === speed)
+  return found ?? { speed: speed === 'all' ? null : speed, points: [] }
+}
+
+export interface SourceSplit {
+  lichess: number
+  chesscom: number
+  /** Loaded from PGN files or pasted text. */
+  pgn: number
+  /** Played in FoundyChess: two players or against the computer. */
+  here: number
+}
+
+/** Where a set of games came from, so imported and local games are never confused. */
+export function sourceSplit(games: readonly StoredGame[]): SourceSplit {
+  const split = { lichess: 0, chesscom: 0, pgn: 0, here: 0 }
+  for (const game of games) split[game.source === 'local' || game.source === 'computer' ? 'here' : game.source] += 1
+  return split
+}
+
+/** "12 from Lichess, 2 from PGN files, 1 played here". Sources with no games are left out. */
+export function describeSources(games: readonly StoredGame[]): string {
+  const split = sourceSplit(games)
+  return [
+    split.lichess && `${split.lichess} from Lichess`,
+    split.chesscom && `${split.chesscom} from Chess.com`,
+    split.pgn && `${split.pgn} from PGN`,
+    split.here && `${split.here} played here`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+export interface AnalysedGame {
+  game: StoredGame
+  review: StoredReview
+}
+
+/** Games analysed in FoundyChess, the most recently analysed first, each with its newest analysis. */
+export function recentAnalyses(games: readonly StoredGame[], reviews: readonly StoredReview[]): AnalysedGame[] {
+  const newest = new Map<string, StoredReview>()
+  for (const review of reviews) {
+    const known = newest.get(review.gameId)
+    if (!known || review.updatedAt > known.updatedAt) newest.set(review.gameId, review)
+  }
+  return games
+    .flatMap((game) => {
+      const review = newest.get(game.id)
+      return review ? [{ game, review }] : []
+    })
+    .sort((a, b) => b.review.updatedAt - a.review.updatedAt)
 }
 
 export interface SideRow extends Results {

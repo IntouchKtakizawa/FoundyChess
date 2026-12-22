@@ -15,13 +15,13 @@ function SideTile({ row }: { row: SideRow }) {
   const white = row.side === 'w'
   return (
     <li className="panel-well p-3.5">
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <span aria-hidden className={cx('size-7 shrink-0 rounded-full border-2 shadow-[0_2px_0_rgb(0_0_0/0.4)]', white ? 'border-line-strong bg-[#f2ead8]' : 'border-line-strong bg-[#1a1a1a]')} />
         <p className="font-semibold">{white ? 'White' : 'Black'}</p>
         <p className="ml-auto text-[0.8125rem] text-muted">{row.games ? plural(row.games, 'game') : 'No finished games'}</p>
       </div>
       <p className="stat-num mt-3 text-[2.25rem]">{percent(row.score)}</p>
-      <p className="eyebrow mt-1.5">of the points</p>
+      <p className="mt-1.5 text-[0.8125rem] text-muted">of the points</p>
       <ResultBar row={row} thin className="mt-3" />
       <p className="mt-2 text-[0.8125rem] text-muted">
         {row.win}W {row.draw}D {row.loss}L · accuracy {row.accuracy === null ? 'unavailable' : row.accuracy.toFixed(1)}
@@ -62,7 +62,7 @@ export function SpeedCard({ data }: { data: Data }) {
               <div className="mt-2.5 flex items-end justify-between gap-3">
                 <div>
                   <p className="stat-num text-[2.25rem]">{percent(row.score)}</p>
-                  <p className="eyebrow mt-1.5">of the points</p>
+                  <p className="mt-1.5 text-[0.8125rem] text-muted">of the points</p>
                 </div>
                 <p className="pb-0.5 text-right text-[0.8125rem] text-muted">
                   {row.win}W {row.draw}D {row.loss}L<br />

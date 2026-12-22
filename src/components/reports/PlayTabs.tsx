@@ -37,7 +37,7 @@ export function ConversionTab({ data }: { data: Data }) {
               <p className="eyebrow mt-2">Converted</p>
             </div>
           )}
-          <dl className="grid flex-1 grid-cols-3 gap-4">
+          <dl className="grid min-w-0 flex-1 basis-60 grid-cols-3 gap-3">
             <Figure label="Reached" value={String(winning.games)} note="games clearly better" />
             <Figure label="Won" value={String(winning.won)} tone="pos" note={`${winning.drawn} drawn`} />
             <Figure label="Thrown away" value={String(winning.lost)} tone={winning.lost ? 'neg' : undefined} note="lost from there" />
@@ -55,7 +55,7 @@ export function ConversionTab({ data }: { data: Data }) {
               <p className="eyebrow mt-2">Saved</p>
             </div>
           )}
-          <dl className="grid flex-1 grid-cols-2 gap-4">
+          <dl className="grid min-w-0 flex-1 basis-48 grid-cols-2 gap-3">
             <Figure label="Reached" value={String(losing.games)} note="games clearly worse" />
             <Figure label="Saved" value={String(losing.saved)} tone="pos" note="drawn or won" />
           </dl>
