@@ -193,7 +193,7 @@ function Pools({ data }: { data: Data }) {
           <th>Games</th>
           <th>You</th>
           <th>Opponents</th>
-          <th>Strongest met</th>
+          <th>Highest</th>
         </tr>
       </thead>
       <tbody>
