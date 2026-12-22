@@ -142,7 +142,7 @@ export function TrainingHub() {
                 const row = data.themes.get(theme.id)
                 return (
                   <li key={theme.id}>
-                    <Link to={`/puzzles?theme=${theme.id}`} className="grid min-h-8 grid-cols-[minmax(0,1fr)_4rem_5.5rem] items-center gap-3 px-4 py-1 text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-11">
+                    <Link to={`/puzzles?theme=${theme.id}`} className="grid min-h-8 grid-cols-[minmax(0,1fr)_4rem_5.5rem] items-center gap-3 px-4 py-1 text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-[44px]">
                       <span className="truncate font-medium">{theme.label}</span>
                       <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-well">
                         {row && <span className="block h-full bg-muted" style={{ width: `${row.rate * 100}%` }} />}

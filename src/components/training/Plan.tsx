@@ -3,7 +3,7 @@ import { buttonClass } from '@/components/ui'
 import { PLAN_METHOD, type MissingData, type Recommendation } from '@/features/training/recommend'
 import { cx } from '@/utils'
 
-const textLink = 'font-medium text-accent-text underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+const textLink = 'font-medium text-accent-text underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-[44px] pointer-coarse:items-center'
 
 /** One finding: what, how often, where to see it, what to do, and which number should change. */
 export function PlanItem({ item, rank, lead, narrow }: { item: Recommendation; rank?: number; lead?: boolean; /** One column, for a side panel. */ narrow?: boolean }) {
@@ -22,7 +22,7 @@ export function PlanItem({ item, rank, lead, narrow }: { item: Recommendation; r
             {item.measure}
           </p>
           {item.examples.length > 0 && (
-            <p className="flex flex-wrap gap-x-4 gap-y-0.5">
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
               <span>See</span>
               {item.examples.map((link) => (
                 <Link key={link.to} to={link.to} className={textLink}>
@@ -72,7 +72,7 @@ export function MissingList({ missing }: { missing: MissingData[] }) {
 export function PlanMethod() {
   return (
     <details className="border-t border-line px-4 py-2.5 text-[0.8125rem] text-muted">
-      <summary className="cursor-pointer font-medium pointer-coarse:py-3">How the plan is worked out</summary>
+      <summary className="cursor-pointer font-medium pointer-coarse:min-h-[44px] pointer-coarse:py-3">How the plan is worked out</summary>
       <div className="mt-2 max-w-prose space-y-2 pb-1">
         {PLAN_METHOD.map((text) => (
           <p key={text}>{text}</p>

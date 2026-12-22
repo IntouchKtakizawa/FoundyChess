@@ -412,8 +412,8 @@ function worstOpening(played: OwnReview[]) {
 
 /** What the numbers in the plan mean, for the page that shows it. */
 export const PLAN_METHOD = [
-  `Points per game: the expected score each of these moves gave away, taken from your saved reviews, added up and divided by all your reviewed games. For a weak phase and for time trouble only the part above your own rate elsewhere counts. It is an estimate from one engine, not a promise of points, and one move can count in two findings, so the figures must not be added together.`,
-  `Order: by that estimate. Findings without one (lines due, puzzle themes, endgame lessons) come after.`,
+  `Points per game: the expected score each of these moves gave away, taken from your saved reviews, added up and divided by all your reviewed games. For a weak phase and for time trouble only the part above your own rate elsewhere counts. It is an estimate from one engine, not a promise of points, and one move can count in several findings, so the figures must not be added together.`,
+  `Order: by that estimate. Findings without one (lines due, puzzle themes, endgame lessons) come after. When two findings are mostly about the same moves, only the one that cost more is listed.`,
   `Minimum data: ${RECOMMEND.reviewedGames} reviewed games; ${RECOMMEND.positions} positions from ${RECOMMEND.positionGames} games for one kind of mistake; ${RECOMMEND.phaseMoves} moves for a phase; ${RECOMMEND.lowTimeMoves} moves short of time in ${RECOMMEND.clockGames} games with clock times; ${RECOMMEND.openingGames} games for an opening; ${RECOMMEND.puzzles} puzzles, ${RECOMMEND.themePuzzles} of them in the theme.`,
   `Mistakes here are moves classed as mistake, missed opportunity or blunder. Left material counts pieces worth ${SUMMARY_RULES.hanging} pawns or more, net.`,
 ] as const

@@ -150,7 +150,7 @@ export default function OverviewPage() {
               <ol start={2} className="divide-y divide-line border-t border-line">
                 {others.slice(0, 2).map((item) => (
                   <li key={item.id}>
-                    <Link to={item.task.to} className="flex items-baseline justify-between gap-4 px-4 py-2 text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-11 pointer-coarse:items-center">
+                    <Link to={item.task.to} className="flex items-baseline justify-between gap-4 px-4 py-2 text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-[44px] pointer-coarse:items-center">
                       <span className="min-w-0 truncate font-medium">{item.finding}</span>
                       <span className="shrink-0 text-muted tabular-nums">{item.pointsPerGame === null ? 'no estimate' : `${item.pointsPerGame.toFixed(2)} a game`}</span>
                     </Link>

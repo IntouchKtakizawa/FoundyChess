@@ -19,7 +19,7 @@ export function GuestSteps() {
               <span className="block text-sm font-medium">{step.title}</span>
               <span className="block text-[0.8125rem] text-muted">{step.note}</span>
             </span>
-            <Link to={step.to} className="inline-flex items-center text-sm font-medium text-accent-text underline underline-offset-4 pointer-coarse:min-h-11">
+            <Link to={step.to} className="inline-flex items-center text-sm font-medium text-accent-text underline underline-offset-4 pointer-coarse:min-h-[44px]">
               {step.action}
             </Link>
           </li>

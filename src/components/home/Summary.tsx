@@ -94,11 +94,11 @@ export function Summary({
         <div className="border-line max-lg:border-t lg:border-l">
           <p className="px-4 pt-2 text-[0.75rem] font-medium text-muted">Rating by pool</p>
           {pools.length > 0 ? (
-            <ul data-testid="rating-pools" className="scroll-thin max-h-40 overflow-y-auto px-4 pb-1.5" tabIndex={pools.length > 5 ? 0 : undefined}>
+            <ul data-testid="rating-pools" className="px-4 pb-1.5">
               {pools.map((pool) => (
-                <li key={`${pool.source}|${pool.speed}`} className="grid grid-cols-[minmax(0,1fr)_auto_4.5rem] items-baseline gap-x-3 border-b border-line py-1 text-[0.8125rem] last:border-0">
-                  <span className="truncate">
-                    {SOURCE_LABELS[pool.source]} {SPEED_LABELS[pool.speed].toLowerCase()} <span className="text-muted">{plural(pool.games, 'game')}</span>
+                <li key={`${pool.source}|${pool.speed}`} className="grid grid-cols-[minmax(0,1fr)_auto_4rem] items-baseline gap-x-2 border-b border-line py-1 text-[0.8125rem] last:border-0">
+                  <span>
+                    {SOURCE_LABELS[pool.source]} {SPEED_LABELS[pool.speed].toLowerCase()} <span className="whitespace-nowrap text-muted">{plural(pool.games, 'game')}</span>
                   </span>
                   <span className="stat-num text-base">{pool.rating}</span>
                   <span className="text-right">{pool.change === null ? <span className="text-muted">{pool.recent ? 'new' : 'not played'}</span> : <Change value={pool.change} />}</span>

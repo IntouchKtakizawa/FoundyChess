@@ -31,7 +31,7 @@ export function HeroBoard() {
         <p className="min-w-0 text-muted" aria-live="polite">
           {name?.name ?? 'Make a move to see the opening name'}
         </p>
-        <Link to={`/analysis?fen=${encodeURIComponent(node.fen)}`} className="inline-flex items-center font-medium text-accent-text underline underline-offset-4 pointer-coarse:min-h-11">
+        <Link to={`/analysis?fen=${encodeURIComponent(node.fen)}`} className="inline-flex items-center font-medium text-accent-text underline underline-offset-4 pointer-coarse:min-h-[44px]">
           Analyse this position
         </Link>
       </div>

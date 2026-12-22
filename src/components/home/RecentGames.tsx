@@ -34,7 +34,7 @@ export function RecentGames({ games, reviews }: { games: readonly StoredGame[]; 
             <li key={game.id}>
               <Link
                 to={`/analysis?game=${encodeURIComponent(game.id)}`}
-                className={cx(ROW, 'text-[0.8125rem] hover:bg-raised pointer-coarse:py-2.5')}
+                className={cx(ROW, 'text-[0.8125rem] hover:bg-raised pointer-coarse:min-h-[44px] pointer-coarse:py-2.5')}
               >
                 <span className={cx('font-semibold', result ? RESULT[result].style : 'text-muted')}>{result ? RESULT[result].text : game.result === '*' ? 'Open' : game.result.replace('1/2-1/2', '½–½').replace('-', '–')}</span>
                 <span className="min-w-0">

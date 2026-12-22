@@ -65,7 +65,7 @@ export function QuickAnalysis({ compact }: { compact?: boolean }) {
           placeholder="Paste a FEN or PGN"
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-hint`}
-          className="field min-h-10 min-w-0 flex-1 basis-56 resize-y py-2 font-mono text-[0.8125rem] pointer-coarse:min-h-11"
+          className="field min-h-10 min-w-0 flex-1 basis-56 resize-y py-2 font-mono text-[0.8125rem] pointer-coarse:min-h-[44px]"
         />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" busy={busy}>
