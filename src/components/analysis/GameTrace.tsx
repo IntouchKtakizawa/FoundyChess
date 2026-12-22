@@ -106,7 +106,7 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
         <span aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-accent/80" style={{ left: `${total ? (ply / total) * 100 : 0}%` }} />
         <span
           aria-hidden
-          className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow-[0_0_10px_var(--accent)]"
+          className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent"
           style={{ left: `${total ? (ply / total) * 100 : 0}%`, top: `calc((100% - 1.25rem) * ${1 - expectedWhite(scores[clamp(ply, 0, total)] ?? review.startScore)})` }}
         />
         {shown !== null && (
@@ -124,7 +124,11 @@ export function GameTrace({ review, ply, onSelect }: { review: StoredReview; ply
         )}
       </div>
       <figcaption className="mt-1.5 flex items-center gap-2 text-[0.75rem] text-muted">
-        <span aria-hidden className="h-2.5 w-10 rounded-sm" style={{ background: 'linear-gradient(90deg, var(--raised), var(--accent))' }} />
+        <span aria-hidden className="flex shrink-0 gap-px">
+          {[0.04, 0.12, 0.25].map((loss) => (
+            <span key={loss} className="size-2.5 rounded-sm border border-line" style={{ background: heat(loss) }} />
+          ))}
+        </span>
         Heat shows how much each move gave away. Light area: White's expected score.
       </figcaption>
     </figure>

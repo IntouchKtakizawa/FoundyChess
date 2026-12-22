@@ -23,7 +23,7 @@ interface Props {
 /** Fixed height, so that stepping through a game never moves the rest of the page. Render it with the position as its key. */
 export function MoveCommentary({ facts, move, commentary, status, analyzing, hasLive, reviewedGame, onReplay }: Props) {
   return (
-    <div className="scroll-thin h-44 shrink-0 overflow-y-auto border-t border-line bg-[linear-gradient(180deg,color-mix(in_srgb,var(--raised)_55%,transparent),transparent)] xl:h-48" data-testid="commentary">
+    <div className="scroll-thin h-44 shrink-0 overflow-y-auto border-t border-line xl:h-48" data-testid="commentary">
       {move ? (
         <div className="animate-rise">
           <MoveHeader move={move} onReplay={onReplay} />
@@ -52,7 +52,7 @@ function MoveHeader({ move, onReplay }: { move: MoveJudgement; onReplay?: () => 
       <ClassIcon kind={move.classification} size={28} />
       <div className="min-w-0 flex-1">
         <p className="font-mono font-bold">{moveLabel(move.fenBefore, move.san)}</p>
-        <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }}>
+        <p className="text-[0.8125rem] font-semibold" style={{ color: info.color }} title={info.meaning}>
           {info.label}
         </p>
       </div>

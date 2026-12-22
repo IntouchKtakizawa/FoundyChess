@@ -27,7 +27,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
   const { error } = analysis
   const running = analysis.status === 'searching' || analysis.status === 'refining'
   return (
-    <section aria-label="Engine" className="border-b border-line bg-[linear-gradient(180deg,color-mix(in_srgb,var(--hue-analysis)_7%,transparent),transparent)]">
+    <section aria-label="Engine" className="border-b border-line">
       <div className="flex min-h-14 items-center gap-3 pr-2 pl-3">
         <span className="relative">
           <IconTile icon={Cpu} hue="analysis" solid />
@@ -35,7 +35,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
         </span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[0.9375rem] font-semibold">Stockfish 19 lite</p>
-          <p className="text-[0.75rem] text-muted" aria-live="off">
+          <p className="truncate text-[0.75rem] text-muted" aria-live="off">
             {!enabled
               ? 'Off'
               : blocked
@@ -43,7 +43,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
                 : phase === 'loading'
                   ? 'Loading engine (1.8 MB)…'
                   : analysis.depth
-                    ? `Depth ${analysis.depth}${running && analysis.depth < target ? ` of ${target}` : ''}${analysis.nps ? `, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s` : ''}`
+                    ? `Depth ${analysis.depth}${running && analysis.depth < target ? ` of ${target}` : ''}${analysis.status === 'complete' ? ', done' : ''}${analysis.nps ? `, ${Math.round(analysis.nps / 1000).toLocaleString('en')}k nodes/s` : ''}`
                     : 'Starting…'}
           </p>
         </div>
@@ -52,6 +52,12 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
           {enabled ? 'Stop' : 'Analyze'}
         </Button>
       </div>
+
+      {enabled && !blocked && !error && running && (
+        <div role="progressbar" aria-label="Search depth" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target, analysis.depth)} className="h-0.5 bg-line">
+          <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${Math.min(100, (analysis.depth / target) * 100)}%` }} />
+        </div>
+      )}
 
       {open && (
         <div className="grid gap-3 border-t border-line bg-raised/50 p-3 text-sm">
@@ -111,7 +117,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
                 <button
                   type="button"
                   onClick={() => line.pv[0] && playMove(fen, line.pv[0]) && onPlay(line.pv[0])}
-                  title={`Play ${sans[0] ?? ''}`}
+                  title={`Play ${sans[0] ?? ''}. Line: ${numberedLine(fen, sans)}`}
                   className="flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-raised"
                 >
                   <span

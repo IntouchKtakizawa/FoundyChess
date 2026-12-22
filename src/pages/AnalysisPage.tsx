@@ -8,6 +8,7 @@ import { MoveCommentary } from '@/components/analysis/MoveCommentary'
 import { MoveSheet } from '@/components/analysis/MoveSheet'
 import { OpenDialog } from '@/components/analysis/OpenDialog'
 import { ReviewPanel } from '@/components/analysis/ReviewPanel'
+import { ShortcutsDialog } from '@/components/analysis/ShortcutsDialog'
 import { AnalysisWelcome } from '@/components/analysis/Welcome'
 import { BoardControls } from '@/components/board/BoardControls'
 import { ChessBoard, type BoardArrow } from '@/components/board/ChessBoard'
@@ -23,6 +24,7 @@ import { moveLabel } from '@/features/analysis/commentary'
 import { displayKind, type DisplayKind } from '@/features/analysis/display'
 import { METHOD_VERSION } from '@/features/analysis/method'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
+import { capturedPieces, materialLead } from '@/features/chess/material'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
 import { checkFen, ENDING_TEXT, isClaimable, positionStatus, sideToMove } from '@/features/chess/position'
 import { createTree, isMainline, mainline, pathTo, ROOT, type GameTree } from '@/features/chess/tree'
@@ -40,6 +42,7 @@ import type { Side, StoredGame, StoredReview } from '@/types'
 import { cx, errorMessage, formatDate } from '@/utils'
 
 const JUDGE_DEPTH = deviceProfile().judgeDepth
+const TEXT_ACTION = 'rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text'
 
 export default function AnalysisPage() {
   const [params, setParams] = useSearchParams()
@@ -61,6 +64,7 @@ export default function AnalysisPage() {
   const [tab, setTab] = useState<'moves' | 'review'>('moves')
   const [opening, setOpening] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [help, setHelp] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [replacing, setReplacing] = useState<'save' | 'review' | null>(null)
 
@@ -165,11 +169,13 @@ export default function AnalysisPage() {
 
   const showBest = engineOn && bestMove !== null
   const arrows = useMemo<BoardArrow[]>(() => {
-    if (showBest) return [{ from: bestMove!.uci.slice(0, 2), to: bestMove!.uci.slice(2, 4), color: '#ff7a18' }]
-    // Without the live engine, a poor move shows what was better.
+    if (!settings.showBestMove) return []
+    // The board's own arrow colour marks the live best move.
+    if (showBest) return [{ from: bestMove!.uci.slice(0, 2), to: bestMove!.uci.slice(2, 4) }]
+    // Without the live engine, a poor move shows in green what was better.
     if (!engineOn && judged?.bestUci && judged.loss > 0.05) return [{ from: judged.bestUci.slice(0, 2), to: judged.bestUci.slice(2, 4), color: '#4c9a5b' }]
     return []
-  }, [bestMove, engineOn, judged, showBest])
+  }, [bestMove, engineOn, judged, settings.showBestMove, showBest])
   // The "better move" arrow starts from the position before the played move.
   const showsPrevious = !showBest && arrows.length > 0
 
@@ -204,6 +210,9 @@ export default function AnalysisPage() {
   }, [commentary, evaluation, game.node.fen, judged, principalVariation])
 
   const openingName = useMemo(() => book?.classify(game.fens) ?? null, [book, game.fens])
+  // The report names the opening of the whole game, not of the position on the board.
+  const gameOpening = useMemo(() => (book ? book.classify(line.map((node) => node.fen)) : undefined), [book, line])
+  const captured = useMemo(() => capturedPieces(game.fens), [game.fens])
   const headers = game.tree.headers
   const white = stored?.white ?? headers.White ?? 'White'
   const black = stored?.black ?? headers.Black ?? 'Black'
@@ -269,7 +278,28 @@ export default function AnalysisPage() {
   }
   const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
 
-  useShortcuts({ ArrowLeft: game.back, ArrowRight: game.forward, ArrowUp: game.toStart, ArrowDown: game.toEnd, f: flip, e: () => setEngineOn(!engineOn) })
+  const save = () => void saveGame('save').catch((error: unknown) => notify(errorMessage(error, 'The game could not be saved.'), { tone: 'error' }))
+  const downloadPgn = () => {
+    const url = URL.createObjectURL(new Blob([toPgn(game.tree)], { type: 'application/x-chess-pgn' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${`${white}-vs-${black}`.replace(/[^\p{L}\p{N}-]+/gu, '_')}.pgn`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  useShortcuts({
+    ArrowLeft: game.back,
+    ArrowRight: game.forward,
+    ArrowUp: game.toStart,
+    ArrowDown: game.toEnd,
+    f: flip,
+    e: () => setEngineOn(!engineOn),
+    o: () => setOpening(true),
+    '?': () => setHelp(true),
+  })
+
+  const welcome = useMemo(() => <AnalysisWelcome onOpen={() => setOpening(true)} onSetup={() => setEditing(true)} />, [])
 
   if (editing) {
     return (
@@ -296,11 +326,19 @@ export default function AnalysisPage() {
     const clock = clockFor(game.path, side)
     const won = outcome === (side === 'w' ? '1-0' : '0-1')
     return (
-      <PlayerStrip name={side === 'w' ? white : black} side={side} rating={ratings[side]} active={!ended && !status.over && turn === side} sub={stored?.userSide === side ? 'You' : undefined}>
+      <PlayerStrip
+        name={side === 'w' ? white : black}
+        side={side}
+        rating={ratings[side]}
+        active={!ended && !status.over && turn === side}
+        sub={stored?.userSide === side ? 'You' : undefined}
+        captured={captured[side]}
+        advantage={materialLead(game.node.fen, side)}
+      >
         {outcome === '1/2-1/2' && <Badge>Draw</Badge>}
         {won && <Badge tone="pos">Winner</Badge>}
         {clock !== null && (
-          <span className="rounded-lg bg-well px-2.5 py-1 font-mono text-sm font-semibold shadow-[inset_0_1px_3px_rgb(0_0_0/0.4)]">
+          <span className="rounded-md border border-line bg-well px-2.5 py-1 font-mono text-sm font-semibold">
             {Math.floor(clock / 60)}:{String(Math.floor(clock % 60)).padStart(2, '0')}
           </span>
         )}
@@ -337,7 +375,7 @@ export default function AnalysisPage() {
             <Button icon={Grid3x3} onClick={() => setEditing(true)}>
               <span className="max-sm:sr-only">Set up</span>
             </Button>
-            <Button icon={Save} disabled={line.length < 2} onClick={() => void saveGame('save')}>
+            <Button icon={Save} disabled={line.length < 2} onClick={save}>
               <span className="max-sm:sr-only">Save</span>
             </Button>
           </>
@@ -351,7 +389,7 @@ export default function AnalysisPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,19rem)] xl:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)] 2xl:grid-cols-[minmax(0,calc(100dvh-14rem))_minmax(24rem,30rem)] 2xl:justify-center">
         <div className="mx-auto w-full min-w-0 md:max-w-xl lg:max-w-[calc(100dvh-16rem)]">
           {strip(orientation === 'w' ? 'b' : 'w')}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch sm:gap-3">
@@ -376,9 +414,17 @@ export default function AnalysisPage() {
           </BoardControls>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <MoveInput onMove={game.play} disabled={ended} />
-            <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className="rounded text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
-              Copy FEN
-            </button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className={TEXT_ACTION}>
+                Copy FEN
+              </button>
+              <button type="button" onClick={downloadPgn} className={TEXT_ACTION}>
+                Download PGN
+              </button>
+              <button type="button" onClick={() => setHelp(true)} className={cx(TEXT_ACTION, 'max-sm:hidden')}>
+                Keyboard shortcuts
+              </button>
+            </div>
           </div>
         </div>
 
@@ -428,7 +474,7 @@ export default function AnalysisPage() {
                     {openingName.name}
                   </p>
                 )}
-                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} emptyText={<AnalysisWelcome onOpen={() => setOpening(true)} onSetup={() => setEditing(true)} />} />
+                <MoveSheet tree={game.tree} current={game.current} onSelect={game.go} classes={classes} emptyText={welcome} />
                 {!onMainline && (
                   <div className="flex gap-2 border-t border-line p-2">
                     <Button size="sm" onClick={() => game.promote(game.current)}>
@@ -452,12 +498,16 @@ export default function AnalysisPage() {
                 onCancel={review.cancel}
                 onSelect={(index) => game.go(line[index]?.id ?? ROOT)}
                 currentPly={ply}
+                opening={gameOpening}
+                userSide={stored?.userSide ?? null}
                 trace={
                   activeReview && activeReview.moves.length > 1 ? (
-                    <div className="rounded-2xl border border-line bg-raised/40 p-2.5">
+                    <div className="rounded-lg border border-line p-2.5">
                       <GameTrace review={activeReview} ply={Math.max(0, ply)} onSelect={(index) => game.go(line[index]?.id ?? ROOT)} />
                     </div>
-                  ) : undefined
+                  ) : (
+                    <p className="text-sm text-muted">The evaluation graph needs at least two moves.</p>
+                  )
                 }
               />
             )}
@@ -490,6 +540,7 @@ export default function AnalysisPage() {
       >
         Your library has this game with different comments or variations. Replacing overwrites them. To keep them, cancel and open the game from your library.
       </ConfirmModal>
+      <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
       <OpenDialog
         open={opening}
         onClose={() => setOpening(false)}

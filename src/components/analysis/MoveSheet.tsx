@@ -47,10 +47,11 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
         type="button"
         aria-current={id === current}
         aria-label={`${node.san}${kind ? `, ${DISPLAY_INFO[kind].label}` : ''}`}
+        title={kind ? `${DISPLAY_INFO[kind].label}: ${DISPLAY_INFO[kind].meaning}` : undefined}
         onClick={() => onSelect(id)}
         className={cx(
           'flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 text-left font-mono text-[0.9375rem] transition-colors',
-          id === current ? 'bg-(image:--cta) font-bold text-on-accent shadow-[0_2px_0_var(--accent-deep)]' : 'hover:bg-raised',
+          id === current ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised',
         )}
       >
         <span>{node.san}</span>
@@ -128,6 +129,7 @@ function Variation({ tree, id, current, onSelect, classes }: Pick<Props, 'tree' 
         key={nodeId}
         type="button"
         aria-current={nodeId === current}
+        title={kind ? `${DISPLAY_INFO[kind].label}: ${DISPLAY_INFO[kind].meaning}` : undefined}
         onClick={() => onSelect(nodeId)}
         className={cx('rounded px-1 py-0.5 font-mono', nodeId === current ? 'bg-accent font-bold text-on-accent' : 'hover:bg-raised hover:text-text')}
       >

@@ -103,6 +103,39 @@ With a time limit per position, a search can end before depth 8. The move is the
 
 [`commentary.ts`](../src/features/analysis/commentary.ts) explains each judged move with fixed rules: why it got its class, what it does on the board, material won, lost or offered, the opponent's best reply, the better move, and how the position changed. It only states what the engine reported or what [`boardFacts.ts`](../src/features/analysis/boardFacts.ts) verified by generating legal moves. It uses no language model.
 
+## 8. The game report
+
+[`summary.ts`](../src/features/analysis/summary.ts) works these out from a stored review each time it is shown. Nothing new is saved and no class or accuracy changes, so reviews made earlier get them too. A value the game is too short to support is shown as a dash or as unavailable, never as a number. A "choice" below means a move with more than one legal alternative.
+
+| Measure | How it is worked out | Needs |
+| --- | --- | --- |
+| Accuracy | Section 5, over all moves of a side. | One choice |
+| Phase accuracy | The same weighted mean, over the moves of one phase. **Endgame**: neither side has more than 13 points of pieces besides king and pawns. **Opening**: otherwise the first 12 moves of each side (24 half-moves from the first reviewed position). **Middlegame**: the rest. Reports uses the same split. | 3 choices in the phase |
+| Consistency | `100 − standard deviation` of the accuracy of each choice, unweighted, rounded, within 0 to 100. It says how even the play was, not how good: steadily poor play also scores high. | 8 choices |
+| Class distribution | Number of moves in each class per side. | |
+| Critical moments | Up to six moves, in game order: inaccuracies and worse by their loss, brilliant and great moves by `0.6 × gap + 0.05`, keeping those of 0.08 or more. Stored with the review. | |
+| Largest swings | The five biggest changes of White's expected score from one position to the next, of 0.10 or more, either way. Each position is searched on its own, so a swing can fall on a best move when the search saw further one move later. | |
+| Missed opportunities | Moves marked as a missed chance, moves that let a mate in three or fewer go, and inaccuracies or worse that let a longer mate go. The eight costliest, in game order. A sound move that skips a long mate is not listed. | |
+| Strongest moves | Up to five: brilliant, then great, then best moves whose second choice was 0.05 to 0.10 worse. Forced moves and recaptures do not count, and a best move with a larger gap was refused Great as obvious, so it is left out. | |
+| Opening | The name from the opening book for the whole main line, the number of half-moves that stayed in named theory, the first move outside it, and the evaluation after the last move of the opening phase. | |
+
+### What to work on
+
+Up to three items per side, only for the side you played when the game says which. Each needs a move that shows it, in this order:
+
+1. A missed forced mate that counts as a missed opportunity (see the table above).
+2. An inaccuracy or worse allowed a forced mate.
+3. Inaccuracies or worse left two or more pawns of material to be taken. Reviews made with method 1 did not store this, so they never get this item.
+4. A missed opportunity other than a missed mate.
+5. The weakest measured phase is at least 10 accuracy points behind the strongest.
+6. If none of these apply but there were errors, the largest one to replay.
+
+If nothing applies, the report says that nothing points to a particular weakness.
+
+## 9. On the board
+
+The live best move is an arrow in the board's own colour. With the engine off, a reviewed move that lost more than 0.05 shows the better move as a green arrow. The "show best move" setting turns both off. Captured pieces are read from the moves played, so a set-up position starts with none and a promotion is not counted as a capture. The `+n` beside them is the material lead on the board, with the usual piece values.
+
 ## Limits
 
 - A deeper search can change a judgment, above all for sacrifices and closed positions.

@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { DISPLAY_INFO, type DisplayKind } from '@/features/analysis/display'
 import { cx } from '@/utils'
 
@@ -78,7 +77,6 @@ function Glyph({ kind }: { kind: DisplayKind }) {
 }
 
 export function ClassIcon({ kind, size = 18, label, className }: { kind: DisplayKind; size?: number | string; label?: boolean; className?: string }) {
-  const gold = useId()
   return (
     <svg
       viewBox="0 0 24 24"
@@ -88,13 +86,7 @@ export function ClassIcon({ kind, size = 18, label, className }: { kind: Display
       data-kind={kind}
       {...(label ? { role: 'img', 'aria-label': DISPLAY_INFO[kind].label } : { 'aria-hidden': true })}
     >
-      {kind === 'brilliant' && (
-        <linearGradient id={gold} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe9a0" />
-          <stop offset="1" stopColor="#eaa40c" />
-        </linearGradient>
-      )}
-      <circle cx="12" cy="12" r="11.2" fill={kind === 'brilliant' ? `url(#${gold})` : ICON_FILL[kind]} stroke={INK} strokeWidth="1.2" />
+      <circle cx="12" cy="12" r="11.2" fill={ICON_FILL[kind]} stroke={INK} strokeWidth="1.2" />
       {kind === 'brilliant' && <circle cx="12" cy="12" r="9.6" fill="none" stroke="#fff8dc" strokeWidth=".8" />}
       <g fill={INK}>
         <Glyph kind={kind} />
