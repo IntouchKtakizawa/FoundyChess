@@ -30,6 +30,7 @@ import { METHOD_VERSION } from '@/features/analysis/method'
 import { formatTimeControl, toStoredGame } from '@/features/chess/library'
 import { capturedPieces, materialLead } from '@/features/chess/material'
 import { parsePgn, toPgn } from '@/features/chess/pgn'
+import { annotatedPgn, downloadText, pgnFileName } from '@/features/games/export'
 import { checkFen, ENDING_TEXT, isClaimable, numberedLine, positionStatus, sideToMove } from '@/features/chess/position'
 import { createTree, isMainline, mainline, pathTo, ROOT, type GameTree } from '@/features/chess/tree'
 import type { CoachFacts } from '@/features/coach/types'
@@ -350,13 +351,9 @@ export default function AnalysisPage() {
   const flip = () => setOrientation((side) => (side === 'w' ? 'b' : 'w'))
 
   const save = () => void saveGame('save').catch((error: unknown) => notify(errorMessage(error, 'The game could not be saved.'), { tone: 'error' }))
-  const downloadPgn = () => {
-    const url = URL.createObjectURL(new Blob([toPgn(game.tree)], { type: 'application/x-chess-pgn' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${`${white}-vs-${black}`.replace(/[^\p{L}\p{N}-]+/gu, '_')}.pgn`
-    link.click()
-    URL.revokeObjectURL(url)
+  const downloadPgn = (review?: StoredReview) => {
+    const pgn = toPgn(game.tree)
+    downloadText(pgnFileName({ white, black }), review ? annotatedPgn({ pgn }, review) : pgn)
   }
 
   useShortcuts({
@@ -564,9 +561,14 @@ export default function AnalysisPage() {
                   <button type="button" onClick={() => void copy(game.node.fen, 'FEN')} className={TEXT_ACTION}>
                     Copy FEN
                   </button>
-                  <button type="button" onClick={downloadPgn} className={TEXT_ACTION}>
+                  <button type="button" onClick={() => downloadPgn()} className={TEXT_ACTION}>
                     Download PGN
                   </button>
+                  {activeReview && !exercise && (
+                    <button type="button" onClick={() => downloadPgn(activeReview)} className={TEXT_ACTION}>
+                      Download annotated
+                    </button>
+                  )}
                   <button type="button" onClick={() => setHelp(true)} className={cx(TEXT_ACTION, 'ml-auto max-sm:hidden')}>
                     Keyboard shortcuts
                   </button>
