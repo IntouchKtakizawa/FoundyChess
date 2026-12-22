@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { reviewGame, type PlayedPly } from '@/features/analysis/review'
+import type { PlayedPly } from '@/features/analysis/review'
+import { runReview } from '@/features/analysis/reviewStored'
 import { SearchCancelled } from '@/features/engine/client'
-import { engine } from '@/features/engine/service'
-import { loadBook } from '@/features/openings/book'
 import type { ReviewDepth, StoredReview } from '@/types'
 
-/** Runs one review at a time and stops it when the page is left. */
+/** Runs one review at a time and stops it when the page is left. The review queue waits for it. */
 export function useReview() {
   const [progress, setProgress] = useState<number | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -18,19 +17,10 @@ export function useReview() {
     controller.current = own
     setProgress(0)
     try {
-      // Opening names only mark theory. A review is still useful without them.
-      const book = await loadBook().catch(() => null)
-      return await reviewGame({
-        gameId,
-        startFen,
-        moves,
-        preset,
-        search: (request, onUpdate, signal) => engine.search(request, onUpdate, signal),
-        engineName: () => engine.name,
-        isTheory: book ? (fen) => book.has(fen) : undefined,
-        onProgress: (done, total) => !own.signal.aborted && setProgress(done / total),
-        signal: own.signal,
-      })
+      return await runReview(
+        { gameId, startFen, moves, preset },
+        { by: 'user', signal: own.signal, onProgress: (done, total) => !own.signal.aborted && setProgress(done / total) },
+      )
     } catch (error) {
       if (error instanceof SearchCancelled) return null
       throw error

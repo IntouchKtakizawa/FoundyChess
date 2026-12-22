@@ -12,9 +12,10 @@ const facts = (patch: Partial<MoveFacts>): MoveFacts => ({
   second: 0.54,
   isEngineChoice: false,
   settledDepth: 1,
+  doubt: 0,
   legalMoves: 30,
   offered: 0,
-  captureGain: 0,
+  easyGain: 0,
   isRecapture: false,
   isTheory: false,
   mateBefore: null,
@@ -46,6 +47,15 @@ describe('move classification', () => {
     expect(classifyMove(facts({ ...brilliant, before: 0.99, after: 0.99, second: 0.97 }))).toBe('best')
   })
 
+  it('refuses special praise for what was not needed or what the next search doubts', () => {
+    const brilliant = { isEngineChoice: true, offered: 5, settledDepth: 9, second: 0.5 }
+    // Another move was just as good, or won easily.
+    expect(classifyMove(facts({ ...brilliant, second: 0.54 }))).toBe('best')
+    expect(classifyMove(facts({ ...brilliant, before: 0.9, after: 0.9, second: 0.85 }))).toBe('best')
+    expect(classifyMove(facts({ ...brilliant, doubt: 0.15 }))).toBe('best')
+    expect(classifyMove(facts({ isEngineChoice: true, second: 0.3, settledDepth: 4, doubt: 0.15 }))).toBe('best')
+  })
+
   it('an unsound sacrifice is judged by what it loses', () => {
     expect(classifyMove(facts({ offered: 9, settledDepth: 12, after: 0.2 }))).toBe('blunder')
   })
@@ -58,7 +68,7 @@ describe('move classification', () => {
 
   it('never calls an obvious or forced choice great', () => {
     const great = { isEngineChoice: true, second: 0.3, settledDepth: 4 }
-    expect(classifyMove(facts({ ...great, captureGain: 9 }))).toBe('best')
+    expect(classifyMove(facts({ ...great, easyGain: 9 }))).toBe('best')
     expect(classifyMove(facts({ ...great, legalMoves: 2 }))).toBe('best')
     expect(classifyMove(facts({ ...great, isRecapture: true }))).toBe('best')
   })
@@ -141,6 +151,36 @@ describe('material offered', () => {
     const move = playMove('r3k3/8/1p6/8/8/8/7P/N3K2R w - - 0 1', 'h3')!
     expect(materialOffered('r3k3/8/1p6/8/8/8/7P/N3K2R w - - 0 1', move)).toBe(3)
     expect(materialOffered(trapped, playMove(trapped, 'Kf2')!)).toBe(0)
+  })
+})
+
+describe('what counts as an offer', () => {
+  const offered = (fen: string, san: string) => materialOffered(fen, playMove(fen, san)!)
+
+  it('a new queen that is taken costs a pawn, not a queen', () => {
+    // Lichess puzzle 3hU1V: Black promotes with check so that the king has to take.
+    expect(offered('R5nq/p1p5/2p5/k6p/8/1QPB3b/PP3PpK/R1B5 b - - 0 25', 'g1=Q+')).toBeLessThan(2)
+    expect(offered('5r1k/4P1pp/8/8/8/8/6PP/4R1K1 w - - 0 1', 'e8=Q')).toBe(0)
+  })
+
+  it('a queen left hanging while the pawn takes a rook and promotes is a trade', () => {
+    // Lichess puzzle 2cTkJ: 1... g2+ 2. Rxf3 gxf1=Q+.
+    expect(offered('8/6k1/1p4p1/3P4/1P6/P3RqpK/5P2/5R2 b - - 1 36', 'g2+')).toBe(0)
+  })
+
+  it('a rook given to get a pawn through is a sacrifice', () => {
+    // Lichess puzzle 15dNJ: 1. Rf2 Rxf2 2. e8=Q.
+    expect(offered('8/4PR2/6p1/8/6KP/3p4/3kr3/8 w - - 0 45', 'Rf2')).toBe(5)
+  })
+
+  it('ignoring an attacked knight is an offer, but not when the opponent\'s queen hangs in return', () => {
+    expect(offered('q3k3/8/1N1p4/4N3/8/8/6P1/4K3 w - - 0 1', 'g3')).toBe(0)
+    expect(offered('q3k3/8/3p4/4N3/8/8/6P1/4K3 w - - 0 1', 'g3')).toBe(3)
+  })
+
+  it('counts the pawn won en passant', () => {
+    // exd6 e.p. is recaptured: pawn for pawn.
+    expect(offered('4k3/2p5/8/3pP3/8/8/8/4K3 w - d6 0 2', 'exd6')).toBe(0)
   })
 })
 

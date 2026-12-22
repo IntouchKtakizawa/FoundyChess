@@ -1,6 +1,6 @@
 # How FoundyChess judges moves
 
-This is FoundyChess's own method. It is not the method of Chess.com, Lichess or any other site, and its numbers cannot be compared with theirs. Live analysis and the game review use the same code: [`judge.ts`](../src/features/analysis/judge.ts) collects the facts of a move and [`method.ts`](../src/features/analysis/method.ts) turns them into a class. Every threshold is in [`config.ts`](../src/features/analysis/config.ts). Reviews carry a `METHOD_VERSION`, which must be raised when a change would alter existing results. This page describes version 2.
+This is FoundyChess's own method. It is not the method of Chess.com, Lichess or any other site, and its numbers cannot be compared with theirs. Live analysis and the game review use the same code: [`judge.ts`](../src/features/analysis/judge.ts) collects the facts of a move and [`method.ts`](../src/features/analysis/method.ts) turns them into a class. Every threshold is in [`config.ts`](../src/features/analysis/config.ts). Reviews carry a `METHOD_VERSION`, which must be raised when a change would alter existing results. This page describes version 3; the changes are listed at the end.
 
 ## 1. Search
 
@@ -12,7 +12,11 @@ A review searches every position of the main line with Stockfish to a fixed dept
 | Standard | 13 |
 | Deep | 16 |
 
-A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. The hash is cleared before a review for the same reason. Live analysis is described in section 6.
+A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. Live analysis is described in section 6.
+
+Every position is searched with an empty hash table and one thread. The result then depends on the position and the depth alone, and not on which engine searched it or what that engine did before. This allows several engines to share one review: each takes the next position that is left. One engine and four engines give the same review to the last digit, which `tests/integration/review.test.ts` checks with the real Stockfish. The number of engines comes from [`device.ts`](../src/features/engine/device.ts): half of the processor cores, at most four, at most two with 4 GB of memory, and one on phones and tablets.
+
+These engines are separate from the live one. They start with a review and are shut down after it. If one fails, its position is searched again once on a new engine. After a second failure the review ends with an error, and an engine that says nothing for three minutes counts as failed.
 
 When a position has been repeated, Stockfish also gets the moves that led to it, because a third repetition is a draw that the position alone does not show.
 
@@ -39,11 +43,12 @@ The first rule that applies decides:
 1. **Book**: every position of the game so far is a named opening position, and the move loses at most 0.10. Book says nothing about the quality of a move beyond that. A named opening that loses more is judged like any other move.
 2. **Brilliant**: all of these hold.
    - It is the engine's choice, at least three moves were legal, and it is not a recapture.
-   - It offers at least two pawns of material, net, that the opponent can take. Pieces left hanging elsewhere count. Material that every legal move would have lost does not.
+   - It offers at least two pawns of material, net, that the opponent can take. Pieces left hanging elsewhere count. Three things do not: material that every legal move would have lost; a piece whose capture lets the player take at least as much on another square at once, because that is a trade; and more than a pawn for a pawn that promotes and is taken.
    - It was hard to find: the engine settled on it at depth 7 or later, or at depth 3 or later with a second-best move at least 0.10 worse.
    - The player stands at 0.50 or better afterwards.
-   - It was needed: the second-best move was worth less than 0.90.
-3. **Great**: the engine's choice, at least 0.10 better than the second-best move (which was worth less than 0.90), settled at depth 3 or later, with at least three legal moves, in a position that was not lost (above 0.10). A recapture or the capture of two or more free pawns of material is never great.
+   - It was needed: the second-best move was at least 0.03 worse, and worth less than 0.80 (about four pawns ahead).
+   - The search of the position after the move confirms it: it comes out at most 0.10 worse than the search before the move.
+3. **Great**: the engine's choice, at least 0.10 better than the second-best move (which was worth less than 0.90), settled at depth 3 or later, with at least three legal moves, in a position that was not lost (above 0.10), and confirmed by the search after it like a brilliant move. A recapture, winning two or more pawns of material outright, or simply making a queen is never great. Promoting to another piece can be.
 4. **Forced mates**, see below.
 5. **Missed Opportunity**: the opponent's last move gave away at least 0.10, this move gave away at least 0.10 of it again, and the player is still at 0.40 or better. If the player stands worse than that, the move is a mistake or a blunder.
 6. The size of the loss:
@@ -99,6 +104,16 @@ Moving on cancels the search. Every result is checked against the position it wa
 
 With a time limit per position, a search can end before depth 8. The move is then not classified, and the page says so.
 
+### Reviewing many games
+
+[`queue.ts`](../src/features/analysis/queue.ts) reviews the games shown in the library one after the other, newest first, while the user does something else. It uses the same code, engines and settings as a review started by hand, so the results are the same.
+
+- Only one review runs at a time. One started by hand goes first. The queue keeps what it has evaluated and goes on afterwards.
+- Each review is saved as soon as it is finished. Closing the page loses the game in work and no more.
+- Left out are games without a result, games without moves, and games that have a review of the same or greater depth made with the current method. A review made with an older method is renewed, but never by a less deep one.
+- A game that fails is noted with the reason, and the queue goes on. After three engine failures in a row it pauses.
+- The time left is the time per position measured in this run, multiplied by the positions left. Pauses and waiting are not counted, and nothing is stated before 20 positions have been timed.
+
 ## 7. Commentary
 
 [`commentary.ts`](../src/features/analysis/commentary.ts) explains each judged move with fixed rules: why it got its class, what it does on the board, material won, lost or offered, the opponent's best reply, the better move, and how the position changed. It only states what the engine reported or what [`boardFacts.ts`](../src/features/analysis/boardFacts.ts) verified by generating legal moves. It uses no language model.
@@ -148,3 +163,23 @@ The live best move is an arrow in the board's own colour. With the engine off, a
 ## Reviews made with method 1
 
 Method 1 had no classes for book moves and missed opportunities and stored them as flags. [`display.ts`](../src/features/analysis/display.ts) shows those flags as the matching class. The stored results stay as they are until the game is reviewed again. While the live engine is on, a move from such a review is judged again with the current method.
+
+## Changes in version 3
+
+Each rule was changed because real positions, searched by Stockfish 19 lite, got a class that strong players would reject. The cases are kept in `tests/integration/classification.test.ts`.
+
+| Change | What was wrong in version 2 |
+| --- | --- |
+| Every position is searched with an empty hash table. Before, only the first was. | How late the engine settled on a move, which decides about brilliant and great, also depended on what it had searched before. The live analysis already worked this way. |
+| A promotion is credited with the piece it makes. | A new queen that could be taken counted as nine pawns offered, although only a pawn was given. |
+| A piece left hanging is not an offer when taking it lets the player take as much elsewhere. | A trade on two squares was called a sacrifice. |
+| Making a queen, with nothing else to it, is never great. | Plain promotions were called great. |
+| Taking a piece and promoting to a knight, bishop or rook can be great. | It was refused as an obvious capture, even when it was the only winning move. |
+| Brilliant needs a second-best move at least 0.03 worse. | A sacrifice was brilliant although the commentary said that another move was about as good. |
+| Brilliant needs a second-best move below 0.80, not 0.90. | A sacrifice was called needed with an alternative that was five pawns ahead. |
+| Brilliant and great need the search after the move to confirm them. | The engine's first choice was praised even when the next search no longer believed in it. |
+| Material that is lost by a move costing more than 0.05 is no longer called a sacrifice. | The commentary described blunders as sacrifices. |
+
+The size of a loss, the accuracy and the other classes work as in version 2. Their numbers can still differ a little, because the searches differ.
+
+Statistics use stored reviews of every version side by side. Reviews made with version 1 or 2 are shown as they were stored until the game is reviewed again.

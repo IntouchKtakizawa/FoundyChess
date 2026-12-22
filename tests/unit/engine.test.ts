@@ -178,4 +178,63 @@ describe('engine service', () => {
 it('reduces engine defaults on small devices', () => {
   expect(deviceProfile({ deviceMemory: 2, hardwareConcurrency: 8 })).toMatchObject({ lowPower: true, hash: 16 })
   expect(deviceProfile({ deviceMemory: 16, hardwareConcurrency: 10 }).lowPower).toBe(false)
+  const workers = (nav: Parameters<typeof deviceProfile>[0]) => deviceProfile(nav).reviewWorkers
+  expect(workers({ deviceMemory: 8, hardwareConcurrency: 16 })).toBe(4)
+  expect(workers({ deviceMemory: 8, hardwareConcurrency: 6 })).toBe(3)
+  expect(workers({ deviceMemory: 4, hardwareConcurrency: 8 })).toBe(2)
+  expect(workers({ hardwareConcurrency: 1 })).toBe(1)
+  // Phones and tablets, with and without the fields that only Chrome has.
+  expect(workers({ deviceMemory: 8, hardwareConcurrency: 8, userAgentData: { mobile: true } })).toBe(1)
+  expect(workers({ hardwareConcurrency: 6, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' })).toBe(1)
+  expect(workers({ hardwareConcurrency: 8, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 })).toBe(1)
+})
+
+describe('an engine that goes silent', () => {
+  it('fails the search instead of hanging, and a stopped one sooner', async () => {
+    const transport = new FakeTransport()
+    const client = new EngineClient(transport, { silenceMs: 120 })
+    await expect(client.search({ fen: START_FEN, depth: 9 })).rejects.toThrow('Stockfish stopped responding.')
+    expect(transport.terminated).toBe(true)
+
+    const stuck = new FakeTransport()
+    const next = new EngineClient(stuck, { silenceMs: 1200 })
+    const controller = new AbortController()
+    const cancelled = next.search({ fen: START_FEN, depth: 9 }, undefined, controller.signal)
+    await tick()
+    controller.abort()
+    await expect(cancelled).rejects.toBeInstanceOf(SearchCancelled)
+    await vi.waitFor(() => expect(next.alive).toBe(false), { timeout: 5000 })
+  })
+
+  it('is left alone while it reports, and while it has nothing to do', async () => {
+    const transport = new FakeTransport()
+    const client = new EngineClient(transport, { silenceMs: 600 })
+    const search = client.search({ fen: START_FEN, depth: 9 })
+    await tick()
+    const talk = setInterval(() => transport.say('info depth 3 score cp 20 pv e2e4'), 50)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    clearInterval(talk)
+    transport.say('bestmove e2e4')
+    await expect(search).resolves.toMatchObject({ bestMove: 'e2e4' })
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(client.alive).toBe(true)
+  })
+})
+
+it('reports a browser that refuses to start a worker, and can try again', async () => {
+  let refuse = true
+  const transport = new FakeTransport()
+  const service = new EngineService(() => {
+    if (refuse) throw new Error('SecurityError')
+    return transport
+  })
+  await expect(service.search({ fen: START_FEN })).rejects.toBeInstanceOf(EngineError)
+  expect(service.phase).toBe('failed')
+  refuse = false
+  const search = service.search({ fen: START_FEN, depth: 2 })
+  await tick()
+  transport.say('info depth 2 score cp 20 pv e2e4')
+  transport.say('bestmove e2e4')
+  await expect(search).resolves.toMatchObject({ bestMove: 'e2e4' })
+  service.release()
 })
