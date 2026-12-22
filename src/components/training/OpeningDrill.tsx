@@ -52,7 +52,6 @@ export function OpeningDrill() {
   return (
     <div className="space-y-5">
       <div className="panel-hero flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
-        <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
         <div className="flex items-center gap-5">
           <p className="stat-num text-[3rem] text-accent-text">{due.length}</p>
           <div>

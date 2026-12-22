@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useSettings } from '@/contexts/SettingsContext'
 
 const QUERY = '(prefers-reduced-motion: reduce)'
 const subscribe = (notify: () => void) => {
@@ -7,4 +8,8 @@ const subscribe = (notify: () => void) => {
   return () => media?.removeEventListener('change', notify)
 }
 
-export const useReducedMotion = () => useSyncExternalStore(subscribe, () => window.matchMedia?.(QUERY).matches ?? false)
+/** True when either the operating system or the setting asks for less motion. */
+export function useReducedMotion(): boolean {
+  const system = useSyncExternalStore(subscribe, () => window.matchMedia?.(QUERY).matches ?? false)
+  return useSettings().settings.reduceMotion || system
+}

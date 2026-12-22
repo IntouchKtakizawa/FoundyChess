@@ -1,5 +1,5 @@
 import { useId, type JSX } from 'react'
-import { FOUNDRY } from '@/components/board/pieces'
+import { pieceUrl } from '@/components/board/pieces'
 import { cx } from '@/utils'
 
 /**
@@ -70,13 +70,8 @@ function Slab({ cx, cy, size, n, lit, id }: { cx: number; cy: number; size: numb
   )
 }
 
-function Glyph({ type, x, y, scale, fill, stroke = 'rgb(0 0 0 / 0.55)' }: { type: string; x: number; y: number; scale: number; fill: string; stroke?: string }) {
-  return (
-    <g transform={`translate(${x - 22.5 * scale} ${y - 38 * scale}) scale(${scale})`} fill={fill} stroke={stroke} strokeWidth="1.4" strokeLinejoin="round">
-      {FOUNDRY[type]}
-      <rect x="10" y="34" width="25" height="5.5" rx="1.4" />
-    </g>
-  )
+function Glyph({ piece, x, y, scale }: { piece: string; x: number; y: number; scale: number }) {
+  return <image href={pieceUrl('signature', piece)} x={x - 22.5 * scale} y={y - 41 * scale} width={45 * scale} height={45 * scale} />
 }
 
 function Defs({ id }: { id: string }) {
@@ -123,7 +118,7 @@ export function EmptyArt({ kind, className }: { kind: ArtKind; className?: strin
       <ellipse cx={sx} cy={sy} rx="62" ry="30" fill={`url(#${id}-glow)`} />
       <Slab cx={100} cy={40} size={22} n={4} lit={scene.lit} id={id} />
       <ellipse cx={sx} cy={sy + 2} rx="16" ry="7" fill="rgb(0 0 0 / 0.35)" />
-      <Glyph type={scene.piece} x={sx} y={sy + 6} scale={1.7} fill={`url(#${id}-ember)`} />
+      <Glyph piece={`b${scene.piece}`} x={sx} y={sy + 6} scale={1.7} />
       {kind === 'analysis' && (
         <g fill="none" stroke="var(--great)" strokeWidth="3" strokeLinecap="round">
           <circle cx="150" cy="42" r="14" fill="color-mix(in srgb, var(--great) 12%, transparent)" />
@@ -163,11 +158,11 @@ export function HeroScene({ className }: { className?: string }) {
       <Slab cx={150} cy={46} size={30} n={5} lit={[7, 13, 18, 21]} id={id} />
       <g>
         <ellipse cx={kx} cy={ky + 3} rx="22" ry="9" fill="rgb(0 0 0 / 0.38)" />
-        <Glyph type="K" x={kx} y={ky + 8} scale={2.5} fill={`url(#${id}-ember)`} />
+        <Glyph piece="bK" x={kx} y={ky + 8} scale={2.5} />
         <ellipse cx={nx} cy={ny + 3} rx="17" ry="7" fill="rgb(0 0 0 / 0.38)" />
-        <Glyph type="N" x={nx} y={ny + 8} scale={1.9} fill="#f3ede4" stroke="rgb(30 22 14 / 0.7)" />
+        <Glyph piece="wN" x={nx} y={ny + 8} scale={1.9} />
         <ellipse cx={rx} cy={ry + 3} rx="16" ry="7" fill="rgb(0 0 0 / 0.38)" />
-        <Glyph type="R" x={rx} y={ry + 8} scale={1.8} fill="#2b2622" stroke="rgb(255 173 89 / 0.6)" />
+        <Glyph piece="bR" x={rx} y={ry + 8} scale={1.8} />
       </g>
       <g fill="var(--accent-hover)">
         <path d="m36 30 3.500 8 8 3.500-8 3.500-3.500 8-3.500-8-8-3.500 8-3.500z" opacity="0.85" />

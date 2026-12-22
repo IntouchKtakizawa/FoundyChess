@@ -118,7 +118,6 @@ export function TrainingHub() {
   return (
     <div className="space-y-7">
       <section className="panel-hero p-5 sm:p-7">
-        <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
         <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
           <div className="min-w-0 flex-1 basis-96">
             <p className="eyebrow text-accent-text">Today</p>

@@ -6,7 +6,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'tactile cta font-bold',
-  secondary: 'tactile border border-line-strong bg-[linear-gradient(180deg,var(--raised),color-mix(in_srgb,var(--raised)_82%,black))] font-medium hover:border-accent/60 hover:text-text',
+  secondary: 'tactile border border-line-strong bg-raised font-medium hover:border-accent/60 hover:text-text',
   ghost: 'text-muted hover:bg-raised hover:text-text font-medium',
   danger: 'border border-blunder/60 text-blunder hover:bg-blunder/10 font-medium',
 }
@@ -176,11 +176,10 @@ export function Tip({ label, children, className }: { label: string; children: R
   )
 }
 
-/** The big feature panel at the top of a page: ember light, lattice, artwork on the right. */
+/** The feature panel at the top of a page, with artwork on the right. */
 export function Hero({ children, art, className }: { children: ReactNode; art?: ReactNode; className?: string }) {
   return (
     <section className={cx('panel-hero p-5 sm:p-7', className)}>
-      <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
       <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
         <div className="min-w-0 flex-1 basis-80">{children}</div>
         {art && (
@@ -417,7 +416,7 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
   return (
     <div className="min-w-0">
       <dt className="eyebrow">{label}</dt>
-      <dd className={cx('stat-num mt-2 text-[2rem]', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg', tone === 'accent' && 'heat-text')}>{value}</dd>
+      <dd className={cx('stat-num mt-2 text-[1.75rem]', tone === 'pos' && 'text-pos', tone === 'neg' && 'text-neg', tone === 'accent' && 'heat-text')}>{value}</dd>
       {note && <dd className="mt-0.5 text-[0.8125rem] text-muted">{note}</dd>}
     </div>
   )

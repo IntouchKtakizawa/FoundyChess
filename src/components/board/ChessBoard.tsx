@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { ClassIcon } from '@/components/analysis/ClassIcon'
-import { BOARD_THEMES } from '@/contexts/settings'
+import { ANIMATION_MS, BOARD_THEMES } from '@/contexts/settings'
 import { useSettings } from '@/contexts/SettingsContext'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DISPLAY_INFO, type DisplayKind } from '@/features/analysis/display'
@@ -11,6 +11,7 @@ import { clamp, cx } from '@/utils'
 import { BoardFrame } from './BoardFrame'
 import { BrilliantBurst, SquareEffect } from './MoveEffects'
 import { PIECE_NAMES, PIECES } from './pieces'
+import { playSound } from './sound'
 
 const FILES = 'abcdefgh'
 
@@ -74,9 +75,12 @@ const squarePosition = (square: string, orientation: Side): CSSProperties => {
   }
 }
 
-const LAST_MOVE = 'rgb(255 160 60 / 0.42)'
-const SELECTED = 'rgb(255 122 24 / 0.62)'
+const LAST_MOVE = 'rgb(255 214 50 / 0.45)'
+const SELECTED = 'rgb(255 176 30 / 0.7)'
 const HIGHLIGHT = 'rgb(70 150 240 / 0.5)'
+/** A square the user marked with the right button. */
+const MARKED = 'rgb(220 70 55 / 0.62)'
+const ARROW = '#2b8fd6'
 
 export function ChessBoard({
   fen,
@@ -94,14 +98,17 @@ export function ChessBoard({
 }: ChessBoardProps) {
   const { settings } = useSettings()
   const still = useReducedMotion()
+  const moving = settings.animateMoves && !still
+  const duration = ANIMATION_MS[settings.animationSpeed]
   // Feedback waits for the piece to arrive.
-  const landing = settings.animateMoves && !still ? 170 : 0
+  const landing = moving ? duration : 0
   const boardId = useId().replace(/\W/g, '')
   const [selected, setSelected] = useState<string | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
   const [cursor, setCursor] = useState('e2')
   const [focused, setFocused] = useState(false)
   const [spoken, setSpoken] = useState('')
+  const [marked, setMarked] = useState<readonly string[]>([])
 
   const pieces = useMemo(() => readPieces(fen), [fen])
 
@@ -126,7 +133,17 @@ export function ChessBoard({
   useEffect(() => {
     setSelected(null)
     setPromotion(null)
+    setMarked([])
   }, [fen])
+
+  // A sound for each new move shown on the board, but not for the position it first opens with.
+  const heard = useRef({ fen, count: pieces.size })
+  useEffect(() => {
+    const before = heard.current
+    heard.current = { fen, count: pieces.size }
+    if (before.fen === fen || bare || !lastMove || !settings.soundEffects) return
+    playSound(safeCheckedKing(fen) ? 'check' : pieces.size < before.count ? 'capture' : 'move')
+  }, [bare, fen, lastMove, pieces, settings.soundEffects])
 
   const targets = useMemo(() => (selected && canPlay ? legalTargets(fen, selected) : []), [canPlay, fen, selected])
   const ownPiece = useCallback(
@@ -156,6 +173,7 @@ export function ChessBoard({
   const choose = useCallback(
     (square: string) => {
       if (onSquare) return onSquare(square)
+      setMarked([])
       if (!canPlay) return
       if (selected && targets.some((target) => target.to === square)) attempt(selected, square)
       else setSelected(ownPiece(square) && square !== selected ? square : null)
@@ -195,6 +213,7 @@ export function ChessBoard({
       layer(lastMove.to, { backgroundColor: LAST_MOVE })
     }
     for (const square of highlights ?? []) layer(square, { backgroundColor: HIGHLIGHT })
+    for (const square of marked) layer(square, { backgroundColor: MARKED })
     if (selected) layer(selected, { backgroundColor: SELECTED })
     if (settings.showLegalMoves) {
       for (const target of targets) {
@@ -208,10 +227,10 @@ export function ChessBoard({
     const king = onSquare ? null : safeCheckedKing(fen)
     if (king) layer(king, { backgroundImage: 'radial-gradient(circle, rgb(230 40 45 / 0.95) 12%, rgb(230 40 45 / 0.5) 52%, transparent 75%)' })
     return out
-  }, [fen, highlights, lastMove, onSquare, selected, settings.showLegalMoves, targets])
+  }, [fen, highlights, lastMove, marked, onSquare, selected, settings.showLegalMoves, targets])
 
   const theme = BOARD_THEMES[settings.board]
-  const notation = (color: string): CSSProperties => ({ color, fontWeight: 650, fontSize: 'clamp(8px, 1.9cqw, 12px)' })
+  const notation = (color: string): CSSProperties => ({ color, fontWeight: 650, fontSize: 'clamp(7px, 1.7cqw, 12px)' })
 
   return (
     <BoardFrame bare={bare} className={className}>
@@ -239,16 +258,18 @@ export function ChessBoard({
               darkSquareNotationStyle: notation(theme.light),
               dropSquareStyle: { boxShadow: 'inset 0 0 0 4px rgb(255 255 255 / 0.65)' },
               showNotation: settings.showCoordinates,
-              showAnimations: settings.animateMoves,
-              animationDurationInMs: 170,
+              showAnimations: moving,
+              animationDurationInMs: duration,
               allowDragging: canPlay,
               allowDragOffBoard: false,
               allowDrawingArrows: !onSquare,
               squareStyles: styles,
-              arrows: (arrows ?? []).map((arrow) => ({ startSquare: arrow.from, endSquare: arrow.to, color: arrow.color ?? '#ff7a18' })),
+              arrows: (arrows ?? []).map((arrow) => ({ startSquare: arrow.from, endSquare: arrow.to, color: arrow.color ?? ARROW })),
               canDragPiece: ({ square }) => canPlay && square !== null && ownPiece(square),
               onPieceDrop: ({ sourceSquare, targetSquare }) => Boolean(targetSquare) && attempt(sourceSquare, targetSquare!),
               onSquareClick: ({ square }) => choose(square),
+              onSquareRightClick: ({ square }) =>
+                !onSquare && setMarked((current) => (current.includes(square) ? current.filter((entry) => entry !== square) : [...current, square])),
             }}
           />
         </div>
@@ -257,7 +278,7 @@ export function ChessBoard({
       {focused && (
         <div aria-hidden className="pointer-events-none absolute size-[12.5%] border-3 border-accent" style={squarePosition(cursor, orientation)} />
       )}
-      {badge && settings.animateMoves && !still && <SquareEffect key={badge.moveKey} kind={badge.kind} style={squarePosition(badge.square, orientation)} delay={landing} />}
+      {badge && moving && <SquareEffect key={badge.moveKey} kind={badge.kind} style={squarePosition(badge.square, orientation)} delay={landing} />}
       {badge?.burst ? <BrilliantBurst key={`${badge.moveKey}:${badge.burst}`} style={squarePosition(badge.square, orientation) as { left: string; top: string }} delay={landing} /> : null}
       {badge && <Badge key={`badge:${badge.moveKey}`} badge={badge} orientation={orientation} delay={landing} />}
       {promotion && (

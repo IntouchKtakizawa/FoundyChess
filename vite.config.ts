@@ -40,5 +40,10 @@ export default defineConfig({
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   server: { open: false },
   preview: { open: false },
-  build: { target: 'es2022', chunkSizeWarningLimit: 600 },
+  build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 600,
+      // Piece files stay separate, so only the chosen set is downloaded.
+      assetsInlineLimit: (file) => (file.includes('assets/pieces') ? false : undefined),
+    },
 })

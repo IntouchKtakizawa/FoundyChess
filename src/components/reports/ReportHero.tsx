@@ -35,7 +35,6 @@ export function ReportHero({ data }: { data: Data }) {
     )
   return (
     <section aria-label="Summary" className="panel-hero p-5 sm:p-7">
-      <div aria-hidden className="lattice pointer-events-none absolute inset-0 -z-10" />
       <div className="relative grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
           <p className="eyebrow text-accent-text">Your record</p>

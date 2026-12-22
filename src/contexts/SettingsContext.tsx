@@ -47,8 +47,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const resolvedTheme = settings.theme === 'system' ? (systemLight ? 'light' : 'dark') : settings.theme
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme
+    document.documentElement.toggleAttribute('data-reduce-motion', settings.reduceMotion)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolvedTheme === 'dark' ? '#0D0F12' : '#EFF1F4')
-  }, [resolvedTheme])
+  }, [resolvedTheme, settings.reduceMotion])
 
   const update = useCallback(
     (patch: Partial<Settings>) => {

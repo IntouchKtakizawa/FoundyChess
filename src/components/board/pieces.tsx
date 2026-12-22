@@ -1,64 +1,28 @@
 import type { CSSProperties, JSX } from 'react'
-import { defaultPieces } from 'react-chessboard'
 import type { PieceSet } from '@/contexts/settings'
 
 type PieceProps = { svgStyle?: CSSProperties }
 type PieceMap = Record<string, (props?: PieceProps) => JSX.Element>
 
-/** Original DevFoundy artwork: flat castings standing on a plinth. */
-export const FOUNDRY: Record<string, JSX.Element> = {
-  P: (
-    <>
-      <path d="M15.5 34 19.300 21.500h6.400L29.500 34z" />
-      <circle cx="22.5" cy="15" r="6.2" />
-    </>
-  ),
-  R: <path d="M12 8.500h5v3.800h3V8.500h5v3.800h3V8.500h5v9.200l-3.200 3V34H15.200V20.700L12 17.700z" />,
-  N: (
-    <>
-      <path d="M14 34c0-6.500 4.500-8.500 5.800-12.800L14.800 24l-4.500-3.800 6.500-8.800L17.300 6l5 3.800C29.500 11 33 17 33 25.500V34z" />
-      <circle cx="19.4" cy="15.3" r="1.3" data-detail="" />
-    </>
-  ),
-  B: (
-    <>
-      <path d="M22.5 8.500C29 14 31.500 18.500 31.500 22.500c0 3.500-2.300 5.600-4.600 6.500l1.800 5H16.300l1.800-5c-2.300-.9-4.600-3-4.600-6.500 0-4 2.500-8.500 9-14z" />
-      <circle cx="22.5" cy="6.8" r="2.1" />
-      <path d="M25.300 14.500 20.500 22" data-line="" />
-    </>
-  ),
-  Q: (
-    <>
-      <path d="M9 13.500 15.500 34h14L36 13.500l-7 8L27.500 10l-5 10.500L17.500 10 16 21.500z" />
-      <circle cx="9" cy="11.6" r="2" />
-      <circle cx="17.5" cy="8.2" r="2" />
-      <circle cx="27.5" cy="8.2" r="2" />
-      <circle cx="36" cy="11.6" r="2" />
-    </>
-  ),
-  K: (
-    <>
-      <path d="M21 4.500h3v2.700h2.800v3H24v4h-3v-4h-2.800v-3H21z" />
-      <path d="M10.500 19.500c0-5 7-7 12-.7 5-6.300 12-4.300 12 .7 0 5.500-4.500 8.500-5 14.500h-14c-.5-6-5-9-5-14.500z" />
-      <path d="M22.500 19v9" data-line="" />
-    </>
-  ),
+/**
+ * Local SVG files, one folder per set. Sources and licences are in CHESS_ASSETS.md. They are
+ * drawn through <img>, so gradient ids inside one file cannot collide between boards, and only
+ * the chosen set is downloaded.
+ */
+const FILES = import.meta.glob<string>('../../assets/pieces/*/*.svg', { eager: true, query: '?url', import: 'default' })
+
+type ImageSet = Exclude<PieceSet, 'letters'>
+
+export function pieceUrl(set: ImageSet, piece: string): string {
+  return FILES[`../../assets/pieces/${set}/${piece}.svg`]!
 }
 
-function foundryPiece(type: string, white: boolean) {
-  const fill = white ? '#fbfbfa' : '#23272f'
-  const stroke = white ? '#23272f' : '#0b0d10'
-  const detail = white ? '#23272f' : '#dfe3e9'
-  return function FoundryPiece({ svgStyle }: PieceProps = {}) {
-    return (
-      <svg viewBox="0 0 45 45" width="100%" height="100%" style={svgStyle} className="foundry-piece" aria-hidden>
-        <g fill={fill} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" style={{ '--detail': detail } as CSSProperties}>
-          {FOUNDRY[type]}
-          <rect x="10" y="34" width="25" height="5.5" rx="1.4" />
-          {!white && <path d="M12.500 36h20" stroke="#8b93a1" strokeWidth="1" />}
-        </g>
-      </svg>
-    )
+function imagePiece(set: ImageSet) {
+  return (type: string, white: boolean) => {
+    const src = pieceUrl(set, `${white ? 'w' : 'b'}${type}`)
+    return function ImagePiece({ svgStyle }: PieceProps = {}) {
+      return <img src={src} alt="" draggable={false} style={{ display: 'block', width: '100%', height: '100%', ...svgStyle }} />
+    }
   }
 }
 
@@ -85,8 +49,12 @@ function build(factory: (type: string, white: boolean) => (props?: PieceProps) =
 }
 
 export const PIECES: Record<PieceSet, PieceMap> = {
-  foundry: build(foundryPiece),
-  classic: defaultPieces as PieceMap,
+  staunton: build(imagePiece('staunton')),
+  minimal: build(imagePiece('minimal')),
+  tournament: build(imagePiece('tournament')),
+  wooden: build(imagePiece('wooden')),
+  signature: build(imagePiece('signature')),
+  contrast: build(imagePiece('contrast')),
   letters: build(letterPiece),
 }
 
