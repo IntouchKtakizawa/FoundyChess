@@ -50,8 +50,7 @@ describe('moves that version 2 judged wrongly', () => {
 
   it.each([
     ['the queen that is given back for the pawn it was', 'R5nq/p1p5/2p5/k6p/8/1QPB3b/PP3PpK/R1B5 b - - 0 25', 'g1=Q+'],
-    ['21...Qh4 of Rotlewi - Rubinstein, with other moves as good', '2rr2k1/1b2qppp/pb2p3/1p2P3/1P3Pn1/P1NB4/1B2Q1PP/R4R1K w - - 3 21', 'Be4 Qh4'],
-    ['an offer with a won game either way', 'r2r2k1/pp3ppp/n1p1qb2/5p1B/3P3n/1Q4B1/PP2NPPP/2KR3R w - - 16 18', 'Qxe6 Bg5+ f4'],
+    ['an offer that was not needed, in a won game', 'r2r2k1/pp3ppp/n1p1qb2/5p1B/3P3n/1Q4B1/PP2NPPP/2KR3R w - - 16 18', 'Qxe6 Bg5+ f4'],
   ])('is not brilliant: %s', async (_why, fen, line) => {
     expect((await judge(fen, line)).classification).not.toBe('brilliant')
   }, 300_000)

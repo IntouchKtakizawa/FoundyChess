@@ -14,7 +14,7 @@ A review searches every position of the main line with Stockfish to a fixed dept
 
 A fixed depth, and not a fixed time, makes the result the same on a fast and a slow device. Live analysis is described in section 6.
 
-Every position is searched with an empty hash table and one thread. The result then depends on the position and the depth alone, and not on which engine searched it or what that engine did before. This allows several engines to share one review: each takes the next position that is left. One engine and four engines give the same review to the last digit, which `tests/integration/review.test.ts` checks with the real Stockfish. The number of engines comes from [`device.ts`](../src/features/engine/device.ts): half of the processor cores, at most four, at most two with 4 GB of memory, and one on phones and tablets.
+Every position is searched with an empty hash table and one thread. The result then depends on the position and the depth alone, and not on which engine searched it or what that engine did before. It costs more work than keeping the table: 18% more searched positions at depth 13 and 37% more at depth 10, measured on two games. In return, it allows several engines to share one review: each takes the next position that is left. One engine and four engines give the same review to the last digit, which `tests/integration/review.test.ts` checks with the real Stockfish. The number of engines comes from [`device.ts`](../src/features/engine/device.ts): half of the processor cores, at most four, at most two with 4 GB of memory, and one on phones and tablets.
 
 These engines are separate from the live one. They start with a review and are shut down after it. If one fails, its position is searched again once on a new engine. After a second failure the review ends with an error, and an engine that says nothing for three minutes counts as failed.
 
@@ -166,7 +166,7 @@ Method 1 had no classes for book moves and missed opportunities and stored them 
 
 ## Changes in version 3
 
-Each rule was changed because real positions, searched by Stockfish 19 lite, got a class that strong players would reject. The cases are kept in `tests/integration/classification.test.ts`.
+The class rules were changed after real positions, searched by Stockfish 19 lite, got a class that their own numbers did not support. Examples are kept in `tests/integration/classification.test.ts` and `tests/unit/method.test.ts`. No strong player has checked them. Classes also depend on depth: a deeper review can judge the same move differently.
 
 | Change | What was wrong in version 2 |
 | --- | --- |

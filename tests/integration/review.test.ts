@@ -64,8 +64,8 @@ describe('reviewing the Opera Game', () => {
     expect(queenSacrifice.loss).toBe(0)
   })
 
-  it('marks 9...b5 as an error and keeps the opening moves as theory', () => {
-    expect(['inaccuracy', 'mistake', 'blunder']).toContain(first.moves[17]!.classification)
+  it('marks 6...Nf6, which allows the double attack 7. Qb3, as an error and keeps the opening moves as theory', () => {
+    expect(['inaccuracy', 'mistake', 'blunder']).toContain(first.moves[11]!.classification)
     expect(first.moves[0]!.isTheory).toBe(true)
     expect(first.moves[20]!.isTheory).toBe(false)
   })

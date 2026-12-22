@@ -24,6 +24,7 @@ export interface AnalysisConfig {
     minLegalMoves: number
     /** Winning this much material outright, or making a queen, is not hard to see. */
     obviousGain: number
+    /** The search after the move may come out worse than the one before it by this much. */
     maxDoubt: number
   }
   brilliant: {

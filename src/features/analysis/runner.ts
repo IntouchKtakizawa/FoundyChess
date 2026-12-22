@@ -111,7 +111,7 @@ export class ReviewRunner {
   }
 
   private changed(): void {
-    for (const wake of [...this.waiting]) wake()
+    for (const wake of this.waiting) wake()
   }
 
   private change(signal?: AbortSignal): Promise<void> {
