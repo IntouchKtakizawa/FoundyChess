@@ -77,7 +77,8 @@ describe('searching Lichess', () => {
     await search(user)
     const ratings = await screen.findByRole('region', { name: 'Current Lichess ratings' })
     expect(within(ratings).getByText('2000')).toBeInTheDocument()
-    expect(screen.getByTestId('picker-summary')).toHaveTextContent('10 games found')
+    // Games are listed while they arrive.
+    await waitFor(() => expect(screen.getByTestId('picker-summary')).toHaveTextContent('10 games found'), { timeout: 5_000 })
     // Typing afterwards does not relabel what was found.
     await user.type(screen.getByLabelText('Games of a player'), 'xyz')
     await user.click(screen.getByRole('button', { name: 'Load older games' }))
@@ -93,7 +94,9 @@ describe('searching Lichess', () => {
     games = [fullPage, () => respond('', 500), () => ndjson(row('older001', 1_700_000_000_000, 'Oldie'))]
     const { user } = open()
     await search(user)
-    await user.click(await screen.findByRole('button', { name: 'Load older games' }))
+    await waitFor(() => expect(screen.getByTestId('picker-summary')).toHaveTextContent('10 games found'), { timeout: 5_000 })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Load older games' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Load older games' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('500')
     expect(screen.getByTestId('picker-summary')).toHaveTextContent('10 games found')
     await user.click(screen.getByRole('button', { name: 'Load older games' }))
