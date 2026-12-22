@@ -40,7 +40,7 @@ export default function StatisticsPage() {
   if (!games.length && !attempts.length) {
     return (
       <>
-        <PageHeader title="Reports" icon={ChartNoAxesCombined} hue="report" />
+        <PageHeader title="Reports" />
         <EmptyState
           icon={ChartNoAxesCombined}
           art={<EmptyArt kind="reports" className="h-36" />}

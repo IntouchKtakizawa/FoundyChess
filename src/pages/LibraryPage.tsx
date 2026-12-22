@@ -298,8 +298,6 @@ function GameLibrary({
     <>
       <PageHeader
         title="Games"
-        eyebrow="Library"
-        icon={Library}
         intro={
           games.length
             ? `${plural(games.length, "game")}, ${reviewedCount.toLocaleString("en")} reviewed`

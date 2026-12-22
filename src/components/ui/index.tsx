@@ -160,79 +160,8 @@ export function Badge({ tone = 'neutral', icon: Icon, children, className }: { t
   )
 }
 
-/** Hover and keyboard-focus hint. The wrapped element must be focusable or hold a focusable child. */
-export function Tip({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <span data-tip={label} className={cx('inline-flex', className)}>
-      {children}
-    </span>
-  )
-}
-
-/** The feature panel at the top of a page, with artwork on the right. */
-export function Hero({ children, art, className }: { children: ReactNode; art?: ReactNode; className?: string }) {
-  return (
-    <section className={cx('panel-hero p-5 sm:p-7', className)}>
-      <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
-        <div className="min-w-0 flex-1 basis-80">{children}</div>
-        {art && (
-          <div aria-hidden className="hidden shrink-0 sm:block">
-            {art}
-          </div>
-        )}
-      </div>
-    </section>
-  )
-}
-
-/** Circular progress with the figure inside. */
-export function Ring({ value, size = 72, stroke = 8, label, children, tone = 'accent' }: { value: number; size?: number; stroke?: number; label: string; children?: ReactNode; tone?: 'accent' | 'pos' }) {
-  const clamped = Math.max(0, Math.min(1, value))
-  const r = (size - stroke) / 2
-  const c = 2 * Math.PI * r
-  const color = tone === 'pos' ? 'var(--pos)' : 'var(--accent)'
-  return (
-    <div role="img" aria-label={`${label}: ${Math.round(clamped * 100)}%`} className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--well)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - clamped)}
-          className="transition-[stroke-dashoffset] duration-500"
-        />
-      </svg>
-      <span className="stat-num absolute text-[0.9375rem]">{children}</span>
-    </div>
-  )
-}
-
-/** A line with no axes, for a trend inside a card. Values are drawn as given. */
-export function Sparkline({ values, label, className, height = 40 }: { values: readonly number[]; label: string; className?: string; height?: number }) {
-  if (values.length < 2) return null
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const w = 160
-  const points = values.map((v, i) => [(i / (values.length - 1)) * w, 4 + (1 - (v - min) / span) * (height - 8)] as const)
-  const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
-  const [lx, ly] = points[points.length - 1]!
-  return (
-    <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className={cx('block w-full overflow-visible', className)} style={{ height }}>
-      <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={lx} cy={ly} r="3" fill="var(--accent)" vectorEffect="non-scaling-stroke" />
-    </svg>
-  )
-}
-
 /** One slim row: the title, what the page holds, and its actions. */
-export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode; eyebrow?: string; icon?: LucideIcon; hue?: Hue }) {
+export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
   useEffect(() => {
     const before = document.title
     document.title = `${title} | FoundyChess`
