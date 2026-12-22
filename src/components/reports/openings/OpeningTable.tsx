@@ -43,6 +43,7 @@ function Cells({ row, min }: { row: OpeningStats; min: number }) {
       </td>
       <td className="font-semibold">{row.games >= min ? percent(row.score) : <span className="font-normal text-faint">–</span>}</td>
       <MeanCell mean={row.ratingGap} min={min} format={(value) => signed(Math.round(value))} />
+      <td className="text-muted">{row.accuracy.games}</td>
       <MeanCell mean={row.accuracy} min={min} format={(value) => value.toFixed(1)} />
       <MeanCell mean={row.openingAccuracy} min={min} format={(value) => value.toFixed(1)} />
       <MeanCell mean={row.afterOpening} min={min} format={percent} />
@@ -92,7 +93,16 @@ export function OpeningTable({ rows, min, reviews, book }: { rows: readonly Open
                 W/D/L
               </abbr>
             </th>
-            {COLUMNS.slice(1).map((column) => header(column.id, column.title, column.hint))}
+            {COLUMNS.slice(1).map((column) => (
+              <Fragment key={column.id}>
+                {column.id === 'accuracy' && (
+                  <th scope="col" title="Games with a review. The four columns after this one rest on them">
+                    Reviewed
+                  </th>
+                )}
+                {header(column.id, column.title, column.hint)}
+              </Fragment>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -143,7 +153,7 @@ export function OpeningTable({ rows, min, reviews, book }: { rows: readonly Open
                   ))}
                 {expanded && (
                   <tr id={detail}>
-                    <td colSpan={COLUMNS.length + 2}>
+                    <td colSpan={COLUMNS.length + 3}>
                       <div className="sticky left-0 w-[100cqw] pr-1">
                         <OpeningDetail
                           key={variation?.key ?? row.key}

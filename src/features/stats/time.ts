@@ -57,6 +57,11 @@ export function parseControl(tag: string | undefined): ControlStage[] | null {
   return stages
 }
 
+/** One spelling per time control: Chess.com writes "600" where Lichess writes "600+0". Null without a playable clock. */
+export function controlKey(tag: string | undefined): string | null {
+  return parseControl(tag)?.map((stage) => `${stage.moves === null ? '' : `${stage.moves}/`}${stage.seconds}+${stage.increment}`).join(':') ?? null
+}
+
 export interface ClockMove {
   /** Half-moves from the start of the stored game, as in a review. */
   ply: number
@@ -206,7 +211,10 @@ export interface ControlOption {
 /** The exact time controls among games with clocks, the most played first. */
 export function controlOptions(list: readonly GameClocks[]): ControlOption[] {
   const counts = new Map<string, number>()
-  for (const { game } of clocked(list)) counts.set(game.timeControl!, (counts.get(game.timeControl!) ?? 0) + 1)
+  for (const { game } of clocked(list)) {
+    const key = controlKey(game.timeControl)!
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
   return [...counts].map(([key, games]) => ({ key, label: formatTimeControl(key), games })).sort((a, b) => b.games - a.games || a.label.localeCompare(b.label, 'en', { numeric: true }))
 }
 
@@ -455,7 +463,7 @@ export interface ControlRow extends ControlOption {
 export function byControl(list: readonly GameClocks[]): ControlRow[] {
   const all = clocked(list)
   return controlOptions(all).map((option) => {
-    const rows = all.filter((clocks) => clocks.game.timeControl === option.key)
+    const rows = all.filter((clocks) => controlKey(clocks.game.timeControl) === option.key)
     const spent = rows.flatMap((clocks) => ownClock(clocks)!.moves.flatMap((move) => (move.spent === null ? [] : [move.spent])))
     return {
       ...option,

@@ -71,7 +71,7 @@ export function OpeningsTab({ data, book }: { data: Data; book: OpeningBook | nu
         <summary className="w-fit cursor-pointer py-2 font-medium text-text">What the columns mean</summary>
         <ul className="max-w-3xl list-disc space-y-1.5 pl-5">
           <li>Opponents: the opponent's rating minus yours in each game, averaged. Positive means stronger opponents.</li>
-          <li>Accuracy, opening accuracy, after opening and theory moves come from your reviews. Hover a number to see how many games are behind it.</li>
+          <li>Accuracy, opening accuracy, after opening and theory moves come from the reviewed games counted before them. A game too short to measure one of them is left out of that average.</li>
           <li>Opening accuracy: accuracy over the opening phase, which is the first 12 moves unless an endgame comes sooner.</li>
           <li>After opening: the engine's expected score for you after the last move of that phase. 50% is level.</li>
           <li>Theory moves: the number of full moves in which every position had a named opening.</li>

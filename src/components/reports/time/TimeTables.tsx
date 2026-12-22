@@ -103,13 +103,15 @@ export function ErrorTable({ label, first, rows }: { label: string; first: strin
 
 export function ControlTable({ rows }: { rows: readonly ControlRow[] }) {
   return (
-    <Table label="Results by time control" head={['Time control', 'Games', 'Median per move', 'Left at move 20', 'Opponent', 'In time trouble', 'Score', 'Lost on time']}>
+    <Table label="Results by time control" head={['Time control', 'Games', 'Median per move', 'Left at move 20 (games)', 'Opponent left', 'In time trouble', 'Score', 'Lost on time']}>
       {rows.map((row) => (
         <tr key={row.key}>
           <td>{row.label}</td>
           <td>{row.games}</td>
           <td>{valueIn('seconds', row.median)}</td>
-          <td>{percent(row.left.you)}</td>
+          <td>
+            {percent(row.left.you)} <span className="text-muted">({row.left.games})</span>
+          </td>
           <td>{percent(row.left.opponent)}</td>
           <td>{percent(row.trouble.share)}</td>
           <td>{percent(row.results.score)}</td>

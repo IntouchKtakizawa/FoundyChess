@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { reviewByGame } from '@/features/stats/aggregate'
 import {
   byControl,
+  controlKey,
   controlOptions,
   errorsByPace,
   errorsByTimeLeft,
@@ -236,6 +237,13 @@ describe('time controls', () => {
     const [bullet, slow] = byControl(list)
     expect(bullet).toMatchObject({ median: 3, results: { games: 5, score: 1 }, left: { move: 20, games: 0 } })
     expect(slow).toMatchObject({ median: null, results: { games: 1, score: null } })
+  })
+  it('treats both spellings of a control without increment as one', () => {
+    const list = ['600', '600+0'].map((timeControl) => gameClocks(game(knights([600, 590], [600, 590]), { timeControl })))
+    expect(controlOptions(list)).toEqual([{ key: '600+0', label: '10+0', games: 2 }])
+    expect(byControl(list)).toHaveLength(1)
+    expect(controlKey('40/5400+30:1800+30')).toBe('40/5400+30:1800+30')
+    expect(controlKey('1/86400')).toBeNull()
   })
   it('sums up one game', () => {
     expect(gameTime(gameClocks(game(knights([60, 55, 40, 38], [60, 60, 60]))))).toMatchObject({ start: 60, used: 22, median: 5, timed: 3, longest: { move: 3, spent: 15 }, left: 38 / 60 })

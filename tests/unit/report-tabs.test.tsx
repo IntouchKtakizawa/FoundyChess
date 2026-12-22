@@ -88,6 +88,13 @@ describe('openings tab', () => {
     expect(within(row(/Italian Game/)).getByText('100%')).toBeInTheDocument()
     expect(row(/Italian Game/)).not.toHaveTextContent('small sample')
   })
+  it('shows how many reviewed games an average rests on', async () => {
+    await show(<OpeningsTab data={report(games, [storedReview({ gameId: 'f0', whiteAccuracy: 90 })])} book={null} />)
+    await screen.findByTestId('opening-table')
+    const at = screen.getAllByRole('columnheader').findIndex((cell) => cell.textContent === 'Reviewed')
+    expect(within(row(/French Defense/)).getAllByRole('cell')[at]).toHaveTextContent(/^1$/)
+    expect(within(row(/French Defense/)).getAllByRole('cell')[at + 1]).toHaveTextContent('–')
+  })
   it('sorts by a column and says so', async () => {
     const user = userEvent.setup()
     await show(<OpeningsTab data={report(games)} book={null} />)

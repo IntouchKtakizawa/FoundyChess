@@ -5,6 +5,7 @@ import { EmptyArt } from '@/components/ui/ChessArt'
 import {
   byControl,
   clocked,
+  controlKey,
   controlOptions,
   errorsByPace,
   errorsByTimeLeft,
@@ -103,7 +104,7 @@ function TimeReport({ clocks, reviews }: { clocks: GameClocks[]; reviews: Data['
   const control = wanted === ALL || options.some((option) => option.key === wanted) ? wanted! : options[0]!.key
   const unit: TimeUnit = control === ALL ? 'share' : 'seconds'
   const report = useMemo(() => {
-    const list = clocked(clocks).filter((item) => control === ALL || item.game.timeControl === control)
+    const list = clocked(clocks).filter((item) => control === ALL || controlKey(item.game.timeControl) === control)
     const spent = list.flatMap((item) => {
       const own = ownClock(item)!
       return own.moves.flatMap((move) => (move.spent === null ? [] : [unit === 'seconds' ? move.spent : move.spent / own.start]))
@@ -175,10 +176,10 @@ function TimeReport({ clocks, reviews }: { clocks: GameClocks[]; reviews: Data['
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Card title="Errors by time spent">
+        <Card title="Serious errors by time spent">
           <ErrorTable label="Errors by time spent" first="Time spent" rows={report.pace.map((row) => ({ ...row, key: row.pace, name: paceNames[row.pace] }))} />
         </Card>
-        <Card title="Errors by time left">
+        <Card title="Serious errors by time left">
           <ErrorTable label="Errors by time left" first="Clock before the move" rows={report.bands.map((row) => ({ ...row, key: row.id, name: row.label }))} />
         </Card>
       </div>
@@ -199,9 +200,9 @@ function TimeReport({ clocks, reviews }: { clocks: GameClocks[]; reviews: Data['
           <li>Time spent is the drop of your own clock plus the increment, from the clock comments in the PGN. Your first move is not counted, because sites start the clocks differently.</li>
           <li>A move is left out when the clock before or after it is missing, or when time was added during the game.</li>
           <li>
-            Quick moves take up to half of the average time available per move (starting time over {TIME_RULES.gameMoves} moves, plus the increment), and at least {TIME_RULES.quickFloor} second. Long thinks take {TIME_RULES.long} times the average or more.
+            Quick moves take up to half of the average time available per move (starting time over {TIME_RULES.gameMoves} moves, plus the increment), or up to {TIME_RULES.quickFloor} second, whichever is more. Long thinks take {TIME_RULES.long} times the average or more.
           </li>
-          <li>Errors are mistakes, missed opportunities and blunders from your reviews. Choices are reviewed moves outside known theory with more than one legal move.</li>
+          <li>Serious errors are mistakes, missed opportunities and blunders from your reviews. Choices are reviewed moves outside known theory with more than one legal move.</li>
           <li>Time trouble means your clock fell under {percent(TIME_RULES.trouble)} of the starting time, or you lost on time.</li>
           <li>
             Medians and scores need {TIME_RULES.minGames} games and error rates {TIME_RULES.minMoves} choices. A dash means there are fewer.
