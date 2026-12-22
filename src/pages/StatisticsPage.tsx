@@ -13,7 +13,6 @@ import { buttonClass, EmptyState, PageHeader, Tabs } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
 import type { StatsFilter } from '@/features/stats/aggregate'
-import { timeUse } from '@/features/stats/reports'
 import { useBook } from '@/hooks/useBook'
 import { plural } from '@/utils'
 
@@ -29,8 +28,6 @@ export default function StatisticsPage() {
   const [source, setSource] = useState<StatsFilter['source']>('all')
   const { book } = useBook(tab === 'openings' || tab === 'overview')
   const data = useMemo(() => (games && reviews && attempts ? buildReport(games, reviews, attempts, days, speed, source) : null), [attempts, days, games, reviews, source, speed])
-  // Parsing every PGN for clock times is the slowest report, so it waits until its tab is open.
-  const clocks = useMemo(() => (tab === 'time' && data ? timeUse(data.own) : null), [data, tab])
   if (!data || !games || !attempts) return <ReportSkeleton />
 
   if (!games.length && !attempts.length) {
@@ -75,7 +72,7 @@ export default function StatisticsPage() {
         {tab === 'blunders' && <BlundersTab data={data} />}
         {tab === 'tactics' && <TacticsTab data={data} />}
         {tab === 'conversion' && <ConversionTab data={data} />}
-        {tab === 'time' && clocks && <TimeTab use={clocks} />}
+        {tab === 'time' && <TimeTab data={data} />}
         {tab === 'compare' && <CompareTab data={data} />}
         {tab === 'openings' && <OpeningsTab data={data} book={book} />}
       </div>
