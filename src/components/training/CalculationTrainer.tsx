@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EnginePanel } from '@/components/analysis/EnginePanel'
 import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
-import { Button, Loading, Notice } from '@/components/ui'
+import { Button, Notice } from '@/components/ui'
 import { useCollection } from '@/contexts/AccountContext'
 import { ENDING_TEXT, numberedLine, opposite, positionStatus } from '@/features/chess/position'
 import { puzzleLibrary, type PuzzleData } from '@/features/puzzles/data'
@@ -14,7 +14,7 @@ import { useSettings } from '@/contexts/SettingsContext'
 import { useAnalysis } from '@/hooks/useAnalysis'
 import { useTrainingLog } from '@/hooks/useTrainingLog'
 import { clamp, errorMessage } from '@/utils'
-import { Actions, ExerciseLayout, StatusPanel, TaskHeader, Verdict } from './Layout'
+import { Actions, ExerciseLayout, ExerciseSkeleton, StatusPanel, TaskHeader, Verdict } from './Layout'
 
 const MIN_OWN_MOVES = 2
 
@@ -60,7 +60,7 @@ export function CalculationTrainer() {
       </Notice>
     )
   }
-  if (!puzzle) return <Loading label="Loading position" />
+  if (!puzzle) return <ExerciseSkeleton label="Loading position" />
   return <Exercise key={puzzle.id} puzzle={puzzle} onNext={next} />
 }
 

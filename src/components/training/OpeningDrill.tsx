@@ -5,7 +5,7 @@ import { ChessBoard } from '@/components/board/ChessBoard'
 import { MoveInput } from '@/components/board/MoveInput'
 import { MiniBoard } from '@/components/board/MiniBoard'
 import { TOUCH } from '@/components/layout/touch'
-import { Badge, Button, buttonClass, EmptyState, Loading, ProgressBar } from '@/components/ui'
+import { Badge, Button, buttonClass, EmptyState, ProgressBar, Skeleton } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection, useStore } from '@/contexts/AccountContext'
 import { numberedLine, playMove, START_FEN } from '@/features/chess/position'
@@ -15,12 +15,26 @@ import type { RepertoireLine } from '@/types'
 import { cx, formatDate, plural } from '@/utils'
 import { Actions, ExerciseLayout, SideSwatch, StatusPanel, TaskHeader, Verdict } from './Layout'
 
+function LinesSkeleton() {
+  return (
+    <div role="status" className="space-y-5">
+      <span className="sr-only">Loading your lines</span>
+      <Skeleton className="h-20" />
+      <div className="grid gap-3 md:grid-cols-2">
+        {[0, 1, 2, 3].map((item) => (
+          <Skeleton key={item} className="h-28" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function OpeningDrill() {
   const lines = useCollection('repertoire')
   const [current, setCurrent] = useState<RepertoireLine | null>(null)
   const [round, setRound] = useState(0)
   const sorted = useMemo(() => [...(lines ?? [])].sort((a, b) => a.dueAt - b.dueAt), [lines])
-  if (!lines) return <Loading />
+  if (!lines) return <LinesSkeleton />
   if (!lines.length) {
     return (
       <EmptyState

@@ -11,7 +11,7 @@ it('opens every primary workspace from the guest navigation', async () => {
     '/profile': 'Profile', '/settings': 'Settings', '/import': 'Import games', '/library': 'Games',
   }
   render(<App />)
-  await screen.findByTestId('guest-steps', {}, { timeout: 5000 })
+  await screen.findByTestId('hero-board', {}, { timeout: 5000 })
   for (const path of [...ROUTE_PATHS.slice(1), '/' as const]) {
     const nav = within(screen.getAllByRole('navigation')[0]!)
     const link = nav.getByRole('link', { name: destinations[path] })
