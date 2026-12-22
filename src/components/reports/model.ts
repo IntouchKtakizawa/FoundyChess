@@ -1,14 +1,15 @@
-import { BookOpen, ChartNoAxesCombined, Clock, Crown, Flame, Puzzle, Scale } from 'lucide-react'
 import { SPEED_LABELS } from '@/features/chess/library'
 import { recentResults } from '@/features/games/view'
 import { puzzleProgress } from '@/features/puzzles/level'
 import {
   accuracyTrend,
+  ALL_GAMES,
   byOpening,
   bySpeed,
   byTheme,
   classCounts,
   importedRatings,
+  inRange,
   mistakesByPhase,
   ownGames,
   results,
@@ -18,21 +19,16 @@ import {
 import { activity, bySide, conversion, ratingSeries } from '@/features/stats/reports'
 import type { MoveClass, PuzzleAttempt, StoredGame, StoredReview } from '@/types'
 
-export const RANGES = [
-  { value: 30, label: '30 days' },
-  { value: 90, label: '90 days' },
-  { value: 365, label: '1 year' },
-  { value: 0, label: 'All time' },
-]
-
 export const TABS = [
-  { value: 'overview', label: 'Overview', icon: ChartNoAxesCombined },
-  { value: 'blunders', label: 'Blunders', icon: Flame },
-  { value: 'tactics', label: 'Tactics', icon: Puzzle },
-  { value: 'conversion', label: 'Conversion', icon: Crown },
-  { value: 'time', label: 'Time management', icon: Clock },
-  { value: 'openings', label: 'Openings', icon: BookOpen },
-  { value: 'compare', label: 'Compare games', icon: Scale },
+  { value: 'overview', label: 'Overview' },
+  { value: 'progress', label: 'Progress' },
+  { value: 'opponents', label: 'Opponents' },
+  { value: 'blunders', label: 'Blunders' },
+  { value: 'tactics', label: 'Tactics' },
+  { value: 'conversion', label: 'Conversion' },
+  { value: 'time', label: 'Time management' },
+  { value: 'openings', label: 'Openings' },
+  { value: 'compare', label: 'Compare games' },
 ] as const
 export type TabId = (typeof TABS)[number]['value']
 
@@ -44,19 +40,19 @@ export function buildReport(
   games: readonly StoredGame[],
   reviews: readonly StoredReview[],
   attempts: readonly PuzzleAttempt[],
-  days: number,
-  speed: StatsFilter['speed'],
-  source: StatsFilter['source'],
+  filter: StatsFilter = ALL_GAMES,
 ) {
-  const from = days ? Date.now() - days * 86_400_000 : null
-  const own = ownGames(games, { from, speed, source })
+  const { from, to = null, speed } = filter
+  const own = ownGames(games, filter)
   const map = reviewByGame(reviews)
-  const tries = attempts.filter((attempt) => from === null || attempt.attemptedAt >= from).sort((a, b) => a.attemptedAt - b.attemptedAt)
+  const tries = attempts.filter((attempt) => inRange(attempt.attemptedAt, from, to)).sort((a, b) => a.attemptedAt - b.attemptedAt)
   const rated = tries.filter((attempt) => attempt.rated)
   const trend = accuracyTrend(own, map)
   return {
     own,
     map,
+    /** Games that could be in view: all in which your side is known. */
+    total: games.filter((game) => game.userSide !== null).length,
     unassigned: games.filter((game) => game.userSide === null).length,
     overall: results(own),
     reviewed: own.filter((game) => map.has(game.id)).length,
@@ -73,7 +69,7 @@ export function buildReport(
     ratings: importedRatings(own),
     series: ratingSeries(own, speed),
     sides: bySide(own, map),
-    weeks: activity(own),
+    weeks: activity(own, 18, to ?? Date.now()),
     strip: recentResults(own),
     conversion: conversion(own, map),
   }
@@ -88,6 +84,9 @@ export interface Insight {
   body: string
 }
 
+/** Smallest samples behind a statement. Below them a pattern is more likely to be chance, so nothing is said. */
+export const INSIGHT_MINIMUM = { sideGames: 10, openingGames: 6, phaseMoves: 60, winningGames: 8, themeAttempts: 8 } as const
+
 /**
  * Plain statements that restate numbers already on the page. Each one needs a minimum sample
  * and says how many games it rests on, so a tiny sample never reads as a finding.
@@ -95,26 +94,26 @@ export interface Insight {
 export function insightsFor(data: Data): Insight[] {
   const out: Insight[] = []
   const [white, black] = [data.sides.find((row) => row.side === 'w'), data.sides.find((row) => row.side === 'b')]
-  if (white && black && white.games >= 5 && black.games >= 5 && white.score !== null && black.score !== null) {
+  if (white && black && white.games >= INSIGHT_MINIMUM.sideGames && black.games >= INSIGHT_MINIMUM.sideGames && white.score !== null && black.score !== null) {
     const gap = Math.round(Math.abs(white.score - black.score) * 100)
     if (gap >= 8) {
       const better = white.score > black.score ? 'White' : 'Black'
       const worse = better === 'White' ? 'Black' : 'White'
-      out.push({ id: 'sides', tone: 'neutral', title: `Stronger with ${better}`, body: `You score ${gap} points more with ${better} than with ${worse}, over ${white.games + black.games} finished games.` })
+      out.push({ id: 'sides', tone: 'neutral', title: `Better results with ${better}`, body: `You score ${gap} points more with ${better} than with ${worse}, over ${white.games + black.games} finished games.` })
     }
   }
-  const openings = data.openings.filter((row) => row.games >= 3 && row.score !== null)
+  const openings = data.openings.filter((row) => row.games >= INSIGHT_MINIMUM.openingGames && row.score !== null)
   const best = [...openings].sort((a, b) => b.score! - a.score! || b.games - a.games)[0]
   const worst = [...openings].sort((a, b) => a.score! - b.score! || b.games - a.games)[0]
-  if (best && best.score! >= 0.55) out.push({ id: 'best-opening', tone: 'pos', title: `${best.label} works for you`, body: `${Math.round(best.score! * 100)}% of the points in ${best.games} games.` })
-  if (worst && worst !== best && worst.score! <= 0.4) out.push({ id: 'worst-opening', tone: 'neg', title: `${worst.label} costs you points`, body: `${Math.round(worst.score! * 100)}% of the points in ${worst.games} games. Worth a look in Opening trainer.` })
-  const phase = [...data.phases].filter((row) => row.moves >= 20).sort((a, b) => (b.blunder + b.mistake) / b.moves - (a.blunder + a.mistake) / a.moves)[0]
+  if (best && best.score! >= 0.55) out.push({ id: 'best-opening', tone: 'pos', title: `${best.label} scores best`, body: `${Math.round(best.score! * 100)}% of the points in ${best.games} games.` })
+  if (worst && worst !== best && worst.score! <= 0.4) out.push({ id: 'worst-opening', tone: 'neg', title: `${worst.label} scores worst`, body: `${Math.round(worst.score! * 100)}% of the points in ${worst.games} games. Worth a look in Opening trainer.` })
+  const phase = [...data.phases].filter((row) => row.moves >= INSIGHT_MINIMUM.phaseMoves).sort((a, b) => (b.blunder + b.mistake) / b.moves - (a.blunder + a.mistake) / a.moves)[0]
   if (phase && phase.blunder + phase.mistake > 0) {
     const rate = ((phase.blunder + phase.mistake) / phase.moves) * 100
     out.push({ id: 'phase', tone: 'neg', title: `Most errors come in the ${phase.phase}`, body: `${rate.toFixed(1)} mistakes and blunders per 100 moves there, from ${phase.moves} reviewed moves.` })
   }
   const { winning } = data.conversion
-  if (winning.games >= 4) {
+  if (winning.games >= INSIGHT_MINIMUM.winningGames) {
     const rate = winning.won / winning.games
     out.push({
       id: 'conversion',
@@ -123,7 +122,7 @@ export function insightsFor(data: Data): Insight[] {
       body: `${winning.won} of ${winning.games} games you stood clearly better in were won.`,
     })
   }
-  const weak = data.themes.find((row) => row.attempts >= 4)
+  const weak = data.themes.find((row) => row.attempts >= INSIGHT_MINIMUM.themeAttempts)
   if (weak && weak.rate < 0.6) out.push({ id: 'theme', tone: 'neg', title: `Weakest puzzle theme: ${weak.label}`, body: `${Math.round(weak.rate * 100)}% solved on the first try across ${weak.attempts} puzzles.` })
   return out.slice(0, 4)
 }

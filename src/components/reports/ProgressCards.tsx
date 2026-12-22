@@ -1,120 +1,189 @@
-import { EmptyArt } from '@/components/ui/ChessArt'
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
-import { Card } from '@/components/ui'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Card, Segmented, Select } from '@/components/ui'
 import { SOURCE_LABELS, SPEED_LABELS } from '@/features/chess/library'
-import { formatDate } from '@/utils'
-import { DataTable, NotEnough, shortDate } from './common'
+import { accuracyTrend } from '@/features/stats/aggregate'
+import { ratingSummary } from '@/features/stats/progress'
+import type { RatingHistory } from '@/features/stats/reports'
+import { formatDate, plural } from '@/utils'
+import { DataTable, Facts, NotEnough, shortDate, signed, TableBox, textLink, toneOf } from './common'
 import type { Data } from './model'
 import { TrendChart, type TrendPoint } from './TrendChart'
 
+const poolKey = (row: RatingHistory) => `${row.source}|${row.speed}`
+const poolName = (row: RatingHistory) => `${SOURCE_LABELS[row.source]} ${SPEED_LABELS[row.speed].toLowerCase()}`
 
-function Delta({ value, unit = '' }: { value: number; unit?: string }) {
-  const Icon = value > 0 ? ArrowUpRight : value < 0 ? ArrowDownRight : Minus
-  const tone = value > 0 ? 'text-pos' : value < 0 ? 'text-neg' : 'text-muted'
-  return (
-    <span className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${tone}`}>
-      <Icon size={16} aria-hidden />
-      {value > 0 ? '+' : value < 0 ? '−' : ''}
-      {Math.abs(Math.round(value * 10) / 10)}
-      {unit}
-    </span>
-  )
-}
-
-/** A figure on the left, a short line of context on the right. Sits above a chart. */
-function Headline({ value, caption, children }: { value: string; caption: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <p className="stat-num heat-text text-[2.5rem]">{value}</p>
-        <p className="eyebrow mt-1.5">{caption}</p>
-      </div>
-      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">{children}</div>
-    </div>
-  )
-}
-
-export function RatingCard({ data }: { data: Data }) {
-  const { points, speed, source } = data.series
-  // Each site rates each time control separately, so the chart names both.
-  const title = source && speed ? `Rating, ${SOURCE_LABELS[source]} ${SPEED_LABELS[speed].toLowerCase()}` : 'Rating'
-  if (points.length < 2) {
+/** Rating in each game of one pool. A site and a time control make a pool; pools are chosen, never joined. */
+export function RatingCard({ histories, height, action }: { histories: RatingHistory[]; height?: number; action?: ReactNode }) {
+  const [chosen, setChosen] = useState('')
+  const series = histories.find((row) => poolKey(row) === chosen) ?? histories[0]
+  const summary = series && ratingSummary(series.points)
+  if (!series || !summary) {
     return (
-      <Card title={title} eyebrow="Progression">
-        <NotEnough>Imported games from Lichess or Chess.com carry your rating. Two or more in one time control draw this line.</NotEnough>
+      <Card title="Rating" action={action}>
+        <NotEnough>
+          Unavailable: no game in this selection carries your rating from Lichess or Chess.com.{' '}
+          <Link to="/import" className={textLink}>
+            Import games
+          </Link>
+        </NotEnough>
       </Card>
     )
   }
-  const first = points[0]!.rating
-  const last = points[points.length - 1]!.rating
-  const peak = Math.max(...points.map((p) => p.rating))
-  const chart: TrendPoint[] = points.map((p, i) => ({
-    title: formatDate(p.at),
-    sub: `Game ${i + 1} of ${points.length}`,
-    tick: shortDate(p.at),
-    value: p.rating,
-  }))
+  const { points } = series
+  const chart: TrendPoint[] = points.map((p, i) => ({ title: formatDate(p.at), sub: `Game ${i + 1} of ${points.length}`, tick: shortDate(p.at), at: p.at, value: p.rating }))
   return (
-    <Card title={title} eyebrow="Progression">
-      <Headline value={String(last)} caption="Latest imported rating, as written by the site">
-        <span>
-          <Delta value={last - first} /> <span className="ml-1">over {points.length} games</span>
-        </span>
-        <span>
-          Peak <b className="font-semibold text-text tabular-nums">{peak}</b>
-        </span>
-      </Headline>
-      <TrendChart
-        points={chart}
-        label="Line chart of your rating in each game"
-        valueName="rating"
-        table={
-          <DataTable head={['Date', 'Rating']}>
-            {points.map((point) => (
-              <tr key={point.gameId}>
-                <td>{formatDate(point.at)}</td>
-                <td>{point.rating}</td>
-              </tr>
-            ))}
-          </DataTable>
-        }
+    <Card
+      title="Rating"
+      action={
+        <div className="flex items-center gap-3">
+          {histories.length > 1 ? (
+            <Select label="Rating pool" hideLabel value={poolKey(series)} onChange={(event) => setChosen(event.target.value)}>
+              {histories.map((row) => (
+                <option key={poolKey(row)} value={poolKey(row)}>
+                  {poolName(row)}, {row.points.length}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <span className="text-[0.8125rem] text-muted">{poolName(series)}</span>
+          )}
+          {action}
+        </div>
+      }
+    >
+      <Facts
+        className="mb-3"
+        items={[
+          { label: 'Latest', value: summary.latest },
+          { label: 'Change', value: signed(summary.change), tone: summary.change > 0 ? 'pos' : summary.change < 0 ? 'neg' : undefined },
+          { label: 'Peak', value: summary.high.rating, note: shortDate(summary.high.at) },
+          { label: 'Low', value: summary.low.rating, note: shortDate(summary.low.at) },
+          { label: 'Range', value: summary.high.rating - summary.low.rating },
+          { label: 'Games', value: summary.games },
+        ]}
       />
+      {points.length > 1 ? (
+        <TrendChart
+          points={chart}
+          height={height}
+          label={`Your ${poolName(series)} rating in each game`}
+          valueName="rating"
+          table={
+            <DataTable head={['Date', 'Rating']}>
+              {points.map((point) => (
+                <tr key={point.gameId}>
+                  <td>{formatDate(point.at)}</td>
+                  <td>{point.rating}</td>
+                </tr>
+              ))}
+            </DataTable>
+          }
+        />
+      ) : (
+        <NotEnough>A second game in this pool draws the line.</NotEnough>
+      )}
     </Card>
   )
 }
 
-export function AccuracyCard({ data, onOpen }: { data: Data; onOpen: (id: string) => void }) {
-  const { trend } = data
+/** Every pool side by side in rows. The rows cannot be compared with each other, and the note says so. */
+export function RatingPools({ histories }: { histories: RatingHistory[] }) {
+  return (
+    <>
+      <TableBox label="Rating by site and time control">
+        <thead>
+          <tr>
+            {['Pool', 'Games', 'First', 'Latest', 'Change', 'Peak', 'Low'].map((title) => (
+              <th key={title}>{title}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {histories.map((row) => {
+            const summary = ratingSummary(row.points)!
+            return (
+              <tr key={poolKey(row)}>
+                <td>{poolName(row)}</td>
+                <td>{summary.games}</td>
+                <td>{summary.first}</td>
+                <td>{summary.latest}</td>
+                <td className={toneOf(summary.change)}>{signed(summary.change)}</td>
+                <td>{summary.high.rating}</td>
+                <td>{summary.low.rating}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </TableBox>
+      <p className="mt-2 text-[0.8125rem] text-muted">As each site wrote them into your games. Every site and time control is its own scale, so compare a row only with itself.</p>
+    </>
+  )
+}
+
+const WINDOWS = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+  { value: 20, label: '20' },
+]
+
+/** Accuracy per reviewed game with a rolling mean. */
+export function AccuracyCard({ data, onOpen, height, action, choose }: { data: Data; onOpen: (id: string) => void; height?: number; action?: ReactNode; choose?: boolean }) {
+  const [size, setSize] = useState(choose ? 10 : 5)
+  const all = useMemo(() => accuracyTrend(data.own, data.map, size), [data, size])
+  const trend = all.filter((point) => point.at !== 0 && Number.isFinite(point.at))
+  const undated = all.length - trend.length
   if (trend.length < 2) {
     return (
-      <Card title="Accuracy by game" eyebrow="Review quality">
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <EmptyArt kind="analysis" />
-          <NotEnough>Review at least two of your games to see a trend.</NotEnough>
-        </div>
+      <Card title="Accuracy" action={action}>
+        <NotEnough>
+          {undated ? `${plural(undated, 'reviewed game has', 'reviewed games have')} no known date. ` : ''}Two reviewed games with a date draw this chart.{' '}
+          <Link to="/library" className={textLink}>
+            Choose a game to review
+          </Link>
+        </NotEnough>
       </Card>
     )
   }
-  const last = trend[trend.length - 1]!
   const best = trend.reduce((a, b) => (b.accuracy > a.accuracy ? b : a))
-  const chart: TrendPoint[] = trend.map((p) => ({ title: formatDate(p.at), sub: `vs ${p.opponent}`, tick: shortDate(p.at), value: p.accuracy, average: p.average }))
+  const worst = trend.reduce((a, b) => (b.accuracy < a.accuracy ? b : a))
+  const mean = `${size}-game average`
   return (
-    <Card title="Accuracy by game" eyebrow="Review quality">
-      <Headline value={last.average.toFixed(1)} caption="5-game average">
-        <span>
-          Best <b className="font-semibold text-text tabular-nums">{best.accuracy.toFixed(1)}</b> vs {best.opponent}
-        </span>
-      </Headline>
+    <Card
+      title="Accuracy"
+      action={
+        <div className="flex items-center gap-3">
+          {choose && (
+            <div className="flex items-center gap-2 text-[0.8125rem] text-muted">
+              <span aria-hidden>Average of</span>
+              <Segmented label="Games in the rolling average" value={size} onChange={setSize} options={WINDOWS} />
+            </div>
+          )}
+          {action}
+        </div>
+      }
+    >
+      <Facts
+        className="mb-3"
+        items={[
+          { label: all.length < size ? `Average of all ${all.length}` : `Last ${size} games`, value: all.at(-1)!.average.toFixed(1) },
+          { label: `Mean of ${plural(all.length, 'game')}`, value: data.accuracy === null ? '–' : data.accuracy.toFixed(1) },
+          { label: 'Best', value: best.accuracy.toFixed(1), note: shortDate(best.at) },
+          { label: 'Lowest', value: worst.accuracy.toFixed(1), note: shortDate(worst.at) },
+        ]}
+      />
       <TrendChart
-        points={chart}
+        points={trend.map((p) => ({ title: formatDate(p.at), sub: `vs ${p.opponent}`, tick: shortDate(p.at), at: p.at, value: p.accuracy, average: p.average }))}
         dots
-        domain={[Math.max(0, Math.floor((Math.min(...trend.map((p) => p.accuracy)) - 4) / 10) * 10), 100]}
+        height={height}
+        averageName={mean}
+        domain={[Math.max(0, Math.floor((worst.accuracy - 4) / 10) * 10), 100]}
         format={(n) => n.toFixed(n % 1 ? 1 : 0)}
-        label="Chart of your accuracy in each reviewed game, with the five-game average"
+        label={`Your accuracy in each reviewed game, with the ${mean}`}
         valueName="accuracy"
-        onSelect={(index) => trend[index] && onOpen(trend[index]!.gameId)}
+        onSelect={(index) => trend[index] && onOpen(trend[index].gameId)}
         table={
-          <DataTable head={['Date', 'Opponent', 'Accuracy', '5-game average']}>
+          <DataTable head={['Date', 'Opponent', 'Accuracy', mean]}>
             {trend.map((point) => (
               <tr key={point.gameId}>
                 <td>{formatDate(point.at)}</td>
@@ -126,7 +195,9 @@ export function AccuracyCard({ data, onOpen }: { data: Data; onOpen: (id: string
           </DataTable>
         }
       />
-      <p className="mt-1 text-[0.8125rem] text-faint">Click a dot to open that game.</p>
+      <p className="mt-1 text-[0.8125rem] text-muted">
+        Dots are games, the line is the {mean}. Select a dot to open its game.{undated > 0 && ` ${plural(undated, 'game')} without a date ${undated === 1 ? 'is' : 'are'} not drawn.`}
+      </p>
     </Card>
   )
 }
@@ -135,26 +206,30 @@ export function PuzzleLevelCard({ data }: { data: Data }) {
   const { puzzles } = data
   if (puzzles.length < 2) {
     return (
-      <Card title="Puzzle level" eyebrow="Tactics">
-        <NotEnough>Solve a few puzzles to see how your level moves.</NotEnough>
+      <Card title="Puzzle level">
+        <NotEnough>
+          Two first tries draw this line.{' '}
+          <Link to="/puzzles" className={textLink}>
+            Solve puzzles
+          </Link>
+        </NotEnough>
       </Card>
     )
   }
   const first = puzzles[0]!.level
   const last = puzzles[puzzles.length - 1]!.level
-  const chart: TrendPoint[] = puzzles.map((p) => ({ title: formatDate(p.at), sub: `Puzzle ${p.index}, rated ${p.rating}`, tick: shortDate(p.at), value: p.level }))
   return (
-    <Card title="Puzzle level" eyebrow="Tactics">
-      <Headline value={String(last)} caption="Level after the last first try">
-        <span>
-          <Delta value={last - first} /> <span className="ml-1">over {puzzles.length} puzzles</span>
-        </span>
-        <span>
-          <b className="font-semibold text-text tabular-nums">{data.solved}</b> of {puzzles.length} solved first try
-        </span>
-      </Headline>
+    <Card title="Puzzle level">
+      <Facts
+        className="mb-3"
+        items={[
+          { label: 'Latest', value: last },
+          { label: 'Change', value: signed(last - first), tone: last > first ? 'pos' : last < first ? 'neg' : undefined },
+          { label: 'Solved first try', value: `${data.solved} of ${puzzles.length}` },
+        ]}
+      />
       <TrendChart
-        points={chart}
+        points={puzzles.map((p) => ({ title: formatDate(p.at), sub: `Puzzle ${p.index}, rated ${p.rating}`, tick: shortDate(p.at), value: p.level }))}
         label="Line chart of your puzzle level after each first try"
         valueName="level"
         table={
@@ -169,7 +244,7 @@ export function PuzzleLevelCard({ data }: { data: Data }) {
           </DataTable>
         }
       />
-      <p className="mt-1 text-[0.8125rem] text-faint">The level is a FoundyChess practice number, not an official rating.</p>
+      <p className="mt-1 text-[0.8125rem] text-muted">The level is a FoundyChess practice number, not an official rating.</p>
     </Card>
   )
 }
