@@ -231,7 +231,7 @@ export function OpponentsTab({ data }: { data: Data }) {
             <SurpriseList title="Best wins" rows={wins} empty="No win against a higher-rated player in this selection." />
             <SurpriseList title="Heaviest losses" rows={losses} empty="No loss to a lower-rated player in this selection." />
           </div>
-          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the rating difference (opponent minus you) at the time of the game.</p>
+          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the difference between the two ratings stored in the game (opponent minus you).</p>
         </Card>
         <Card title="Average opponent rating">
           {enough && (
