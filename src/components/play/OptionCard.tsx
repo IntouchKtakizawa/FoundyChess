@@ -24,3 +24,21 @@ export function OptionCard({ name, checked, onChange, children, className }: { n
     </label>
   )
 }
+
+/** The same radio as a row of one list, for choices that read in order. The radio dot is drawn, so the choice never depends on colour alone. */
+export function OptionRow({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) {
+  return (
+    <label
+      className={cx(
+        'flex min-h-[44px] min-w-0 cursor-pointer items-center gap-3 px-3 py-2 transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent',
+        checked ? 'bg-accent-soft' : 'hover:bg-raised',
+      )}
+    >
+      <input type="radio" name={name} className="sr-only" checked={checked} onChange={onChange} />
+      <span aria-hidden className={cx('flex size-4 shrink-0 items-center justify-center rounded-full border', checked ? 'border-accent' : 'border-line-strong')}>
+        {checked && <span className="size-2 rounded-full bg-accent" />}
+      </span>
+      {children}
+    </label>
+  )
+}

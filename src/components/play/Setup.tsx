@@ -1,4 +1,4 @@
-import { Bot, Cpu, Grid3x3, Users } from 'lucide-react'
+import { Bot, Grid3x3, Users } from 'lucide-react'
 import { useState } from 'react'
 import { MiniBoard } from '@/components/board/MiniBoard'
 import { PieceChip } from '@/components/board/PieceChip'
@@ -10,9 +10,7 @@ import { COMPUTER_LEVELS } from '@/features/engine/strength'
 import { TIME_CONTROLS, type PlayConfig } from '@/features/play/game'
 import type { Side } from '@/types'
 import { cx } from '@/utils'
-import { OptionCard } from './OptionCard'
-
-const LEVEL_PIECE = ['P', 'N', 'B', 'R', 'Q', 'K'] as const
+import { OptionCard, OptionRow } from './OptionCard'
 
 const minutes = (ms: number) => `${ms / 60_000} min`
 
@@ -96,20 +94,17 @@ export function Setup({ initialFen, onStart }: { initialFen: string | null; onSt
           {computer && (
             <>
               <Group legend="Strength" hint="Levels are ordered by strength. They have not been measured against rated players, so no rating is given.">
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                   {COMPUTER_LEVELS.map((item) => (
-                    <OptionCard key={item.id} name="level" checked={item.id === level} onChange={() => setLevel(item.id)} className={cx('items-start', item.id === COMPUTER_LEVELS.length && 'sm:col-span-2 lg:col-span-1 xl:col-span-2')}>
-                      {item.id <= LEVEL_PIECE.length ? <PieceChip piece={LEVEL_PIECE[item.id - 1]} /> : <IconTile icon={Cpu} hue="neutral" className="size-10" />}
-                      <span className="min-w-0 flex-1 pr-5">
-                        <span className="block font-semibold">{item.name}</span>
-                        <span className={cx('mt-0.5 block text-[0.8125rem] leading-snug text-muted', item.id !== level && 'max-sm:hidden')}>{item.description}</span>
-                        <span aria-hidden className="mt-2 flex gap-1">
-                          {COMPUTER_LEVELS.map((pip) => (
-                            <span key={pip.id} className={cx('h-1.5 w-5 rounded-full', pip.id <= item.id ? 'bg-accent' : 'bg-line-strong/60')} />
-                          ))}
-                        </span>
+                    <OptionRow key={item.id} name="level" checked={item.id === level} onChange={() => setLevel(item.id)}>
+                      <span className="w-24 shrink-0 text-sm font-semibold">{item.name}</span>
+                      <span className={cx('min-w-0 flex-1 text-[0.8125rem] leading-snug text-muted', item.id !== level && 'max-sm:sr-only')}>{item.description}</span>
+                      <span aria-hidden className="ml-auto flex shrink-0 gap-0.5">
+                        {COMPUTER_LEVELS.map((pip) => (
+                          <span key={pip.id} className={cx('h-3 w-1 rounded-full', pip.id <= item.id ? 'bg-accent' : 'bg-line-strong/60')} />
+                        ))}
                       </span>
-                    </OptionCard>
+                    </OptionRow>
                   ))}
                 </div>
               </Group>
@@ -123,14 +118,14 @@ export function Setup({ initialFen, onStart }: { initialFen: string | null; onSt
                       ['random', 'Random'],
                     ] as const
                   ).map(([value, label]) => (
-                    <OptionCard key={value} name="side" checked={color === value} onChange={() => setColor(value)} className="flex-col items-center gap-2 py-3.5">
+                    <OptionCard key={value} name="side" checked={color === value} onChange={() => setColor(value)} className="items-center gap-2.5 px-3 py-2 max-sm:flex-col max-sm:gap-1">
                       {value === 'random' ? (
-                        <span aria-hidden className="relative block size-14">
-                          <PieceChip side="w" size="lg" className="absolute inset-0 [clip-path:inset(0_50%_0_0)]" />
-                          <PieceChip side="b" size="lg" className="absolute inset-0 [clip-path:inset(0_0_0_50%)]" />
+                        <span aria-hidden className="relative block size-10 shrink-0">
+                          <PieceChip side="w" className="absolute inset-0 [clip-path:inset(0_50%_0_0)]" />
+                          <PieceChip side="b" className="absolute inset-0 [clip-path:inset(0_0_0_50%)]" />
                         </span>
                       ) : (
-                        <PieceChip piece="K" side={value} size="lg" />
+                        <PieceChip piece="K" side={value} />
                       )}
                       <span className="text-sm font-semibold">{label}</span>
                     </OptionCard>
