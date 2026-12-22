@@ -2,6 +2,9 @@ import { Card } from '@/components/ui'
 import { NotEnough, ResultBar, TableBox } from './common'
 import { percent, type Data } from './model'
 
+/** Finished games for a score, and reviewed games for an accuracy. */
+const MINIMUM = { games: 5, reviews: 3 } as const
+
 /** Results by colour and by time control in one table. */
 export function SplitsCard({ data }: { data: Data }) {
   const groups = [
@@ -11,6 +14,7 @@ export function SplitsCard({ data }: { data: Data }) {
   return (
     <Card title="By colour and time control">
       {groups.length ? (
+        <>
         <TableBox label="Results by colour and time control">
           <thead>
             <tr>
@@ -39,13 +43,15 @@ export function SplitsCard({ data }: { data: Data }) {
                   <td className="max-sm:hidden">
                     <ResultBar row={row} thin />
                   </td>
-                  <td>{percent(row.score)}</td>
-                  <td>{row.accuracy === null ? '–' : row.accuracy.toFixed(1)}</td>
+                  <td>{row.games >= MINIMUM.games ? percent(row.score) : '–'}</td>
+                  <td>{row.accuracy !== null && row.reviewed >= MINIMUM.reviews ? row.accuracy.toFixed(1) : '–'}</td>
                 </tr>
               ))}
             </tbody>
           ))}
         </TableBox>
+        <p className="mt-2 text-[0.8125rem] text-muted">A score needs {MINIMUM.games} finished games, an accuracy {MINIMUM.reviews} reviewed games.</p>
+        </>
       ) : (
         <NotEnough>No games in this selection.</NotEnough>
       )}

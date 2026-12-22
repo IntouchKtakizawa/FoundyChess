@@ -179,12 +179,17 @@ describe('games without a blunder', () => {
     const ids = ['a', 'b', 'x', 'c', 'd', 'e']
     const games = ids.map((id, index) => storedGame({ id, playedAt: on(1, index + 1) }))
     const map = reviewByGame([review('a', 80), review('b', 80), review('c', 80), review('d', 40, ['best', 'blunder']), review('e', 80)])
-    expect(blunderFree(games, map)).toEqual({ reviewed: 5, clean: 4, current: 1, runs: [{ games: 3, from: on(1, 1), to: on(1, 4) }, { games: 1, from: on(1, 6), to: on(1, 6) }] })
+    expect(blunderFree(games, map)).toEqual({ reviewed: 5, clean: 4, undated: 0, current: 1, runs: [{ games: 3, from: on(1, 1), to: on(1, 4) }, { games: 1, from: on(1, 6), to: on(1, 6) }] })
   })
   it("ignores the opponent's blunders and empty data", () => {
     const map = reviewByGame([storedReview({ moves: [reviewedMove(), reviewedMove({ side: 'b', classification: 'blunder' })] })])
     expect(blunderFree([storedGame()], map)).toMatchObject({ reviewed: 1, clean: 1 })
-    expect(blunderFree([], new Map())).toEqual({ reviewed: 0, clean: 0, current: 0, runs: [] })
+    expect(blunderFree([], new Map())).toEqual({ reviewed: 0, clean: 0, undated: 0, current: 0, runs: [] })
+  })
+  it('counts undated games in the share but never in a run', () => {
+    const games = [storedGame({ id: 'u', playedAt: 0 }), storedGame({ id: 'v', playedAt: 0 }), storedGame({ id: 'a', playedAt: on(1, 1) })]
+    const map = reviewByGame([review('u', 80), review('v', 80, ['blunder']), review('a', 80)])
+    expect(blunderFree(games, map)).toEqual({ reviewed: 3, clean: 2, undated: 2, current: 1, runs: [{ games: 1, from: on(1, 1), to: on(1, 1) }] })
   })
 })
 

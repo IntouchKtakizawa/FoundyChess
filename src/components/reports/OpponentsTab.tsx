@@ -113,8 +113,8 @@ function SurpriseList({ title, rows, empty }: { title: string; rows: Surprise[];
                   <span className="block truncate">
                     {row.opponent} ({row.rating})
                   </span>
-                  <span className="block truncate text-[0.75rem] text-muted">
-                    You {row.own}, {formatDate(row.game.playedAt)}
+                  <span className="block text-[0.75rem] text-muted">
+                    You {row.own}, {SOURCE_LABELS[row.game.source]} {SPEED_LABELS[row.game.speed].toLowerCase()}, {formatDate(row.game.playedAt)}
                   </span>
                 </span>
               </Link>
@@ -231,7 +231,7 @@ export function OpponentsTab({ data }: { data: Data }) {
             <SurpriseList title="Best wins" rows={wins} empty="No win against a higher-rated player in this selection." />
             <SurpriseList title="Heaviest losses" rows={losses} empty="No loss to a lower-rated player in this selection." />
           </div>
-          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the difference between the two ratings stored in the game (opponent minus you).</p>
+          <p className="mt-2 text-[0.8125rem] text-muted">Ordered by the difference between the two ratings stored in the game (opponent minus you). The ratings themselves cannot be compared between sites or time controls.</p>
         </Card>
         <Card title="Average opponent rating">
           {enough && (

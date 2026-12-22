@@ -6,6 +6,8 @@ import { BarChart } from '@/components/reports/BarChart'
 import { FilterBar } from '@/components/reports/FilterBar'
 import { buildReport } from '@/components/reports/model'
 import { OpponentsTab } from '@/components/reports/OpponentsTab'
+import { AccuracyCard } from '@/components/reports/ProgressCards'
+import { SplitsCard } from '@/components/reports/Splits'
 import { ProgressTab } from '@/components/reports/ProgressTab'
 import { TrendChart } from '@/components/reports/TrendChart'
 import { NO_FILTER } from '@/features/stats/filters'
@@ -64,6 +66,21 @@ it('explains what is missing instead of showing numbers from nothing', () => {
   )
   expect(screen.getByText(/Needs 10 finished games in which both ratings are known; this selection has 0/)).toBeVisible()
   expect(container.textContent).not.toMatch(/NaN|Infinity|undefined|1970/)
+})
+
+it('keeps undated games out of the rolling mean', () => {
+  const at = (day: number) => new Date(2026, 0, day).getTime()
+  const games = [storedGame({ id: 'u', playedAt: 0 }), storedGame({ id: 'a', playedAt: at(1) }), storedGame({ id: 'b', playedAt: at(2) })]
+  const reviews = [['u', 10], ['a', 80], ['b', 90]].map(([id, accuracy]) => storedReview({ id: `r${id}`, gameId: String(id), whiteAccuracy: Number(accuracy) }))
+  render(<AccuracyCard data={buildReport(games, reviews, [])} onOpen={() => {}} />)
+  expect(screen.getByText('Average of all 2').nextSibling).toHaveTextContent('85.0')
+  expect(screen.getByText('Mean of 3 games').nextSibling).toHaveTextContent('60.0')
+  expect(screen.getByText(/1 game without a date is not drawn/)).toBeVisible()
+})
+
+it('shows no score or accuracy for a split with too few games', () => {
+  render(<SplitsCard data={buildReport([storedGame()], [storedReview()], [])} />)
+  expect(screen.getByRole('row', { name: /^White 1/ })).toHaveTextContent(/––$/)
 })
 
 it('shows no NaN with one reviewed game', () => {

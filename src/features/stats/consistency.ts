@@ -94,6 +94,8 @@ export interface CleanGames {
   runs: Run[]
   /** Length of the run that reaches the newest reviewed game. */
   current: number
+  /** Reviewed games without a date. They count in the share, but have no place in a run. */
+  undated: number
 }
 
 /** Games that were not reviewed neither break nor lengthen a run, because nothing is known about them. */
@@ -102,15 +104,21 @@ export function blunderFree(games: readonly StoredGame[], reviews: Map<string, S
   let open: Run | null = null
   let reviewed = 0
   let clean = 0
+  let undated = 0
   for (const game of [...games].sort((a, b) => a.playedAt - b.playedAt)) {
     const moves = ownMoves(reviews.get(game.id), game.userSide)
     if (!moves.length) continue
+    const blundered = moves.some((move) => move.classification === 'blunder')
     reviewed += 1
-    if (moves.some((move) => move.classification === 'blunder')) {
+    if (!blundered) clean += 1
+    if (game.playedAt === 0 || !Number.isFinite(game.playedAt)) {
+      undated += 1
+      continue
+    }
+    if (blundered) {
       open = null
       continue
     }
-    clean += 1
     if (open) {
       open.games += 1
       open.to = game.playedAt
@@ -119,7 +127,7 @@ export function blunderFree(games: readonly StoredGame[], reviews: Map<string, S
       runs.push(open)
     }
   }
-  return { reviewed, clean, current: open?.games ?? 0, runs: [...runs].sort((a, b) => b.games - a.games || b.to - a.to) }
+  return { reviewed, clean, undated, current: open?.games ?? 0, runs: [...runs].sort((a, b) => b.games - a.games || b.to - a.to) }
 }
 
 export const ERROR_KINDS = ['blunder', 'missed', 'mistake', 'inaccuracy'] as const

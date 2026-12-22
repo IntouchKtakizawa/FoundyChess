@@ -225,7 +225,7 @@ export function BlunderRuns({ data }: { data: Data }) {
           ))}
         </dl>
       )}
-      <p className="mt-3 text-[0.8125rem] text-muted">A run counts reviewed games in order of play. Games that were not reviewed are skipped, so a blunder in one of them goes unseen.</p>
+      <p className="mt-3 text-[0.8125rem] text-muted">A run counts reviewed games in order of play. Games that were not reviewed are skipped, so a blunder in one of them goes unseen.{clean.undated > 0 && ` ${plural(clean.undated, 'reviewed game')} without a date ${clean.undated === 1 ? 'counts' : 'count'} in the share only.`}</p>
     </Card>
   )
 }

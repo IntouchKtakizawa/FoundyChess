@@ -132,9 +132,9 @@ const WINDOWS = [
 /** Accuracy per reviewed game with a rolling mean. */
 export function AccuracyCard({ data, onOpen, height, action, choose }: { data: Data; onOpen: (id: string) => void; height?: number; action?: ReactNode; choose?: boolean }) {
   const [size, setSize] = useState(choose ? 10 : 5)
-  const all = useMemo(() => accuracyTrend(data.own, data.map, size), [data, size])
-  const trend = all.filter((point) => point.at !== 0 && Number.isFinite(point.at))
-  const undated = all.length - trend.length
+  // Undated games have no place in the order, so they must not enter the rolling mean either.
+  const trend = useMemo(() => accuracyTrend(data.own.filter((game) => game.playedAt !== 0 && Number.isFinite(game.playedAt)), data.map, size), [data, size])
+  const undated = data.trend.length - trend.length
   if (trend.length < 2) {
     return (
       <Card title="Accuracy" action={action}>
@@ -168,8 +168,8 @@ export function AccuracyCard({ data, onOpen, height, action, choose }: { data: D
       <Facts
         className="mb-3"
         items={[
-          { label: all.length < size ? `Average of all ${all.length}` : `Last ${size} games`, value: all.at(-1)!.average.toFixed(1) },
-          { label: `Mean of ${plural(all.length, 'game')}`, value: data.accuracy === null ? '–' : data.accuracy.toFixed(1) },
+          { label: trend.length < size ? `Average of all ${trend.length}` : `Last ${size} games`, value: trend.at(-1)!.average.toFixed(1) },
+          { label: `Mean of ${plural(data.trend.length, 'game')}`, value: data.accuracy === null ? '–' : data.accuracy.toFixed(1) },
           { label: 'Best', value: best.accuracy.toFixed(1), note: shortDate(best.at) },
           { label: 'Lowest', value: worst.accuracy.toFixed(1), note: shortDate(worst.at) },
         ]}
