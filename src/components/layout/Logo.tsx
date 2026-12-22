@@ -1,17 +1,17 @@
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden className="shrink-0">
-      <path fill="currentColor" d="M7 4.500h4.600v3.300h2.200V4.500h4.400v3.300h2.200V4.500H25v7.200l-2.800 2.300V21H9.800v-7L7 11.700z" />
-      <path fill="var(--accent)" d="M6 23.200h20v4.300H6z" />
+      <rect width="32" height="32" rx="8" fill="var(--accent)" />
+      <path fill="var(--on-accent)" d="M7 6h4.5v3H14V6h4v3h2.5V6H25v6l-3 2.5.8 6.5H9.2l.8-6.5L7 12Zm1 17h16l1 3H7Z" />
     </svg>
   )
 }
 
-export function Wordmark() {
+export function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="leading-none">
-      <span className="display block text-[1.05rem]">FoundyChess</span>
-      <span className="mt-1 block text-[0.6875rem] text-muted">by DevFoundy</span>
+      <span className="block text-[1.12rem] font-bold tracking-[-0.04em]">FoundyChess</span>
+      {!compact && <span className="mt-1 block text-[0.6875rem] text-muted">by DevFoundy</span>}
     </span>
   )
 }

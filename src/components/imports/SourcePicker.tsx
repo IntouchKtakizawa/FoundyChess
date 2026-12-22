@@ -5,7 +5,6 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { KeyboardEvent } from "react";
 import { cx } from "@/utils";
 
 export type Tab = "lichess" | "chesscom" | "pgn" | "fen";
@@ -42,77 +41,57 @@ export const SOURCES: {
   },
 ];
 
-/** The four sources as tabs: arrow keys move between them, the chosen one opens its form below. */
+/** Use the rendered grid for vertical keyboard travel, including in the drawer. */
 export function SourcePicker({
-  value,
-  onChange,
-  compact,
+  value, onChange, compact, panelId,
 }: {
   value: Tab;
   onChange: (value: Tab) => void;
   compact: boolean;
+  panelId: string;
 }) {
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = SOURCES.findIndex((item) => item.value === value);
-    const next = {
-      ArrowRight: index + 1,
-      ArrowLeft: index - 1,
-      Home: 0,
-      End: SOURCES.length - 1,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const item = SOURCES[(next + SOURCES.length) % SOURCES.length]!;
-    onChange(item.value);
-    event.currentTarget
-      .querySelector<HTMLElement>(`#import-tab-${item.value}`)
-      ?.focus();
-  };
   return (
     <div
       role="tablist"
       aria-label="Where are your games?"
-      onKeyDown={move}
-      className={cx(
-        "mb-5 grid grid-cols-2 gap-2",
-        !compact && "lg:grid-cols-4",
-      )}
+      className={cx("ui-sources mb-6 grid grid-cols-2 gap-1 rounded-xl border bg-well p-1", !compact && "lg:grid-cols-4")}
     >
-      {SOURCES.map((item) => {
+      {SOURCES.map((item, index) => {
         const active = value === item.value;
-        const Icon = item.icon;
         return (
           <button
             key={item.value}
-            id={`import-tab-${item.value}`}
             type="button"
             role="tab"
+            id={panelId + item.value}
+            aria-controls={panelId}
             aria-selected={active}
-            aria-controls="import-tabpanel"
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.value)}
-            className={cx(
-              "flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
-              active
-                ? "ring-accent bg-raised"
-                : "border-line bg-surface hover:border-line-strong",
-            )}
+            onKeyDown={(event) => {
+              const group = event.currentTarget.parentElement!;
+              const columns = getComputedStyle(group).gridTemplateColumns.split(" ").length;
+              const count = SOURCES.length;
+              const moves: Record<string, number> = {
+                ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: count - 1,
+              };
+              if (columns < count) {
+                moves.ArrowUp = index - columns;
+                moves.ArrowDown = index + columns;
+              }
+              const next = moves[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              const selected = SOURCES[(next + count) % count]!.value;
+              onChange(selected);
+              document.getElementById(panelId + selected)?.focus();
+            }}
+            className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-3 text-left sm:gap-3 sm:px-3"
           >
-            <Icon
-              size={18}
-              aria-hidden
-              className={cx(
-                "shrink-0",
-                active ? "text-accent-text" : "text-muted",
-              )}
-            />
-            <span className="min-w-0 leading-tight">
-              <span className="block text-[0.9375rem] font-semibold">
-                {item.label}
-              </span>
-              <span className="mt-0.5 block text-[0.75rem] text-muted">
-                {item.note}
-              </span>
+            <item.icon aria-hidden size={18} className="shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{item.label}</span>
+              <span className="mt-0.5 block text-xs text-muted">{item.note}</span>
             </span>
           </button>
         );

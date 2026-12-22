@@ -72,7 +72,7 @@ export default function OpeningsPage() {
         <OpeningSearch book={book} onPick={open} />
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,29rem)]">
-        <div className="mx-auto w-full min-w-0 lg:sticky lg:top-4 lg:max-w-[calc(100dvh-15rem)]">
+        <div className="mx-auto w-full min-w-0 lg:sticky lg:top-4 max-w-[38rem] lg:max-w-[max(22rem,100dvh-15rem)]">
           <OpeningHeader
             name={name}
             steps={game.path.slice(1).map((node) => ({ id: node.id, san: node.san }))}
@@ -89,7 +89,7 @@ export default function OpeningsPage() {
             label="Opening board"
           />
           <div className={TOUCH}>
-            <BoardControls game={game} onFlip={flip} />
+            <BoardControls shortcuts game={game} onFlip={flip} />
           </div>
           <div className={cx('mt-2 flex flex-wrap items-center justify-between gap-3', TOUCH)}>
             <MoveInput onMove={game.play} className="max-lg:[&_input]:min-h-[44px]" />

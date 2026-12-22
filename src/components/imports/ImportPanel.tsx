@@ -53,7 +53,7 @@ export function ImportPanel({
   return (
     <div data-testid="import-panel">
       <StepHeading step={1}>Where are your games?</StepHeading>
-      <SourcePicker value={tab} onChange={setTab} compact={compact} />
+      <SourcePicker value={tab} onChange={setTab} compact={compact} panelId="import-tabpanel" />
       {signInError && (
         <div className="mb-4">
           <Notice tone="error">{signInError}</Notice>
@@ -65,7 +65,7 @@ export function ImportPanel({
       <div
         role="tabpanel"
         id="import-tabpanel"
-        aria-labelledby={`import-tab-${tab}`}
+        aria-labelledby={`import-tabpanel${tab}`}
       >
         {tab === "lichess" && (
           <LichessImport

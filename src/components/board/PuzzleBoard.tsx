@@ -87,12 +87,12 @@ export function PuzzleBoard({ puzzle, onResult, onNext, nextLabel = 'Next puzzle
             </p>
             {total > 1 && (
               <div className="mt-3 flex items-center gap-2.5 text-[0.8125rem] text-muted">
-                <span aria-hidden className="flex gap-1">
+                <span aria-hidden className="flex min-w-0 flex-1 gap-1">
                   {Array.from({ length: total }, (_, index) => (
-                    <span key={index} className={`h-1.5 w-6 rounded-full transition-colors ${index < found ? 'bg-pos' : 'bg-line-strong'}`} />
+                    <span key={index} className={`h-1.5 flex-1 rounded-full transition-colors ${index < found ? 'bg-pos' : 'bg-line-strong'}`} />
                   ))}
                 </span>
-                <span>
+                <span className="shrink-0 font-mono text-xs">
                   Move {Math.min(total, found + 1)} of {total}
                 </span>
               </div>

@@ -169,10 +169,10 @@ describe('game report', () => {
 })
 
 describe('board controls', () => {
-  it('can wrap on narrow screens', () => {
+  it('sits in the dock that stacks on narrow screens', () => {
     const game = { node: { parent: null, children: [] }, canUndo: false, canRedo: false } as unknown as Parameters<typeof BoardControls>[0]['game']
     const { container } = render(<BoardControls game={game} onFlip={() => {}} />)
-    expect(container.firstElementChild!.className).toContain('flex-wrap')
+    expect(container.firstElementChild!.className).toContain('board-dock')
   })
 })
 

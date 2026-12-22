@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAccount } from '@/contexts/AccountContext'
 import { cx } from '@/utils'
@@ -80,6 +80,7 @@ const GROUPS: NavGroup[] = [
     ],
   },
 ]
+const ALL = GROUPS.flatMap((group) => group.items)
 const COLLAPSED_KEY = 'foundychess:sidebar'
 const GROUPS_KEY = 'foundychess:nav-groups'
 
@@ -111,7 +112,10 @@ function isCurrent(item: NavItem, pathname: string, search: string): boolean {
   const [path, query] = item.to.split('?')
   if (pathname !== path) return false
   const section = new URLSearchParams(search).get('section')
-  if (path === '/training') return query ? section === new URLSearchParams(query).get('section') : !section
+  if (path === '/training') {
+    if (query) return section === new URLSearchParams(query).get('section')
+    return !ALL.some(({ to }) => to === `/training?section=${section}`)
+  }
   return true
 }
 
@@ -119,22 +123,17 @@ function SideLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: b
   const { pathname, search } = useLocation()
   const current = isCurrent(item, pathname, search)
   return (
-    <NavLink
+    <Link
       to={item.to}
-      end
       onClick={onNavigate}
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
-      aria-current={current ? 'page' : 'false'}
-      className={cx(
-        'flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[0.8667rem] leading-tight transition-colors max-lg:min-h-[44px] pointer-coarse:min-h-[44px]',
-        collapsed && 'justify-center px-0',
-        current ? 'bg-raised font-semibold text-text' : 'text-muted hover:bg-raised/60 hover:text-text',
-      )}
+      aria-current={current ? 'page' : undefined}
+      className={cx('rail-link', collapsed && 'rail-icon')}
     >
-      <item.icon size={17} strokeWidth={2} aria-hidden className={cx('shrink-0', current && 'text-accent-text')} />
-      {!collapsed && item.label}
-    </NavLink>
+      <item.icon size={18} strokeWidth={1.8} aria-hidden />
+      {!collapsed && <span>{item.label}</span>}
+    </Link>
   )
 }
 
@@ -147,26 +146,24 @@ function Groups({ collapsed, onNavigate, columns }: { collapsed: boolean; onNavi
       return next
     })
   return (
-    <nav aria-label="Main" className="flex flex-1 flex-col gap-4">
+    <nav aria-label="Main" className="rail-groups scroll-thin">
       {GROUPS.map((group) => {
         const open = collapsed || !closed.includes(group.id)
         return (
           <div key={group.id}>
-            {collapsed ? (
-              <hr className="mx-2 mb-2 first:hidden" />
-            ) : (
+            {!collapsed && (
               <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(group.id)}
-                className="eyebrow mb-0.5 flex min-h-7 w-full items-center justify-between rounded-md px-2.5 hover:text-text max-lg:min-h-[44px] pointer-coarse:min-h-[44px]"
+                className="rail-heading eyebrow flex w-full items-center justify-between rounded-md hover:text-text"
               >
                 {group.label}
                 <ChevronDown size={14} aria-hidden className={cx('transition-transform duration-150', !open && '-rotate-90')} />
               </button>
             )}
             {open && (
-              <div className={columns ? 'grid grid-cols-2 gap-0.5' : 'flex flex-col gap-0.5'}>
+              <div className={cx('rail-links', columns && 'grid grid-cols-2 gap-0.5')}>
                 {group.items.map((item) => (
                   <SideLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
                 ))}
@@ -184,51 +181,56 @@ function AccountFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
   const status = user ? { off: 'Not synced', syncing: 'Syncing…', synced: 'Synced', error: 'Sync paused' }[sync.status] : 'Saved on this device'
   const name = user?.name ?? user?.email ?? 'Guest'
   return (
-    <NavLink
+    <Link
       to="/profile"
       onClick={onNavigate}
       title={collapsed ? `${name}, ${status}` : undefined}
-      aria-label={collapsed ? `Account: ${name}` : undefined}
-      className={cx('mt-3 flex min-h-[44px] items-center gap-2.5 border-t border-line pt-3 pb-1', collapsed && 'justify-center')}
+      aria-label={collapsed ? `Account: ${name}, ${status}` : undefined}
+      className={cx('rail-account flex items-center gap-2.5 rounded-lg transition-colors hover:bg-raised', collapsed && 'justify-center')}
     >
       {user?.photo ? (
-        <img src={user.photo} alt="" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-full" />
+        <img src={user.photo} alt="" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-full" />
       ) : (
-        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-[0.8125rem] font-semibold">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-[0.875rem] font-semibold text-text">
           {name.slice(0, 1).toUpperCase()}
         </span>
       )}
       {!collapsed && (
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[0.8125rem] font-semibold">{name}</span>
-          <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-muted">
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
             <span aria-hidden className={cx('size-1.5 rounded-full', user ? 'bg-pos' : 'bg-faint')} />
             {status}
           </span>
         </span>
       )}
-    </NavLink>
+    </Link>
   )
 }
 
 /** Phone navigation: the places people go most, and the full menu. */
 const TABS: NavItem[] = [GROUPS[0]!.items[0]!, GROUPS[0]!.items[1]!, GROUPS[0]!.items[3]!, GROUPS[1]!.items[0]!]
-const TAB = 'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors'
 function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { pathname, search } = useLocation()
+  // Keep the training tab selected for its nested drills.
+  const index = TABS.findIndex((item) => item.to === '/training' ? pathname === item.to : isCurrent(item, pathname, search))
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-sidebar pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden">
-      {TABS.map((item) => {
-        const current = isCurrent(item, pathname, search)
-        return (
-          <NavLink key={item.to} to={item.to} end aria-current={current ? 'page' : 'false'} className={cx(TAB, current ? 'text-text' : 'text-muted')}>
-            <item.icon size={20} aria-hidden strokeWidth={current ? 2.3 : 1.9} className={current ? 'text-accent-text' : undefined} />
-            {item.label === 'Training' ? 'Train' : item.label}
-          </NavLink>
-        )
-      })}
-      <button type="button" onClick={onMenu} aria-haspopup="dialog" aria-expanded={menuOpen} className={cx(TAB, 'text-muted')}>
-        <Menu size={20} aria-hidden strokeWidth={1.9} />
+    <nav aria-label="Primary" className="rail-tabs fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-sidebar pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden">
+      <span
+        aria-hidden
+        className="absolute top-0 left-0 flex w-1/5 justify-center transition-transform duration-200"
+        style={{ transform: `translateX(${(index < 0 ? TABS.length : index) * 100}%)` }}
+      >
+        <span className="h-0.5 w-8 rounded-full bg-accent" />
+      </span>
+      {TABS.map((item, position) => (
+        <Link key={item.to} to={item.to} aria-current={position === index ? 'page' : undefined}>
+          <item.icon size={20} aria-hidden strokeWidth={position === index ? 2.1 : 1.8} />
+          {item.label === 'Training' ? 'Train' : item.label}
+        </Link>
+      ))}
+      <button type="button" onClick={onMenu} aria-haspopup="dialog" aria-expanded={menuOpen} data-active={index < 0}>
+        <Menu size={20} aria-hidden />
         More
       </button>
     </nav>
@@ -287,11 +289,11 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [drawer, setDrawer] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
   const closeDrawer = useCallback(() => setDrawer(false), [])
-  const { hash } = useLocation()
+  const here = ALL.find((item) => isCurrent(item, pathname, search))?.to
 
   const anchor = useRef(hash)
   anchor.current = hash
@@ -304,7 +306,7 @@ export function AppShell() {
       // A link to a part of the page scrolls itself, once the page is there.
       if (!anchor.current) window.scrollTo(0, 0)
     }
-  }, [pathname])
+  }, [pathname, here])
 
   const toggle = () =>
     setCollapsed((value) => {
@@ -320,47 +322,48 @@ export function AppShell() {
 
       <aside
         className={cx(
-          'scroll-thin sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar px-2.5 py-3 transition-[width] duration-200 lg:flex',
-          collapsed ? 'w-16' : 'w-56',
+          'rail sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar lg:flex',
+          collapsed ? 'w-16' : 'w-60',
         )}
       >
-        <NavLink to="/" className={cx('mb-3 flex min-h-10 items-center gap-2.5 px-1.5', collapsed && 'justify-center px-0')} aria-label={collapsed ? 'FoundyChess' : undefined}>
-          <LogoMark />
-          {!collapsed && <Wordmark />}
-        </NavLink>
+        <div className={cx('rail-brand flex items-center justify-between', collapsed && 'flex-col')}>
+          <Link to="/" className="flex items-center gap-2" aria-label={collapsed ? 'FoundyChess' : undefined}>
+            <LogoMark />
+            {!collapsed && <Wordmark />}
+          </Link>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-text"
+          >
+            {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />}
+          </button>
+        </div>
         <Groups collapsed={collapsed} />
         <AccountFooter collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={cx('mt-1 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[0.8125rem] text-muted transition-colors hover:bg-raised hover:text-text pointer-coarse:min-h-[44px]', collapsed && 'justify-center px-0')}
-        >
-          {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />}
-          {!collapsed && 'Collapse'}
-        </button>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-line bg-sidebar pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] lg:hidden">
+        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b bg-sidebar pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] lg:hidden">
           <button
             type="button"
             aria-label="Open menu"
             aria-haspopup="dialog"
             aria-expanded={drawer}
             onClick={() => setDrawer(true)}
-            className="flex size-[44px] shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-text"
+            className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text"
           >
             <Menu size={20} aria-hidden />
           </button>
-          <NavLink to="/" className="flex min-h-[44px] min-w-0 items-center gap-2">
-            <LogoMark size={24} />
-            <span className="display truncate text-base">FoundyChess</span>
-          </NavLink>
-          <NavLink to="/settings" aria-label="Settings" className="flex size-[44px] shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-text">
-            <Settings size={20} aria-hidden />
-          </NavLink>
+          <Link to="/" className="flex items-center gap-2.5">
+            <LogoMark size={26} />
+            <Wordmark compact />
+          </Link>
+          <Link to="/settings" aria-label="Settings" className="flex size-[44px] items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text">
+            <Settings size={19} aria-hidden />
+          </Link>
         </header>
         <main id="main" ref={main} tabIndex={-1} className="page-in mx-auto max-w-[90rem] pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:px-8 lg:pt-8 lg:pb-12" key={pathname}>
           <ErrorBoundary key={pathname}>

@@ -26,7 +26,7 @@ export function FilterBar({
 }) {
   const filtered = days !== 0 || speed !== 'all' || source !== 'all'
   return (
-    <div role="group" aria-label="Filters" className="panel flex flex-wrap items-center gap-2 p-2">
+    <div role="group" aria-label="Filters" className="data-tools">
       <span className="flex items-center gap-1.5 px-2 text-[0.75rem] font-semibold tracking-wide text-muted uppercase">
         <SlidersHorizontal size={14} aria-hidden />
         Filter

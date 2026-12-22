@@ -24,7 +24,7 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
     if (!active || !box.current) return
     // scrollIntoView would also scroll the page, which moves the board away on phones.
     const top = active.offsetTop - box.current.offsetTop
-    if (top < box.current.scrollTop + 30 || top > box.current.scrollTop + box.current.clientHeight - 60) {
+    if (top < box.current.scrollTop + 36 || top > box.current.scrollTop + box.current.clientHeight - 60) {
       box.current.scrollTop = top - box.current.clientHeight / 2
     }
   }, [current, tree])
@@ -99,7 +99,12 @@ export const MoveSheet = memo(function MoveSheet({ tree, current, onSelect, clas
   }
   flush()
   return (
-    <div ref={box} data-testid="move-sheet" className="scroll-thin min-h-0 flex-1 overflow-y-auto p-2">
+    <div ref={box} data-testid="move-sheet" className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-2 [overflow-wrap:anywhere]">
+      <div className="sticky top-0 z-10 grid grid-cols-[2.4rem_1fr_1fr] gap-1 border-b border-line bg-surface py-2 text-xs font-medium text-muted">
+        <span className="pr-1.5 text-right">#</span>
+        <span className="px-2.5">White</span>
+        <span className="px-2.5">Black</span>
+      </div>
       {rows}
     </div>
   )

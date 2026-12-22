@@ -1,4 +1,4 @@
-import { BookOpen, ChartNoAxesCombined, Clock, Crown, Flame, Puzzle } from 'lucide-react'
+import { BookOpen, ChartNoAxesCombined, Clock, Crown, Flame, Puzzle, Scale } from 'lucide-react'
 import { SPEED_LABELS } from '@/features/chess/library'
 import { recentResults } from '@/features/games/view'
 import { puzzleProgress } from '@/features/puzzles/level'
@@ -32,6 +32,7 @@ export const TABS = [
   { value: 'conversion', label: 'Conversion', icon: Crown },
   { value: 'time', label: 'Time management', icon: Clock },
   { value: 'openings', label: 'Openings', icon: BookOpen },
+  { value: 'compare', label: 'Compare games', icon: Scale },
 ] as const
 export type TabId = (typeof TABS)[number]['value']
 

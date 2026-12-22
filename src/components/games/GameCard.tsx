@@ -19,7 +19,7 @@ const RESULT = {
     word: "Won",
     bar: "bg-pos",
     text: "text-pos",
-    chip: "bg-pos text-black",
+    chip: "bg-pos text-black light:text-white",
   },
   draw: {
     word: "Drawn",
@@ -31,7 +31,7 @@ const RESULT = {
     word: "Lost",
     bar: "bg-neg",
     text: "text-neg",
-    chip: "bg-neg text-black",
+    chip: "bg-neg text-black light:text-white",
   },
 } as const;
 
@@ -99,7 +99,7 @@ export function GameCard({
 
   if (!detailed) {
     return (
-      <li className="group relative flex items-stretch overflow-hidden rounded-xl border bg-surface transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-raised">
+      <li className="group relative flex items-stretch focus-within:border-accent overflow-hidden rounded-xl border bg-surface transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-raised">
         <span
           aria-hidden
           className={cx("w-1.5 shrink-0", style?.bar ?? "bg-line")}
@@ -171,7 +171,7 @@ export function GameCard({
   }
 
   return (
-    <li className="group card-link relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_0_rgb(255_255_255/0.04)_inset] transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-line-strong">
+    <li className="group card-link focus-within:border-accent relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_0_rgb(255_255_255/0.04)_inset] transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-line-strong">
       <div className="relative">
         <FinalBoard
           fen={fen}

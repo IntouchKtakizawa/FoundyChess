@@ -4,7 +4,11 @@ Analyze your games, see where they were decided, and practice exactly that. Foun
 
 By **DevFoundy**. Developed by Intouch Kenta Takizawa.
 
-![A reviewed game in FoundyChess](docs/review.png)
+## Interface
+
+Start with the practice board or import a game. With saved activity, Home shows your next exercise, recent games and weekly progress. On phones, use More for the full menu. In Openings, search by name or ECO code, use the arrow keys to browse matches and press Enter to choose one or Escape to dismiss.
+
+See the [design system](docs/DESIGN.md) and [implementation and verification report](UI_OVERHAUL_REPORT.md). The [older review screenshot](docs/review.png) predates this revision.
 
 ## What it does
 

@@ -1,0 +1,113 @@
+/* Keep the brand, collapse control and identity available on shorter screens. */
+.rail {
+  --rail-pad: 0.75rem;
+  --rail-row: clamp(2.1rem, calc(6dvh - 1rem), 2.75rem);
+  --rail-gap: clamp(0.5rem, calc(4dvh - 1.3rem), 1.5rem);
+}
+
+.rail-brand {
+  padding: 1.15rem var(--rail-pad);
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.rail-groups {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--rail-gap) var(--rail-pad);
+  border-bottom: 1px solid var(--line);
+  scroll-padding-block: var(--rail-gap);
+}
+
+.rail-groups > div + div {
+  margin-top: var(--rail-gap);
+}
+
+.rail-heading {
+  min-height: 1.75rem;
+  padding-inline: 0.75rem;
+  margin-bottom: 0.15rem;
+}
+
+.rail-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--rail-row);
+  gap: 0.8rem;
+  padding-inline: 0.75rem;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.9rem;
+  border-radius: var(--radius-control, 8px);
+  transition: color 140ms, background-color 140ms;
+}
+
+.rail-icon {
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.rail-link:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.rail-link[aria-current] {
+  color: var(--accent-text);
+  font-weight: 620;
+  background: color-mix(in srgb, var(--accent) 9%, var(--sidebar));
+}
+
+.rail-link[aria-current]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 52%;
+  border-radius: 1rem;
+  background: var(--accent);
+}
+
+.rail-account {
+  margin: 0.65rem;
+  padding: 0.5rem;
+}
+
+.rail-tabs > :is(a, button) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 3.95rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+  transition: color 140ms;
+  outline-offset: -3px;
+}
+
+.rail-tabs > :is([aria-current], [data-active='true']) {
+  color: var(--accent-text);
+}
+
+@media (max-width: 63.99rem), (pointer: coarse) {
+  .rail-link, .rail-heading { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-link[aria-current]::before {
+    animation: mark-in 180ms ease-out;
+  }
+  .rail-links {
+    animation: group-in 150ms ease-out;
+  }
+}
+
+@keyframes mark-in {
+  from { transform: scaleY(0); }
+}
+@keyframes group-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}

@@ -4,21 +4,31 @@
 
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
+:root {
+  --radius-control: 0.55rem;
+  --radius-panel: 0.875rem;
+  --space-section: clamp(1.25rem, 2.5vw, 2rem);
+  --space-row: 0.75rem;
+  --duration-fast: 140ms;
+  --duration-enter: 190ms;
+  --ease-out: cubic-bezier(.2,.75,.25,1);
+}
+
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #141414;
-  --sidebar: #101010;
-  --surface: #1e1e1e;
-  --raised: #292929;
-  --line: #2f2f2f;
-  --line-strong: #474747;
-  --well: #101010;
+  --bg: #111215;
+  --sidebar: #0d0e10;
+  --surface: #191b1f;
+  --raised: #24272c;
+  --line: #303339;
+  --line-strong: #50545c;
+  --well: #0d0e10;
   --hl: #ffad59;
   --text: #f5f5f5;
-  --muted: #a3a3a3;
-  --faint: #8e8e8e;
-  --accent: #ff8c32;
+  --muted: #b1b6c0;
+  --faint: #969da9;
+  --accent: #ff913d;
   --accent-hover: #ffad59;
   --accent-deep: #c85b12;
   --accent-text: #ffa94d;
@@ -65,8 +75,8 @@
   --line-strong: #aab2be;
   --text: #14171c;
   --muted: #4d5664;
-  --faint: #626b79;
-  --accent: #ff8c32;
+  --faint: #5b6472;
+  --accent: #ff913d;
   --accent-hover: #f07a1c;
   --accent-deep: #c85b12;
   --accent-text: #a84300;
@@ -85,20 +95,20 @@
   --hue-play: #c85b12;
   --hue-analysis: #245fb3;
   --hue-train: #0f7745;
-  --hue-puzzle: #8a6100;
+  --hue-puzzle: #805700;
   --hue-open: #7c5630;
   --hue-report: #6d3fc4;
   --hue-neutral: #4d5664;
   --cta: var(--accent);
   --eval-white: #ffffff;
   --eval-black: #3a404b;
-  --c-brilliant: #8a6100;
+  --c-brilliant: #805700;
   --c-great: #245fb3;
   --c-best: #0f7745;
-  --c-excellent: #4c7a35;
+  --c-excellent: #416b2f;
   --c-good: #55684f;
-  --c-inaccuracy: #6f6500;
-  --c-mistake: #b04f09;
+  --c-inaccuracy: #665c00;
+  --c-mistake: #a54408;
   --c-blunder: #c22b30;
   --c-book: #7c5630;
   --c-missed: #6d3fc4;
@@ -174,7 +184,7 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
   ::selection {
@@ -194,7 +204,7 @@
 @utility panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--card-shadow);
 }
 
@@ -205,7 +215,7 @@
   overflow: hidden;
   background: var(--hero-bg);
   border: 1px solid var(--hero-line);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--card-shadow);
 }
 
@@ -258,16 +268,16 @@
 /* Children rise in one after the other. */
 @utility stagger {
   & > * {
-    animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation: rise var(--duration-enter) var(--ease-out) backwards;
   }
-  & > *:nth-child(2) { animation-delay: 50ms; }
-  & > *:nth-child(3) { animation-delay: 100ms; }
-  & > *:nth-child(4) { animation-delay: 150ms; }
-  & > *:nth-child(5) { animation-delay: 200ms; }
-  & > *:nth-child(n + 6) { animation-delay: 250ms; }
+  & > *:nth-child(2) { animation-delay: 20ms; }
+  & > *:nth-child(3) { animation-delay: 40ms; }
+  & > *:nth-child(4) { animation-delay: 60ms; }
+  & > *:nth-child(5) { animation-delay: 80ms; }
+  & > *:nth-child(n + 6) { animation-delay: 40ms; }
 }
 
-/* The primary call to action: a gradient face over a deep-orange edge. */
+/* The primary call to action: a solid orange surface. */
 @utility cta {
   background: var(--cta);
   color: var(--on-accent);
@@ -303,17 +313,18 @@
   }
 }
 
-/* Tactile press: a hard bottom shadow that the button sinks into. */
+/* Tactile press: one pixel of travel. */
 @utility tactile {
   box-shadow: var(--lift);
   transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
   &:active:not(:disabled) {
     transform: translateY(1px);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
   }
 }
 
 @utility page-in {
-  animation: rise 0.18s ease-out;
+  animation: rise var(--duration-enter) var(--ease-out);
 }
 
 @utility field {
@@ -417,6 +428,8 @@ dialog::backdrop {
   *,
   ::before,
   ::after {
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -548,7 +561,7 @@ dialog::backdrop {
   inset: auto;
   translate: -50% -50%;
   white-space: nowrap;
-  font-stretch: 118%;
+  font-stretch: 104%;
   font-weight: 800;
   font-size: clamp(16px, 6cqw, 36px);
   color: #ffd451;

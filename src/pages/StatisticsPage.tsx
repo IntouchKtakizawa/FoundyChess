@@ -6,7 +6,9 @@ import { BlundersTab, TacticsTab } from '@/components/reports/MistakesTabs'
 import { buildReport, TABS, type TabId } from '@/components/reports/model'
 import { OpeningsTab } from '@/components/reports/OpeningsTab'
 import { OverviewTab } from '@/components/reports/OverviewTab'
-import { ConversionTab, TimeTab } from '@/components/reports/PlayTabs'
+import { CompareTab } from '@/components/reports/CompareTab'
+import { ConversionTab } from '@/components/reports/PlayTabs'
+import { TimeTab } from '@/components/reports/TimeTab'
 import { buttonClass, EmptyState, PageHeader, Tabs } from '@/components/ui'
 import { EmptyArt } from '@/components/ui/ChessArt'
 import { useCollection } from '@/contexts/AccountContext'
@@ -74,6 +76,7 @@ export default function StatisticsPage() {
         {tab === 'tactics' && <TacticsTab data={data} />}
         {tab === 'conversion' && <ConversionTab data={data} />}
         {tab === 'time' && clocks && <TimeTab use={clocks} />}
+        {tab === 'compare' && <CompareTab data={data} />}
         {tab === 'openings' && <OpeningsTab data={data} book={book} />}
       </div>
     </>

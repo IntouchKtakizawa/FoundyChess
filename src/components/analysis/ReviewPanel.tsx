@@ -33,7 +33,7 @@ export function ReviewPanel(props: Props) {
 
   if (progress !== null) {
     return (
-      <div className="flex flex-col items-center gap-4 p-5 text-center" role="status">
+      <div className="scroll-thin min-h-0 overflow-y-auto p-5 text-center flex flex-col items-center gap-4 [&>*]:shrink-0" role="status">
         <Ring value={progress} size={104} stroke={10} label="Review progress">
           <span className="text-xl">{Math.round(progress * 100)}%</span>
         </Ring>
@@ -84,7 +84,7 @@ export function ReviewPanel(props: Props) {
         <Button variant="primary" size="lg" icon={ScanSearch} disabled={!plies} onClick={onStart} className="w-full">
           Start review
         </Button>
-        <p className="text-[0.8125rem] text-faint">The review runs on this device and is saved with the game. Analyze, on the right of the engine name, only reads the position you are looking at.</p>
+        <p className="text-[0.8125rem] text-faint">Reviews run on this device and save with the game. Use Analyze to evaluate just the current position.</p>
       </div>
     )
   }

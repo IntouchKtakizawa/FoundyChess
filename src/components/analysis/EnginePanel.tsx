@@ -1,6 +1,6 @@
 import { Cpu, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
-import { Button, IconButton, IconTile, Notice, Segmented, Skeleton } from '@/components/ui'
+import { Button, IconButton, Notice, Segmented, Skeleton } from '@/components/ui'
 import { useSettings } from '@/contexts/SettingsContext'
 import { lineToSan, numberedLine, playMove } from '@/features/chess/position'
 import { formatScore } from '@/features/engine/score'
@@ -27,10 +27,10 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
   const { error } = analysis
   const running = analysis.status === 'searching' || analysis.status === 'refining'
   return (
-    <section aria-label="Engine" className="border-b border-line">
+    <section aria-label="Engine" className="engine-tools shrink-0 border-b border-line">
       <div className="flex min-h-14 items-center gap-3 pr-2 pl-3">
         <span className="relative">
-          <IconTile icon={Cpu} hue="analysis" solid />
+          <Cpu aria-hidden size={22} className="text-muted" />
           {enabled && running && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-pos [animation:pulse-soft_1.1s_ease-in-out_infinite]" />}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
@@ -48,7 +48,7 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
           </p>
         </div>
         <IconButton label="Engine settings" icon={SlidersHorizontal} active={open} onClick={() => setOpen((value) => !value)} aria-expanded={open} />
-        <Button size="sm" variant={enabled ? 'secondary' : 'primary'} aria-pressed={enabled} onClick={() => onToggle(!enabled)}>
+        <Button size="sm" aria-keyshortcuts="e" variant={enabled ? 'secondary' : 'primary'} aria-pressed={enabled} onClick={() => onToggle(!enabled)}>
           {enabled ? 'Stop' : 'Analyze'}
         </Button>
       </div>
@@ -60,10 +60,10 @@ export function EnginePanel({ fen, enabled, onToggle, analysis, onRetry, onPlay,
       )}
 
       {open && (
-        <div className="grid gap-3 border-t border-line bg-raised/50 p-3 text-sm">
+        <div className="engine-preferences grid gap-3 border-t border-line bg-raised/50 p-3 text-sm">
           <label className="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-3">
             <span className="text-muted">Depth</span>
-            <input type="range" min={6} max={30} value={settings.engineDepth} onChange={(event) => update({ engineDepth: Number(event.target.value) })} className="accent-accent" />
+            <input type="range" aria-label="Depth" min={6} max={30} value={settings.engineDepth} onChange={(event) => update({ engineDepth: Number(event.target.value) })} className="accent-accent" />
             <span className="text-right font-mono">{settings.engineDepth}</span>
           </label>
           <div className="grid grid-cols-[6rem_1fr] items-center gap-3">

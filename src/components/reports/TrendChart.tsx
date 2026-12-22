@@ -27,7 +27,7 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return out
 }
 
-function useWidth() {
+function useWidth(asTable: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(560)
   useEffect(() => {
@@ -38,7 +38,7 @@ function useWidth() {
     const observer = new ResizeObserver(([entry]) => entry && setWidth(Math.round(entry.contentRect.width) || 560))
     observer.observe(node)
     return () => observer.disconnect()
-  }, [])
+  }, [asTable])
   return [ref, width] as const
 }
 
@@ -68,10 +68,12 @@ export function TrendChart({
   onSelect?: (index: number) => void
   height?: number
 }) {
-  const [ref, width] = useWidth()
-  const [active, setActive] = useState<number | null>(null)
+  const [cursor, setActive] = useState<number | null>(null)
   const [asTable, setAsTable] = useState(false)
+  const [ref, width] = useWidth(asTable)
   const n = points.length
+  if (!n) return <p className="text-muted">No data for this selection.</p>
+  const active = cursor === null ? null : Math.min(cursor, n - 1)
   const values = points.flatMap((p) => (p.average === undefined ? [p.value] : [p.value, p.average]))
   const lo = domain?.[0] ?? Math.min(...values)
   const hi = domain?.[1] ?? Math.max(...values)
@@ -84,7 +86,7 @@ export function TrendChart({
   const lineOf = (pick: (p: TrendPoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(pick(p)).toFixed(1)}`).join(' ')
   const main = dots ? lineOf((p) => p.average ?? p.value) : lineOf((p) => p.value)
   const ticks = niceTicks(min, max)
-  const xTicks = n < 3 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]
+  const xTicks = n === 1 ? [0] : n < 3 || width < 300 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]
 
   const at = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -118,7 +120,7 @@ export function TrendChart({
           onKeyDown={onKey}
           onFocus={() => setActive((current) => current ?? n - 1)}
           onBlur={() => setActive(null)}
-          className="relative rounded-lg outline-offset-4 select-none focus-visible:outline-2 focus-visible:outline-accent"
+          className="relative overflow-hidden rounded-lg outline-offset-4 select-none focus-visible:outline-2 focus-visible:outline-accent"
           style={{ height }}
         >
           <svg
@@ -146,19 +148,19 @@ export function TrendChart({
             {n > 1 && <path d={`${main} L${x(n - 1)} ${M.t + plotH} L${x(0)} ${M.t + plotH} Z`} fill="var(--accent)" fillOpacity="0.08" />}
             {dots &&
               points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={i === active ? 5 : 3.5} fill="var(--faint)" opacity={i === active ? 1 : 0.75} />)}
-            <path d={main} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={main} fill="none" stroke="var(--accent-text)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
             {!dots && n > 0 && <circle cx={x(n - 1)} cy={y(points[n - 1]!.value)} r="4" fill="var(--accent)" />}
             {active !== null && (
               <g>
-                <line x1={x(active)} x2={x(active)} y1={M.t} y2={M.t + plotH} stroke="var(--line-strong)" />
-                <circle cx={x(active)} cy={y(shown!.value)} r="6" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
+                <line x1={x(active)} x2={x(active)} y1={M.t} y2={M.t + plotH} stroke="var(--muted)" strokeDasharray="3 3" />
+                <circle cx={x(active)} cy={y(shown!.value)} r="6" fill="var(--surface)" stroke="var(--accent-text)" strokeWidth="3" />
               </g>
             )}
           </svg>
           {shown && (
             <div
               aria-hidden
-              className="pointer-events-none absolute top-0 z-10 w-40 -translate-x-1/2 rounded-lg border border-line-strong bg-raised px-3 py-2 shadow-(--shadow)"
+              className="pointer-events-none absolute top-1 z-10 w-40 -translate-x-1/2 rounded-lg border border-line-strong bg-raised px-3 py-2 shadow-(--shadow)"
               style={{ left: tipLeft }}
             >
               <p className="truncate text-[0.75rem] text-muted">{shown.title}</p>

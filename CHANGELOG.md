@@ -11,6 +11,11 @@
 - Lichess search works without sign-in, with ratings, filters, paging and rate-limit handling.
 - Settings preview a board and piece set before applying; bottom-sheet navigation on phones.
 - Removed the unused `recharts` dependency and the home page's replay board and opening shelf.
+### Workspace redesign
+- Put the practice board beside the guest actions and combined returning-player metrics into one summary. Updated the sidebar, mobile menu, settings, import, game search and report filters.
+- Unified board frames, made control rows adapt to available width and added visible turn and keyboard cues. Added keyboard browsing to opening search.
+- Refined light and dark palettes, motion preferences, feedback and chart labels. Fixed a chart selection that could fall outside filtered results.
+- Added route, PGN workflow, keyboard and contrast regression tests. See [verification status](UI_OVERHAUL_REPORT.md).
 
 ### Identity redesign ("Forge")
 - New design system documented in `docs/DESIGN.md`: ember-lit hero panels, recessed wells, section-coloured icon tiles, tactile buttons, shimmer skeletons, CSS tooltips. New primitives: `Hero`, `IconTile`, `Badge`, `Tip`, `Ring`, `Sparkline`; `EmptyState` takes artwork.
