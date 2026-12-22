@@ -1,5 +1,5 @@
 import { parsePgn } from '@/features/chess/pgn'
-import { ImportError, request } from './http'
+import { ImportError, readBody, request } from './http'
 import { sideOf } from './lichess'
 import type { RemoteGame } from './types'
 
@@ -11,6 +11,7 @@ interface ChessComGame {
   rules: string
   end_time: number
   uuid?: string
+  rated?: boolean
 }
 
 export interface ArchiveMonth {
@@ -35,7 +36,7 @@ export async function fetchArchives(username: string, signal?: AbortSignal, fetc
   const response = await get(`${HOST}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, signal, fetcher)
   if (response.status === 404 || response.status === 410) throw new ImportError('not-found', `Chess.com has no player called "${username}".`)
   if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
-  const body = (await response.json()) as { archives?: string[] }
+  const body = await readBody('Chess.com', signal, () => response.json() as Promise<{ archives?: string[] }>)
   return (body.archives ?? [])
     .flatMap((url) => {
       const match = /\/(\d{4})\/(\d{2})$/.exec(url)
@@ -49,7 +50,7 @@ export async function fetchArchives(username: string, signal?: AbortSignal, fetc
 export async function fetchArchive(month: ArchiveMonth, username: string, signal?: AbortSignal, fetcher?: typeof fetch): Promise<{ games: RemoteGame[]; skipped: number }> {
   const response = await get(month.url, signal, fetcher)
   if (!response.ok) throw new ImportError('network', `Chess.com answered with an error (${response.status}).`)
-  const body = (await response.json()) as { games?: ChessComGame[] }
+  const body = await readBody('Chess.com', signal, () => response.json() as Promise<{ games?: ChessComGame[] }>)
   const games: RemoteGame[] = []
   let skipped = 0
   for (const game of [...(body.games ?? [])].sort((a, b) => b.end_time - a.end_time)) {
@@ -64,6 +65,7 @@ export async function fetchArchive(month: ArchiveMonth, username: string, signal
         source: 'chesscom',
         externalId: game.uuid ?? game.url.split('/').pop()!,
         url: game.url,
+        ...(game.rated === undefined ? {} : { rated: game.rated }),
         tree,
         userSide: sideOf(username, White, Black),
       })

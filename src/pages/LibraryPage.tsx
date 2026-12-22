@@ -10,7 +10,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   Button,
@@ -33,6 +33,7 @@ import {
   userResult,
 } from "@/features/chess/library";
 import {
+  dayRange,
   groupByDay,
   recentResults,
   SORT_LABELS,
@@ -42,7 +43,8 @@ import {
 import { fetchArchive, fetchArchives } from "@/features/imports/chesscom";
 import { fetchLichessGames } from "@/features/imports/lichess";
 import { lichessToken } from "@/features/imports/lichessAuth";
-import { savedAccounts } from "@/features/imports/accounts";
+import { savedAccounts, type Platform } from "@/features/imports/accounts";
+import { cooldownLeft, noteRateLimit } from "@/features/imports/cooldown";
 import { importGames } from "@/features/imports/save";
 import type { RemoteGame } from "@/features/imports/types";
 import {
@@ -103,12 +105,16 @@ export default function LibraryPage() {
   const [reviewed, setReviewed] = useState<"" | "yes" | "no">("");
   const [side, setSide] = useState<Side | "">("");
   const [outcome, setOutcome] = useState<"" | "win" | "draw" | "loss">("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [sort, setSort] = useState<GameSort>("newest");
   const [view, setView] = useState<View>(readView);
   const [filters, setFilters] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  const refreshRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => refreshRequest.current?.abort(), []);
   const reviewOf = useMemo(() => reviewByGame(reviews ?? []), [reviews]);
   const summary = useMemo(() => summarisePlayer(games ?? []), [games]);
   const own = useMemo(
@@ -121,12 +127,11 @@ export default function LibraryPage() {
   const record = useMemo(() => results(own), [own]);
   const strip = useMemo(() => recentResults(own), [own]);
   const accounts = savedAccounts();
-  const canRefresh = Boolean(
-    accounts.chesscom || (accounts.lichess && lichessToken()),
-  );
+  const canRefresh = Boolean(accounts.chesscom || accounts.lichess);
 
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase();
+    const { since = -Infinity, until = Infinity } = dayRange(from, to);
     const list = (games ?? []).filter(
       (game) =>
         (!source || game.source === source) &&
@@ -134,6 +139,8 @@ export default function LibraryPage() {
         (!side || game.userSide === side) &&
         (!outcome || userResult(game) === outcome) &&
         (!reviewed || reviewOf.has(game.id) === (reviewed === "yes")) &&
+        game.playedAt >= since &&
+        game.playedAt <= until &&
         (!text ||
           `${game.white} ${game.black} ${game.opening?.name ?? ""} ${game.opening?.eco ?? ""}`
             .toLowerCase()
@@ -150,10 +157,28 @@ export default function LibraryPage() {
             ? b.plies - a.plies
             : b.playedAt - a.playedAt,
     );
-  }, [games, outcome, query, reviewOf, reviewed, side, sort, source, speed]);
-  const activeFilters = [source, speed, reviewed, side, outcome].filter(
-    Boolean,
-  ).length;
+  }, [
+    from,
+    games,
+    outcome,
+    query,
+    reviewOf,
+    reviewed,
+    side,
+    sort,
+    source,
+    speed,
+    to,
+  ]);
+  const activeFilters = [
+    source,
+    speed,
+    reviewed,
+    side,
+    outcome,
+    from,
+    to,
+  ].filter(Boolean).length;
 
   if (!games || !reviews) return <Loading />;
 
@@ -184,31 +209,59 @@ export default function LibraryPage() {
     link.click();
     URL.revokeObjectURL(url);
   };
-  /** Fetches the newest games of the accounts used before. Games already stored are skipped by importGames. */
+  /**
+   * Fetches the newest games of the accounts used before, one site at a time. A site that
+   * fails does not cost the other's games. Games already stored are skipped by importGames.
+   */
   const refresh = async () => {
+    const controller = new AbortController();
+    refreshRequest.current = controller;
+    const { signal } = controller;
     setRefreshing(true);
-    try {
-      const found: RemoteGame[] = [];
-      if (accounts.chesscom) {
-        const [latest] = await fetchArchives(accounts.chesscom);
-        if (latest)
-          found.push(...(await fetchArchive(latest, accounts.chesscom)).games);
+    const found: RemoteGame[] = [];
+    const failures: string[] = [];
+    const from = async (site: Platform, load: () => Promise<RemoteGame[]>) => {
+      if (signal.aborted || cooldownLeft(site)) {
+        if (!signal.aborted)
+          failures.push(
+            `${SOURCE_LABELS[site]} is limiting requests. Try again shortly.`,
+          );
+        return;
       }
-      if (accounts.lichess && lichessToken())
-        found.push(
-          ...(
-            await fetchLichessGames(accounts.lichess, {
-              max: 30,
-              token: lichessToken(),
-            })
-          ).games,
-        );
+      try {
+        found.push(...(await load()));
+      } catch (error) {
+        noteRateLimit(site, error);
+        failures.push(errorMessage(error));
+      }
+    };
+    const { chesscom, lichess } = accounts;
+    if (chesscom)
+      await from("chesscom", async () => {
+        const [latest] = await fetchArchives(chesscom, signal);
+        return latest
+          ? (await fetchArchive(latest, chesscom, signal)).games
+          : [];
+      });
+    if (lichess)
+      await from("lichess", async () => {
+        const page = await fetchLichessGames(lichess, {
+          max: 30,
+          token: lichessToken(),
+          signal,
+        });
+        return page.games;
+      });
+    if (signal.aborted) return;
+    try {
       const { added, duplicates } = await importGames(store, found);
-      notify(
-        added.length
-          ? `${plural(added.length, "new game")} added`
-          : `No new games${duplicates ? `, ${duplicates} already in your library` : ""}`,
-      );
+      if (added.length || !failures.length)
+        notify(
+          added.length
+            ? `${plural(added.length, "new game")} added`
+            : `No new games${duplicates ? `, ${duplicates} already in your library` : ""}`,
+        );
+      if (failures.length) notify(failures.join(" "), { tone: "error" });
     } catch (error) {
       notify(errorMessage(error), { tone: "error" });
     } finally {
@@ -398,7 +451,7 @@ export default function LibraryPage() {
             </Button>
           </div>
           {filters && (
-            <div className="panel mb-3 grid gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="panel mb-3 grid gap-3 p-3 sm:grid-cols-3 lg:grid-cols-4">
               <Select
                 label="Source"
                 value={source}
@@ -466,6 +519,25 @@ export default function LibraryPage() {
                 <option value="yes">Reviewed</option>
                 <option value="no">Not reviewed</option>
               </Select>
+              {(
+                [
+                  ["Played from", from, setFrom],
+                  ["Played to", to, setTo],
+                ] as const
+              ).map(([label, value, set]) => (
+                <label key={label} className="block">
+                  <span className="mb-1 block text-sm text-muted">{label}</span>
+                  <input
+                    type="date"
+                    value={value}
+                    onChange={(event) => {
+                      set(event.target.value);
+                      setLimit(PAGE);
+                    }}
+                    className="field min-h-10 min-w-0 text-sm"
+                  />
+                </label>
+              ))}
             </div>
           )}
 
@@ -525,6 +597,8 @@ export default function LibraryPage() {
                   setReviewed("");
                   setSide("");
                   setOutcome("");
+                  setFrom("");
+                  setTo("");
                 }}
               >
                 Clear search and filters

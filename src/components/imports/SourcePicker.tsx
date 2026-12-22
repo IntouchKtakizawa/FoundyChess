@@ -5,8 +5,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { BoardStrip } from "@/components/ui/ChessArt";
-import { hueStyle, IconTile, type Hue } from "@/components/ui";
+import type { KeyboardEvent } from "react";
 import { cx } from "@/utils";
 
 export type Tab = "lichess" | "chesscom" | "pgn" | "fen";
@@ -16,39 +15,34 @@ export const SOURCES: {
   label: string;
   note: string;
   icon: LucideIcon;
-  hue: Hue;
 }[] = [
   {
     value: "lichess",
     label: "Lichess",
     note: "Username or game link",
     icon: Crown,
-    hue: "analysis",
   },
   {
     value: "chesscom",
     label: "Chess.com",
     note: "Username and month",
     icon: Grid3x3,
-    hue: "train",
   },
   {
     value: "pgn",
     label: "PGN",
     note: "Paste text or a file",
     icon: ClipboardPaste,
-    hue: "open",
   },
   {
     value: "fen",
     label: "FEN",
     note: "One position",
     icon: Zap,
-    hue: "report",
   },
 ];
 
-/** Four large source cards. They behave as tabs: the chosen one opens its form below. */
+/** The four sources as tabs: arrow keys move between them, the chosen one opens its form below. */
 export function SourcePicker({
   value,
   onChange,
@@ -58,68 +52,66 @@ export function SourcePicker({
   onChange: (value: Tab) => void;
   compact: boolean;
 }) {
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = SOURCES.findIndex((item) => item.value === value);
+    const next = {
+      ArrowRight: index + 1,
+      ArrowLeft: index - 1,
+      Home: 0,
+      End: SOURCES.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const item = SOURCES[(next + SOURCES.length) % SOURCES.length]!;
+    onChange(item.value);
+    event.currentTarget
+      .querySelector<HTMLElement>(`#import-tab-${item.value}`)
+      ?.focus();
+  };
   return (
     <div
       role="tablist"
       aria-label="Where are your games?"
+      onKeyDown={move}
       className={cx(
-        "mb-5 grid gap-3",
-        compact ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-4",
+        "mb-5 grid grid-cols-2 gap-2",
+        !compact && "lg:grid-cols-4",
       )}
     >
       {SOURCES.map((item) => {
         const active = value === item.value;
+        const Icon = item.icon;
         return (
           <button
             key={item.value}
+            id={`import-tab-${item.value}`}
             type="button"
             role="tab"
             aria-selected={active}
+            aria-controls="import-tabpanel"
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.value)}
-            style={hueStyle(item.hue)}
             className={cx(
-              "tactile group relative flex flex-col overflow-hidden rounded-2xl border text-left",
+              "flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
               active
                 ? "ring-accent bg-raised"
                 : "border-line bg-surface hover:border-line-strong",
             )}
           >
-            <span
+            <Icon
+              size={18}
               aria-hidden
               className={cx(
-                "relative block overflow-hidden bg-[color-mix(in_srgb,var(--hue)_14%,var(--well))]",
-                compact ? "h-12" : "h-20 sm:h-24",
+                "shrink-0",
+                active ? "text-accent-text" : "text-muted",
               )}
-            >
-              <BoardStrip
-                className={cx(
-                  "absolute inset-0 size-full opacity-40 transition-opacity group-hover:opacity-60",
-                  active && "opacity-70",
-                )}
-                cols={10}
-                rows={4}
-              />
-              <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent,var(--surface))]" />
-            </span>
-            <span className="relative -mt-6 flex items-end gap-3 px-3.5 pb-3.5">
-              <IconTile
-                icon={item.icon}
-                hue={item.hue}
-                size={compact ? "md" : "lg"}
-                solid
-              />
-              <span className="min-w-0 leading-tight">
-                <span
-                  className={cx(
-                    "display block text-[0.9375rem]",
-                    active && "text-accent-text",
-                  )}
-                >
-                  {item.label}
-                </span>
-                <span className="mt-0.5 block text-[0.75rem] text-muted">
-                  {item.note}
-                </span>
+            />
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[0.9375rem] font-semibold">
+                {item.label}
+              </span>
+              <span className="mt-0.5 block text-[0.75rem] text-muted">
+                {item.note}
               </span>
             </span>
           </button>

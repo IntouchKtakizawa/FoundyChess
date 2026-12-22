@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchArchive, fetchArchives } from '@/features/imports/chesscom'
-import { fetchLichessGame, fetchLichessGames, lichessGameId, sideOf } from '@/features/imports/lichess'
+import { clearCooldowns, cooldownLeft, noteRateLimit } from '@/features/imports/cooldown'
+import { ImportError } from '@/features/imports/http'
+import { fetchLichessGame, fetchLichessGames, fetchLichessProfile, LICHESS_EPOCH, lichessGameId, sideOf, type LichessFilters } from '@/features/imports/lichess'
+import { dayRange } from '@/features/games/view'
 import { authorizeUrl, challengeFor, completeLichessSignIn, disconnectLichess, lichessToken } from '@/features/imports/lichessAuth'
 import { importGames } from '@/features/imports/save'
 import { parsePgn } from '@/features/chess/pgn'
@@ -52,6 +55,88 @@ describe('Lichess', () => {
     await expect(list(respond('', 429, { 'Retry-After': '30' }))).rejects.toThrow('Wait 30 seconds')
     await expect(list(new TypeError('failed'))).rejects.toMatchObject({ code: 'network' })
     await expect(list(respond('', 500), 't')).rejects.toThrow('500')
+  })
+})
+
+const row = (id: string, createdAt: number, extra: object = {}) => ({ id, createdAt, variant: 'standard', rated: true, pgn: pgn(), ...extra })
+const ndjson = (...rows: object[]) => respond(rows.map((line) => JSON.stringify(line)).join('\n'))
+
+describe('Lichess filters and pages', () => {
+  const query = async (filters: LichessFilters, before?: number) => {
+    const { fetcher, calls } = fake(ndjson())
+    await fetchLichessGames('anna', { max: 10, token: null, filters, before, fetcher })
+    return new URL(calls[0]![0]).searchParams
+  }
+
+  it('sends the filters under the names the export documents', async () => {
+    const params = await query({ speed: 'bullet', rated: false, side: 'b', since: 1700000000000, until: 1710000000000 })
+    expect(Object.fromEntries(params)).toMatchObject({ max: '10', perfType: 'ultraBullet,bullet', rated: 'false', color: 'black', since: '1700000000000', until: '1710000000000', sort: 'dateDesc', pgnInJson: 'true' })
+  })
+
+  it('sends none it was not given, and keeps dates in the accepted range', async () => {
+    const plain = await query({})
+    for (const name of ['perfType', 'rated', 'color', 'since', 'until']) expect(plain.has(name), name).toBe(false)
+    expect((await query({ since: 0 })).get('since')).toBe(String(LICHESS_EPOCH))
+    expect((await query({ until: 1710000000000 }, 1700000000000)).get('until')).toBe('1700000000000')
+    expect((await query({ until: 1700000000000 }, 1710000000000)).get('until')).toBe('1700000000000')
+  })
+
+  it('points to older games only after a full page, counting rows that were left out', async () => {
+    const list = (max: number, ...rows: object[]) => fetchLichessGames('anna', { max, token: null, fetcher: fake(ndjson(...rows)).fetcher })
+    const full = await list(2, row('aaaaaaaa', 1800000000000), row('bbbbbbbb', 1700000000000))
+    expect(full.next).toBe(1699999999999)
+    expect(full.games[0]!.rated).toBe(true)
+    expect((await list(3, row('aaaaaaaa', 1800000000000))).next).toBeNull()
+    const variants = await list(1, row('cccccccc', 1600000000000, { variant: 'atomic' }))
+    expect(variants).toMatchObject({ games: [], skipped: 1, next: 1599999999999 })
+  })
+
+  it('reads current ratings and leaves out speeds never played', async () => {
+    const { fetcher, calls } = fake(respond({ username: 'Anna', title: 'FM', perfs: { bullet: { games: 3, rating: 2100, prov: true }, blitz: { games: 40, rating: 2000 }, rapid: { games: 0, rating: 2500 } } }))
+    expect(await fetchLichessProfile('anna', { token: null, fetcher })).toEqual({
+      username: 'Anna',
+      title: 'FM',
+      ratings: [
+        { speed: 'bullet', rating: 2100, games: 3, provisional: true },
+        { speed: 'blitz', rating: 2000, games: 40, provisional: false },
+      ],
+    })
+    expect(calls[0]![0]).toBe('https://lichess.org/api/user/anna')
+    await expect(fetchLichessProfile('nobody', { token: null, fetcher: fake(respond('', 404)).fetcher })).rejects.toMatchObject({ code: 'not-found' })
+    expect((await fetchLichessProfile('gone', { token: null, fetcher: fake(respond({ username: 'gone', disabled: true })).fetcher })).ratings).toEqual([])
+  })
+
+  it('never puts an unusual name into the address', async () => {
+    const { fetcher, calls } = fake()
+    await expect(fetchLichessGames('../account', { max: 1, token: null, fetcher })).rejects.toMatchObject({ code: 'not-found' })
+    await expect(fetchLichessProfile('a?b', { token: null, fetcher })).rejects.toMatchObject({ code: 'not-found' })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('waits as told after a rate limit, a minute when not told', async () => {
+    const limited = (headers?: Record<string, string>) => fetchLichessGames('anna', { max: 1, token: null, fetcher: fake(respond('', 429, headers)).fetcher }).catch((error: unknown) => error)
+    expect(await limited({ 'Retry-After': '30' })).toMatchObject({ code: 'rate-limited', retryAfter: 30 })
+    const silent = await limited()
+    expect(silent).toMatchObject({ retryAfter: 60 })
+    clearCooldowns()
+    noteRateLimit('lichess', silent, 1000)
+    expect([cooldownLeft('lichess', 1000), cooldownLeft('lichess', 31_000), cooldownLeft('lichess', 61_000), cooldownLeft('chesscom', 1000)]).toEqual([60, 30, 0, 0])
+    noteRateLimit('chesscom', new ImportError('network', 'x'), 1000)
+    expect(cooldownLeft('chesscom', 1000)).toBe(0)
+    clearCooldowns()
+  })
+
+  it('reports a reply that breaks off as a network failure', async () => {
+    const broken = new Response('')
+    broken.text = () => Promise.reject(new TypeError('network error'))
+    await expect(fetchLichessGames('anna', { max: 1, token: null, fetcher: fake(broken).fetcher })).rejects.toMatchObject({ code: 'network' })
+  })
+
+  it('counts the last day of a date range in full', () => {
+    expect(dayRange('', '')).toEqual({})
+    const { since, until } = dayRange('2026-03-09', '2026-03-09')
+    expect(since).toBe(new Date(2026, 2, 9).getTime())
+    expect(until).toBe(new Date(2026, 2, 10).getTime() - 1)
   })
 })
 
@@ -125,7 +210,9 @@ describe('saving', () => {
     const store = freshStore()
     const game = { source: 'pgn' as const, tree: parsePgn(pgn()), userSide: sideOf('anna', 'Anna', 'Ben') }
     expect(await importGames(store, [game, game])).toMatchObject({ added: [{ userSide: 'w', speed: 'blitz' }], duplicates: 1 })
-    expect(await importGames(store, [game])).toMatchObject({ added: [], duplicates: 1 })
+    const again = await importGames(store, [game])
+    expect(again).toMatchObject({ added: [], duplicates: 1 })
+    expect(again.ids).toEqual((await store.load('games')).map((item) => item.id))
     expect(await store.load('games')).toHaveLength(1)
     vi.unstubAllGlobals()
   })

@@ -1,3 +1,4 @@
+import { SOURCE_LABELS } from "@/features/chess/library";
 import { Avatar, PlatformBadge } from "@/components/ui/Avatar";
 import {
   Hero,
@@ -66,7 +67,7 @@ export function LibraryHeader({
             className="flex flex-wrap gap-2.5"
           >
             {summary.ratings.slice(0, 4).map((item, index) => (
-              <li key={item.speed}>
+              <li key={`${item.source}:${item.speed}`}>
                 <button
                   type="button"
                   aria-pressed={speed === item.speed}
@@ -81,7 +82,7 @@ export function LibraryHeader({
                   )}
                 >
                   <span className="eyebrow block">
-                    {SPEED_LABELS[item.speed]}
+                    {SOURCE_LABELS[item.source]} {SPEED_LABELS[item.speed]}
                   </span>
                   <span
                     className={cx(
