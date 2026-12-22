@@ -122,19 +122,17 @@ export function ActiveFilters({
         </ul>
       )}
       {query.problems.length > 0 && (
-        <ul
-          role="status"
-          aria-label="Search terms not applied"
-          className="text-[0.8125rem] text-muted"
-        >
-          {query.problems.map((problem, index) => (
-            <li key={`${index}:${problem.raw}`}>
-              Not applied:{" "}
-              <code className="font-mono text-neg">{problem.raw}</code>.{" "}
-              {problem.message}
-            </li>
-          ))}
-        </ul>
+        <div role="status" aria-label="Search terms not applied" className="text-[0.8125rem] text-muted">
+          <ul>
+            {query.problems.map((problem, index) => (
+              <li key={`${index}:${problem.raw}`}>
+                Not applied:{" "}
+                <code className="font-mono text-neg">{problem.raw}</code>.{" "}
+                {problem.message}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

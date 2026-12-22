@@ -78,5 +78,5 @@ test('stepping quickly through a game ends on the right position', async ({ page
   await expect.poll(() => placement(page)).toBe(START)
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
   await expect.poll(() => placement(page)).toBe(end)
-  await expect(board(page).locator('[data-square="b5"] svg').first()).toBeVisible()
+  await expect(board(page).locator('[data-square="b5"] [data-piece="wB"]').first()).toBeVisible()
 })

@@ -82,7 +82,7 @@ test('the controls write the same terms', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: /^Filters/ }).click()
   await page.getByLabel('Opponent rating, lowest').fill('1600')
-  await page.getByLabel('Time control').selectOption('rapid')
+  await page.getByRole('combobox', { name: /^Time control/ }).selectOption('rapid')
   await expect.poll(() => names(page)).toEqual(['Rival6', 'Rival5', 'Rival4'])
   await expect(field(page)).toHaveValue(/opp:\S*1600\S* speed:rapid/)
   await page.getByLabel('Review state').selectOption('reviewed')
