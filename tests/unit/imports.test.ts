@@ -21,6 +21,9 @@ const fake = (...responses: (Response | Error)[]) => {
   return { fetcher: fetcher as unknown as typeof fetch, calls }
 }
 
+// Requests stop after a rate limit, so one test must not leave its wait to the next.
+beforeEach(clearCooldowns)
+
 describe('Lichess', () => {
   it('reads game ids from the links people paste', () => {
     for (const text of ['https://lichess.org/787zsVup', 'lichess.org/787zsVup/black#12', 'https://lichess.org/787zsVupAbCd', '787zsVup']) expect(lichessGameId(text), text).toBe('787zsVup')
@@ -59,7 +62,8 @@ describe('Lichess', () => {
     const list = (response: Response | Error, token: string | null = null) => fetchLichessGames('anna', { max: 5, token, fetcher: fake(response).fetcher })
     await expect(list(respond('', 404))).rejects.toMatchObject({ code: 'sign-in' })
     await expect(list(respond('', 404), 't')).rejects.toMatchObject({ code: 'not-found' })
-    await expect(list(respond('', 429, { 'Retry-After': '30' }))).rejects.toThrow('Wait 30 seconds')
+    await expect(list(respond('', 429, { 'Retry-After': '30' }))).rejects.toThrow('Wait a minute')
+    clearCooldowns()
     await expect(list(new TypeError('failed'))).rejects.toMatchObject({ code: 'network' })
     await expect(list(respond('', 500), 't')).rejects.toThrow('500')
   })
@@ -120,9 +124,13 @@ describe('Lichess filters and pages', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('waits as told after a rate limit, a minute when not told', async () => {
-    const limited = (headers?: Record<string, string>) => fetchLichessGames('anna', { max: 1, token: null, fetcher: fake(respond('', 429, headers)).fetcher }).catch((error: unknown) => error)
-    expect(await limited({ 'Retry-After': '30' })).toMatchObject({ code: 'rate-limited', retryAfter: 30 })
+  it('waits a minute after a rate limit, longer when told', async () => {
+    const limited = (headers?: Record<string, string>) => {
+      clearCooldowns()
+      return fetchLichessGames('anna', { max: 1, token: null, fetcher: fake(respond('', 429, headers)).fetcher }).catch((error: unknown) => error)
+    }
+    expect(await limited({ 'Retry-After': '30' })).toMatchObject({ code: 'rate-limited', retryAfter: 60 })
+    expect(await limited({ 'Retry-After': '90' })).toMatchObject({ code: 'rate-limited', retryAfter: 90 })
     const silent = await limited()
     expect(silent).toMatchObject({ retryAfter: 60 })
     clearCooldowns()
@@ -134,9 +142,24 @@ describe('Lichess filters and pages', () => {
   })
 
   it('reports a reply that breaks off as a network failure', async () => {
-    const broken = new Response('')
-    broken.text = () => Promise.reject(new TypeError('network error'))
-    await expect(fetchLichessGames('anna', { max: 1, token: null, fetcher: fake(broken).fetcher })).rejects.toMatchObject({ code: 'network' })
+    const line = `${JSON.stringify(row('aaaaaaaa', 1800000000000))}\n`
+    const broken = (text: string) => {
+      let sent = false
+      return new Response(new ReadableStream({
+        pull(controller) {
+          if (sent) return controller.error(new TypeError('network error'))
+          sent = true
+          controller.enqueue(new TextEncoder().encode(text))
+        },
+      }))
+    }
+    const parts: string[] = []
+    const load = (text: string) => fetchLichessGames('anna', { max: 5, token: null, fetcher: fake(broken(text)).fetcher, onPart: (part) => void parts.push(...part.games.map((game) => game.externalId!), String(part.next)) })
+    await expect(load('{"id":')).rejects.toMatchObject({ code: 'network', message: expect.stringContaining('incomplete') })
+    expect(parts).toEqual([])
+    // What arrived before is handed over, with the place to go on from.
+    await expect(load(line)).rejects.toMatchObject({ code: 'network', message: expect.stringContaining('kept') })
+    expect(parts).toEqual(['aaaaaaaa', '1799999999999'])
   })
 
   it('counts the last day of a date range in full', () => {

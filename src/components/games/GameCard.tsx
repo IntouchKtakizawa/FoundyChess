@@ -1,8 +1,8 @@
 import { ArrowRight, Dumbbell } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Avatar } from "@/components/ui/Avatar";
-import { FinalBoard, finalFen } from "@/components/library/FinalBoard";
+import { FinalBoard, useFinalFen } from "@/components/library/FinalBoard";
 import { isError } from "@/features/analysis/method";
 import { heat } from "@/components/analysis/GameTrace";
 import {
@@ -78,7 +78,7 @@ export function GameCard({
         ).length
       : 0;
   const title = opponent ? opponent.name : `${game.white} vs ${game.black}`;
-  const fen = useMemo(() => finalFen(game), [game]);
+  const fen = useFinalFen(game, review);
   const resultText = style
     ? style.word
     : unfinished

@@ -1,6 +1,17 @@
-import type { GameResult } from '@/types'
+import { slicer } from '@/features/games/slices'
+import type { GameResult, Score } from '@/types'
 import { checkFen, START_FEN } from './position'
-import { addMove, annotate, createTree, getNode, moveLabel, ROOT, type GameTree } from './tree'
+import { addMove, annotate, createTree, getNode, moveLabel, ROOT, type GameTree, type MoveNode } from './tree'
+
+declare module './tree' {
+  interface MoveNode {
+    /**
+     * Bracketed commands of the source file other than the clock, such as "[%eval 0.3]" or "[%csl Ge4]",
+     * kept so that an export loses nothing. An evaluation here is a claim of the file, never our analysis.
+     */
+    commands?: string[]
+  }
+}
 
 export class PgnError extends Error {
   override name = 'PgnError'
@@ -11,14 +22,19 @@ const RESULTS: readonly string[] = ['1-0', '0-1', '1/2-1/2', '*']
 /**
  * Splits a file into individual games. A new game starts at a tag pair that
  * follows movetext, so blank lines inside games are harmless. Brace comments are
- * tracked because they may contain lines that look like tags.
+ * tracked because they may contain lines that look like tags. A comment that is never
+ * closed would swallow the rest of the file, so a blank line followed by an Event tag
+ * starts a new game even inside one.
  */
 export function splitPgn(text: string): string[] {
   const games: string[] = []
   let current: string[] = []
   let sawMoves = false
   let inComment = false
+  let afterBlank = false
   for (const line of text.replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
+    if (inComment && afterBlank && /^\[Event\s+"/.test(line)) inComment = false
+    afterBlank = !line.trim()
     const isTag = !inComment && /^\s*\[\s*\w+\s+"/.test(line)
     if (isTag && sawMoves) {
       games.push(current.join('\n').trim())
@@ -51,6 +67,7 @@ const SUFFIX_NAGS: Record<string, number> = { '!': 1, '?': 2, '!!': 3, '??': 4, 
 
 function tokenize(text: string): Token[] {
   const tokens: Token[] = []
+  const wordAt = /[^\s{}();]+/y
   let i = 0
   while (i < text.length) {
     const char = text[i]!
@@ -70,7 +87,8 @@ function tokenize(text: string): Token[] {
       tokens.push({ type: char === '(' ? 'open' : 'close' })
       i += 1
     } else {
-      const word = /^[^\s{}();]+/.exec(text.slice(i))?.[0] ?? char
+      wordAt.lastIndex = i
+      const word = wordAt.exec(text)?.[0] ?? char
       i += word.length
       if (word.startsWith('$')) {
         tokens.push({ type: 'nag', value: Number(word.slice(1)) })
@@ -97,6 +115,22 @@ function parseClock(comment: string): number | undefined {
   const match = /\[%clk\s+(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)\]/.exec(comment)
   if (!match) return undefined
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
+}
+
+const COMMAND = /\[%[^\]]*\]/g
+
+/**
+ * The evaluation a source file claims for a move, from White's point of view. Shown only as that:
+ * it is not used for reviews, accuracy or classes.
+ */
+export function sourceEval(node: Pick<MoveNode, 'commands'>): Score | null {
+  for (const command of node.commands ?? []) {
+    const match = /^\[%eval\s+(?:#(-?)(\d+)|([+-]?\d*\.?\d+))\s*(?:,\s*\d+)?\s*\]$/.exec(command)
+    if (!match) continue
+    if (match[2]) return { kind: 'mate', moves: Number(match[2]), winner: match[1] ? 'b' : 'w' }
+    return { kind: 'cp', cp: Math.round(Number(match[3]) * 100) || 0 }
+  }
+  return null
 }
 
 /** Parses one game, variations and annotations included. Throws PgnError with a readable message. */
@@ -166,12 +200,14 @@ export function parsePgn(text: string): GameTree {
         break
       case 'comment': {
         const clock = parseClock(token.text)
-        const comment = token.text.replace(/\[%[^\]]*\]/g, '').trim()
-        const previous = getNode(tree, current).comment
+        const comment = token.text.replace(COMMAND, '').replace(/\s+/g, ' ').trim()
+        const { comment: previous, commands: earlier = [] } = getNode(tree, current)
+        const commands = (token.text.match(COMMAND) ?? []).filter((command) => clock === undefined || !command.startsWith('[%clk'))
         tree = annotate(tree, current, {
           ...(clock === undefined ? {} : { clock }),
           ...(comment ? { comment: previous ? `${previous} ${comment}` : comment } : {}),
         })
+        if (commands.length) tree = { ...tree, nodes: { ...tree.nodes, [current]: { ...getNode(tree, current), commands: [...earlier, ...commands] } } }
         break
       }
       case 'result':
@@ -206,6 +242,82 @@ export function parsePgnBatch(text: string, limit = 500): PgnBatch {
   return batch
 }
 
+/** Games read from one file at most. The library and its statistics are built for about this many. */
+export const FILE_LIMIT = 5000
+
+export interface PgnFileReport {
+  /** Games in the file, before the limit. */
+  total: number
+  /** Games looked at: the good ones and the broken ones. */
+  read: number
+  /** Games in which the file itself claims engine evaluations. */
+  withEvals: number
+  errors: { index: number; title: string; message: string }[]
+}
+
+/** "Anna vs Ben, 2026.05.01", as far as the tags of a game that may be broken can tell. */
+function titleOf(source: string): string {
+  const tag = (name: string) => {
+    const value = new RegExp(`^\\s*\\[\\s*${name}\\s+"([^"]*)"`, 'm').exec(source)?.[1]
+    return value && !value.startsWith('?') ? value : null
+  }
+  const [white, black, date] = [tag('White'), tag('Black'), tag('Date')]
+  return [white || black ? `${white ?? '?'} vs ${black ?? '?'}` : null, date].filter(Boolean).join(', ')
+}
+
+/**
+ * Reads a file of any size in short slices, so the page stays responsive, and hands the good games
+ * over in batches. A broken game is reported and does not stop the others. Stops between games
+ * when the signal is aborted; what was handed over before stays valid.
+ */
+export async function readPgnFile(
+  text: string,
+  options: { onGames: (games: GameTree[]) => Promise<void> | void; onProgress?: (done: number, total: number) => void; signal?: AbortSignal; limit?: number; batch?: number },
+): Promise<PgnFileReport> {
+  const { onGames, onProgress, signal, limit = FILE_LIMIT, batch = 50 } = options
+  const sources = splitPgn(text)
+  const report: PgnFileReport = { total: sources.length, read: 0, withEvals: 0, errors: [] }
+  const count = Math.min(limit, sources.length)
+  let ready: GameTree[] = []
+  const slice = slicer()
+  for (let index = 0; index < count; index += 1) {
+    if (signal?.aborted) break
+    const source = sources[index]!
+    try {
+      const tree = parsePgn(source)
+      if (getNode(tree, ROOT).children.length === 0) throw new PgnError('This entry has tags but no moves.')
+      if (source.includes('[%eval') && Object.values(tree.nodes).some((node) => sourceEval(node))) report.withEvals += 1
+      ready.push(tree)
+    } catch (error) {
+      report.errors.push({ index: index + 1, title: titleOf(source), message: error instanceof Error ? error.message : 'Unknown problem' })
+    }
+    report.read = index + 1
+    if (ready.length >= batch) {
+      await onGames(ready)
+      ready = []
+    }
+    if (await slice()) onProgress?.(index + 1, count)
+  }
+  if (ready.length) await onGames(ready)
+  onProgress?.(report.read, count)
+  return report
+}
+
+/**
+ * Text of a PGN file. The standard asks for Latin-1, most programs write UTF-8, and Windows programs
+ * use their own superset of Latin-1, so whatever is not valid UTF-8 is read as that.
+ */
+export function decodePgn(bytes: ArrayBuffer | Uint8Array): string {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data)
+  if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder('utf-16be').decode(data)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder('windows-1252').decode(data)
+  }
+}
+
 function formatClock(seconds: number): string {
   const tenths = Math.round(seconds * 10)
   const h = Math.floor(tenths / 36000)
@@ -237,8 +349,8 @@ export function toPgn(tree: GameTree): string {
   const tags = names.map((name) => `[${name} "${headers[name]!.replace(/(["\\])/g, '\\$1')}"]`).join('\n')
 
   const words: string[] = []
-  const writeComment = (node: { comment?: string; clock?: number }) => {
-    const parts = [node.clock === undefined ? '' : formatClock(node.clock), node.comment?.replace(/[{}]/g, '') ?? '']
+  const writeComment = (node: Pick<MoveNode, 'comment' | 'clock' | 'commands'>) => {
+    const parts = [...(node.commands ?? []), node.clock === undefined ? '' : formatClock(node.clock), node.comment?.replace(/[{}]/g, '') ?? '']
     const text = parts.filter(Boolean).join(' ')
     if (text) words.push(`{ ${text} }`)
     return Boolean(text)
@@ -275,7 +387,8 @@ export function toPgn(tree: GameTree): string {
 
   const lines: string[] = []
   let line = ''
-  for (const word of words.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')').split(' ')) {
+  // A command such as "[%clk 0:03:04]" is never broken over two lines: not every program reads that.
+  for (const word of joinWords(words).match(/\[%[^\]]*\]|\S+/g) ?? []) {
     if (line && line.length + word.length + 1 > 80) {
       lines.push(line)
       line = word
@@ -285,6 +398,13 @@ export function toPgn(tree: GameTree): string {
   }
   lines.push(line)
   return `${tags}\n\n${lines.join('\n')}\n`
+}
+
+/** Brackets sit against the moves of a variation. Comments are left exactly as written. */
+function joinWords(words: readonly string[]): string {
+  let text = ''
+  for (const word of words) text += !text || text.endsWith('(') || word === ')' ? word : ` ${word}`
+  return text
 }
 
 export function headerResult(headers: Record<string, string>): GameResult {
